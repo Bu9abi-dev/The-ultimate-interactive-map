@@ -41,7 +41,7 @@ def window_rect(title: str) -> tuple[int, int, int, int] | None:
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
-    hwnd = user32.FindWindowW(None, title)
+    hwnd = find_window(title)
     if not hwnd:
         return None
     r, pt = wintypes.RECT(), wintypes.POINT(0, 0)
@@ -57,12 +57,23 @@ def is_foreground(title: str) -> bool:
     import ctypes
 
     user32 = ctypes.windll.user32
-    return user32.GetForegroundWindow() == user32.FindWindowW(None, title)
+    return user32.GetForegroundWindow() == find_window(title)
+
+
+def find_window(title: str) -> int:
+    """HWND of the game. Prefer Genshin's Unity window class so a browser tab or Discord
+    window with the same title can't be picked by mistake."""
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    return user32.FindWindowW("UnityWndClass", title) or user32.FindWindowW(None, title)
 
 
 class WindowSource:
     """Windows Graphics Capture keeps delivering frames even when the game is behind
-    other windows (not when minimised), which is what lets you alt-tab to the map."""
+    other windows (not when minimised), which is what lets you alt-tab to the map.
+    If Windows refuses to capture the window, falls back to capturing the screen and
+    cropping the game out of it (then the game must stay visible)."""
 
     def __init__(self, window_title: str, fps: int = 10):
         from windows_capture import WindowsCapture
@@ -70,19 +81,37 @@ class WindowSource:
         self._latest: np.ndarray | None = None
         self._lock = threading.Lock()
         self.closed = False
-        cap = WindowsCapture(cursor_capture=False, draw_border=False, window_name=window_title,
-                             minimum_update_interval=1000 // fps)
+        self.screen_mode = False
+        hwnd = find_window(window_title)
+        if not hwnd:
+            raise RuntimeError("Game window not found. Open the game, then press Start.")
+        opts = dict(cursor_capture=False, draw_border=False, minimum_update_interval=1000 // fps)
+        try:
+            cap = WindowsCapture(window_hwnd=hwnd, **opts)
+            self._control = self._run(cap, None)
+        except Exception:
+            self.screen_mode = True
+            cap = WindowsCapture(monitor_index=None, **opts)  # shortcut: primary monitor at (0,0) only; pick the game's monitor if multi-screen users hit this
+            self._control = self._run(cap, window_title)
 
+    def _run(self, cap, crop_title):
         @cap.event
         def on_frame_arrived(frame, control):
+            img = frame.frame_buffer
+            if crop_title:
+                r = window_rect(crop_title)
+                if not r or r[2] <= 0 or r[3] <= 0:
+                    return
+                x, y, w, h = r
+                img = img[max(y, 0):y + h, max(x, 0):x + w]
             with self._lock:
-                self._latest = frame.frame_buffer[:, :, :3].copy()  # BGRA -> BGR, own the memory
+                self._latest = img[:, :, :3].copy()  # BGRA -> BGR, own the memory
 
         @cap.event
         def on_closed():
             self.closed = True
 
-        self._control = cap.start_free_threaded()
+        return cap.start_free_threaded()
 
     def read(self) -> np.ndarray | None:
         with self._lock:

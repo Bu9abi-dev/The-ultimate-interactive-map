@@ -408,6 +408,8 @@ class MainWindow(QMainWindow):
             return
         self.title = title
         self.start(src)
+        if src.screen_mode:
+            self.js("toast", "Windows blocked window capture, so reading the screen instead. Keep the game visible (no alt-tab).")
 
     def start(self, source):
         self.stop()
