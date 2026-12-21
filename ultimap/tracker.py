@@ -58,7 +58,7 @@ class MinimapTracker:
         for y0 in range(0, small.shape[0], tile):
             for x0 in range(0, small.shape[1], tile):
                 kp, desc = self.sift.detectAndCompute(small[y0:y0 + tile + 32, x0:x0 + tile + 32], None)
-                if desc is None:
+                if not kp:  # flat ocean tiles have no features
                     continue
                 xy_all.append(np.array([(k.pt[0] + x0, k.pt[1] + y0) for k in kp], np.float32))
                 desc_all.append(desc)
