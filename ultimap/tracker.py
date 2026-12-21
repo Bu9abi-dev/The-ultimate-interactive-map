@@ -26,6 +26,14 @@ class Fix:
     is_global: bool
 
 
+_CLAHE = cv2.createCLAHE(2.0, (8, 8))
+
+
+def prep(img: np.ndarray) -> np.ndarray:
+    """Gray + local contrast boost: the minimap is tinted/darker than the map art, CLAHE evens that out."""
+    return _CLAHE.apply(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img)
+
+
 def minimap_mask(size: int) -> np.ndarray:
     """Ring mask: drop the frame edge and the player arrow/view cone in the centre."""
     m = np.zeros((size, size), np.uint8)
@@ -36,8 +44,9 @@ def minimap_mask(size: int) -> np.ndarray:
 
 
 class MinimapTracker:
-    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 0.5):
-        self.map_gray = cv2.cvtColor(map_bgr, cv2.COLOR_BGR2GRAY) if map_bgr.ndim == 3 else map_bgr
+    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0):
+        # global_scale 1.0: at 0.5 the real map lost too many features (2/8 real screenshots found vs 8/8)
+        self.map_gray = prep(map_bgr)
         self.sift = cv2.SIFT_create()
         self.global_scale = global_scale
         self.last: Fix | None = None
@@ -50,9 +59,10 @@ class MinimapTracker:
     def _load_or_build_global(self, cache_path):
         if cache_path and os.path.exists(cache_path):
             d = np.load(cache_path)
-            if d["shape"].tolist() == list(self.map_gray.shape) and float(d["gscale"]) == self.global_scale:
+            if d["shape"].tolist() == list(self.map_gray.shape) and float(d["gscale"]) == self.global_scale and "clahe" in d:
                 return d["xy"], d["desc"]
-        small = cv2.resize(self.map_gray, None, fx=self.global_scale, fy=self.global_scale, interpolation=cv2.INTER_AREA)
+        small = self.map_gray if self.global_scale == 1 else cv2.resize(
+            self.map_gray, None, fx=self.global_scale, fy=self.global_scale, interpolation=cv2.INTER_AREA)
         xy_all, desc_all = [], []
         tile = 2048  # SIFT on tiles keeps memory sane on a 20k px map
         for y0 in range(0, small.shape[0], tile):
@@ -65,12 +75,12 @@ class MinimapTracker:
         xy = np.concatenate(xy_all) / self.global_scale
         desc = np.concatenate(desc_all)
         if cache_path:
-            np.savez_compressed(cache_path, xy=xy, desc=desc, shape=np.array(self.map_gray.shape), gscale=self.global_scale)
+            np.savez_compressed(cache_path, xy=xy, desc=desc, shape=np.array(self.map_gray.shape), gscale=self.global_scale, clahe=1)
         return xy, desc
 
     # ---------- matching ----------
     def locate(self, minimap_bgr: np.ndarray) -> Fix | None:
-        mm = cv2.cvtColor(minimap_bgr, cv2.COLOR_BGR2GRAY) if minimap_bgr.ndim == 3 else minimap_bgr
+        mm = prep(minimap_bgr)
         if self.last is not None:
             fix = self._local(mm, self.last)
             if fix:
