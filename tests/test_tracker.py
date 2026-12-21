@@ -37,3 +37,19 @@ def test_feature_cache_roundtrip(tmp_path):
 def test_crop_minimap_scales_with_height():
     frame = np.zeros((1440, 2560, 3), np.uint8)
     assert crop_minimap(frame).shape[:2] == (291, 291)
+
+
+def test_heading_reads_player_arrow():
+    import cv2
+    import numpy as np
+    from ultimap.tracker import heading
+
+    # paper-plane arrow pointing north: tip, right wing, back notch, left wing
+    plane = np.array([[0, -12], [9, 9], [0, 3], [-9, 9]], float)
+    for deg in (0, 90, 200, 315):
+        a = np.radians(deg)
+        rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+        mm = np.full((218, 218, 3), (60, 120, 90), np.uint8)
+        cv2.fillPoly(mm, [(plane @ rot.T + 109).round().astype(np.int32)], (255, 210, 40))  # BGR cyan
+        got = heading(mm)
+        assert got is not None and abs((got - deg + 180) % 360 - 180) < 15, (deg, got)

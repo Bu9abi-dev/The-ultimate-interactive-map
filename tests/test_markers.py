@@ -16,5 +16,43 @@ def test_nearest_unclaimed_and_persistence(tmp_path):
     assert [m["id"] for m, _ in db.nearby_unclaimed(12, 10, 50)] == ["b"]
     assert db.nearby_unclaimed(12, 10, 5) == []
     assert db.nearby_unclaimed(12, 10, 50, cats={"chests"}) == []
-    assert category("Anemoculus") == "oculi" and category("Precious Chest") == "chests" and category("Shrine") == "other"
+    assert category({"type": "Anemoculus"}) == "oculi" and category({"type": "Precious Chest"}) == "chests" \
+        and category({"type": "Shrine"}) == "other" and category({"type": "Sealed Chest", "cat": "puzzles"}) == "puzzles"
     assert MarkerDB(str(mp), str(cp)).claimed == {"a"}
+
+
+def test_backup_mirror_and_restore(tmp_path):
+    import json
+    from ultimap.markers import MarkerDB
+
+    mk = tmp_path / "markers.json"
+    mk.write_text(json.dumps([{"id": "a", "type": "Common Chest", "x": 0, "y": 0},
+                              {"id": "b", "type": "Geoculus", "x": 5, "y": 5}]))
+    local, backup = tmp_path / "claimed.json", tmp_path / "OneDrive" / "UltimateMap" / "claimed.json"
+    db = MarkerDB(str(mk), str(local), str(backup))
+    db.set_claimed("a")
+    assert json.loads(backup.read_text(encoding="utf-8")) == ["a"]  # mirrored, folder created
+    local.unlink()  # PC lost / reinstalled
+    db2 = MarkerDB(str(mk), str(local), str(backup))
+    assert db2.claimed == {"a"} and db2.restored == 1 and local.exists()
+    db3 = MarkerDB(str(mk), str(tmp_path / "other.json"), None)  # no backup set
+    assert db3.claimed == set()
+
+
+def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
+    from ultimap.markers import AutoCollect
+
+    a, b, ug = {"id": "a", "type": "Chest"}, {"id": "b", "type": "Chest"}, {"id": "u", "type": "Chest", "floorId": 3}
+    ac = AutoCollect(hits=2, dwell=2.0)
+    assert ac.update([(a, 5)], 20, 0.0) == []        # one fix in range: not yet
+    assert ac.update([(a, 50)], 20, 0.1) == []       # a single jittery fix never claims
+    assert ac.update([(a, 5)], 20, 0.2) == []
+    assert ac.update([(a, 6)], 20, 0.3) == []        # two in a row, still standing there
+    assert ac.update([(a, 40)], 20, 0.4) == [a]      # ...then walked away: claimed
+    assert ac.update([], 20, 0.5) == []              # only once
+    assert ac.update([(b, 3)], 20, 1.0) == []
+    assert ac.update([(b, 3)], 20, 2.0) == []
+    assert ac.update([(b, 3)], 20, 3.1) == [b]       # stood there 2 s: claimed without leaving
+    for t in range(10):                              # underground: never, however long
+        assert ac.update([(ug, 1)], 20, 10.0 + t) == []
+    assert ac.update([], 20, 30.0) == []

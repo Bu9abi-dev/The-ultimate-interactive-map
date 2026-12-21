@@ -17,26 +17,35 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
     font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
-  #map { position: absolute; inset: 0; background: var(--bg); }
+  /* Arabic: Segoe UI / Tahoma carry Arabic on Windows; letter-spacing would break the joined letters */
+  html[lang=ar] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
+  html[lang=ar] .label, html[lang=ar] .brand h1 { letter-spacing: 0; text-transform: none; }
+  #map { position: absolute; inset: 0; background: var(--bg); direction: ltr; }  /* Leaflet lays out in ltr */
+  [dir=rtl] .leaflet-popup-content { direction: rtl; }
   button, select, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
   /* floating glass panel */
-  .panel { position: absolute; z-index: 1000; top: 16px; left: 16px; bottom: 16px; width: 316px;
+  .panel { position: absolute; z-index: 1000; top: 16px; inset-inline-start: 16px; bottom: 16px; width: 316px;
     display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
-    background: var(--glass); backdrop-filter: blur(18px) saturate(140%);
+    background: rgba(14, 16, 24, .94); transform: translateZ(0);  /* no live blur: it flickered while the map follows you */
     border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand svg { flex: none; }
-  .brand h1 { margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
+  .brand h1 { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
   .brand small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
+  .brand .lang { flex: none; width: auto; max-width: 104px; height: 32px; padding: 0 6px; font-size: 12px; }
 
   .status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
     background: var(--glass-hi); border: 1px solid var(--line); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; transition: background .3s; }
-  .status[data-s=tracking] .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
-  .status[data-s=searching] .dot { background: var(--amber); animation: pulse 1.2s infinite; }
-  .status[data-s=error] .dot { background: var(--red); }
+  [data-s=tracking] > .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
+  [data-s=searching] > .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+  [data-s=error] > .dot { background: var(--red); }
+  [data-s=paused] > .dot { background: #60A5FA; box-shadow: 0 0 0 4px rgba(96,165,250,.18); }
+  .status { cursor: pointer; transition: border-color .15s; }
+  .status:hover { border-color: var(--line-hi); }
+  .status .icon-btn { width: 32px; height: 32px; border-radius: 9px; }
   .status b { display: block; font-weight: 600; }
   .status span { color: var(--muted); font-size: 12px; }
 
@@ -69,14 +78,20 @@
     background: #fff; transition: transform .2s var(--ease); }
   .switch input:checked { background: var(--gold); }
   .switch input:checked::after { transform: translateX(16px); }
+  [dir=rtl] .switch input::after { left: auto; right: 3px; }
+  [dir=rtl] .switch input:checked::after { transform: translateX(-16px); }
   .field { margin-top: 10px; }
   .field label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
   input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
 
   .nearby { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .nearby li button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; cursor: pointer;
-    background: rgba(255,255,255,.03); border: 1px solid transparent; text-align: left; transition: background .15s, border-color .15s; }
-  .nearby li button:hover { background: rgba(255,255,255,.07); border-color: var(--line); }
+  .nearby li { display: flex; gap: 4px; }
+  .nearby li .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,.03); border: 1px solid transparent; text-align: start; transition: background .15s, border-color .15s; }
+  .nearby li .go:hover { background: rgba(255,255,255,.07); border-color: var(--line); }
+  .nearby .claim { flex: none; width: 38px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; color: var(--muted);
+    background: rgba(255,255,255,.03); border: 1px solid transparent; transition: background .15s, border-color .15s, color .15s; }
+  .nearby .claim:hover { color: var(--gold-ink); background: var(--gold); }
   .nearby .ic { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.35); overflow: hidden; }
   .nearby .ic img { width: 24px; height: 24px; }
   .nearby .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -87,6 +102,7 @@
   .foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
   kbd { display: inline-block; min-width: 26px; padding: 0 6px; border-radius: 6px; text-align: center;
     background: rgba(255,255,255,.08); border: 1px solid var(--line-hi); border-bottom-width: 2px; font-weight: 600; font-size: 11px; line-height: 18px; color: var(--fg); }
+  .foot .hk { white-space: nowrap; }  /* a hotkey stays with its word when the line wraps */
   .claimed-count { width: 100%; margin-top: 6px; }
   .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 4px; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width .4s var(--ease); }
@@ -95,6 +111,7 @@
   .loader { position: absolute; z-index: 1100; left: calc(50% + 166px); bottom: 28px; transform: translateX(-50%); width: min(440px, 50vw);
     padding: 16px 18px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px);
     border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.4); transition: opacity .4s, transform .4s var(--ease); }
+  [dir=rtl] .loader, [dir=rtl] .toast { left: calc(50% - 166px); }  /* panel on the right */
   .loader.done { opacity: 0; transform: translateX(-50%) translateY(16px); pointer-events: none; }
   .loader .top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
   .loader .top b { font-weight: 600; }
@@ -104,20 +121,40 @@
   .loader [hidden] { display: none; }
 
   /* map bits */
-  .fab { position: absolute; z-index: 1000; right: 18px; bottom: 28px; height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
+  .fabs { position: absolute; z-index: 1000; right: 18px; bottom: 28px; display: flex; gap: 8px; align-items: center; }
+  [dir=rtl] .fabs { right: auto; left: 18px; }
+  .fab { height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer; justify-content: center;
     display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--glass); backdrop-filter: blur(14px);
-    border: 1px solid var(--line-hi); transition: opacity .25s, transform .25s var(--ease); }
-  .fab[hidden] { display: flex; opacity: 0; transform: translateY(12px); pointer-events: none; }
+    border: 1px solid var(--line-hi); transition: opacity .25s, transform .25s var(--ease), border-color .15s; }
+  .fab:hover { border-color: var(--gold); }
+  .fab.round { padding: 0; }
+  .fab[hidden] { display: none; }
+  body.picking .leaflet-container, body.picking .leaflet-interactive { cursor: crosshair !important; }
+  body.picking #pickSpot { border-color: var(--gold); color: var(--gold); }
+  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+  .pwrap .cone { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px;
+    border: 9px solid transparent; border-bottom: 16px solid rgba(242,196,109,.9); border-top: 0; opacity: 0; transition: opacity .3s; }
+  .pwrap.dir .cone { opacity: 1; }
+  .route { animation: dash 1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
   .player { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff;
     box-shadow: 0 0 0 0 rgba(242,196,109,.6); animation: ring 1.8s infinite; }
-  .pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  .pin { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(7,8,12,.55); border: 1.5px solid rgba(255,255,255,.35); transition: opacity .3s, filter .3s, transform .2s var(--ease); }
   .pin img { width: 24px; height: 24px; }
   .pin .l { font-weight: 700; font-size: 12px; }
   .pin.claimed { opacity: .35; filter: grayscale(1); }
+  /* underground / other floor: little chip on the pin's corner, in the nearby list and popup */
+  .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
+    background: #07080C; border: 1px solid var(--gold); color: var(--gold); font: 700 9px/12px "Segoe UI", sans-serif; }
+  .nearby .ug { position: static; flex: none; font-size: 10px; line-height: 14px; padding: 0 4px; }
+  .popup .floor { display: block; margin: -4px 0 8px; color: var(--gold); font-size: 12px; }
+  .floor-label { width: max-content !important; height: auto !important; padding: 2px 8px; border-radius: 8px; white-space: nowrap;
+    background: rgba(7,8,12,.85); border: 1px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 600; pointer-events: none; }
   .pin.near { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(242,196,109,.35); transform: scale(1.15); }
   .leaflet-container { background: var(--bg); font: inherit; }
   .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: 16px 18px 0 0 !important; }
+  .leaflet-left .leaflet-control-zoom { margin: 16px 0 0 18px !important; }
   .leaflet-control-zoom a { background: var(--glass) !important; color: var(--fg) !important; border-color: var(--line) !important;
     width: 36px !important; height: 36px !important; line-height: 36px !important; }
   .leaflet-control-attribution { display: none; }
@@ -125,6 +162,20 @@
   .leaflet-popup-content-wrapper { border-radius: 14px; }
   .leaflet-popup-content { margin: 12px 14px; }
   .popup b { display: block; margin-bottom: 8px; }
+  .spot { margin: 0 0 10px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--glass-hi); }
+  .spot[hidden] { display: none; }
+  .spot img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .spot img[hidden] { display: none; }
+  .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
+  .spot figcaption:empty { display: none; }
+  .link.warn { color: var(--gold); }
+  .ghost { flex: 1; min-height: 36px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line-hi); background: transparent; color: inherit;
+    font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s; }
+  .ghost:hover { background: rgba(255,255,255,.06); border-color: var(--gold); }
+  .popup .info:empty { display: none; }
+  .popup .info { margin-bottom: 10px; max-width: 260px; }
+  .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
+  .popup .info p { margin: 0; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .popup button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; background: var(--gold); color: var(--gold-ink); }
 
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -139,97 +190,390 @@
   summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 28px; display: flex; align-items: center; gap: 6px; list-style: none; }
   summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 16px; }
   details[open] summary::before { transform: rotate(90deg); }
+  [dir=rtl] summary::before { content: "‹"; }
+  [dir=rtl] details[open] summary::before { transform: rotate(-90deg); }
   summary:hover { color: var(--fg); }
-  .tools { display: flex; gap: 12px; width: 100%; }
+  .tools { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; }
   .tools .link { padding: 0; font-size: 12px; }
   .toast { position: absolute; z-index: 1200; top: 18px; left: calc(50% + 166px); transform: translate(-50%, -8px); opacity: 0;
     padding: 8px 14px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line-hi);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.act { display: flex; align-items: center; gap: 12px; padding-block: 4px; padding-inline: 14px 4px; pointer-events: auto; }
+  .toast:not(.show) { visibility: hidden; transition: opacity .25s, transform .25s var(--ease), visibility 0s .25s; }
+  .toast button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600;
+    background: var(--gold); color: var(--gold-ink); }
+
+  /* first-run setup */
+  .setup { position: absolute; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 24px;
+    background: rgba(4, 5, 8, .62); animation: fade .2s var(--ease); }
+  .setup[hidden] { display: none; }
+  .setup .dlg { width: min(520px, 100%); max-height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; gap: 14px; padding: 22px;
+    background: rgba(14, 16, 24, .97); border: 1px solid var(--line-hi); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .setup header { display: flex; align-items: center; gap: 12px; }
+  .setup header h2 { flex: 1; margin: 0; font: 600 18px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .setup .icon-btn { width: 44px; height: 44px; }
+  .setup .body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; margin: -4px;  /* room for focus rings */ scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .setup .body > section { display: flex; flex-direction: column; gap: 12px; animation: fade .18s var(--ease); }
+  .setup .body > section[hidden] { display: none; }
+  .setup p { margin: 0; color: var(--muted); }
+  .setup select.txt { flex: none; width: 100%; }
+  .setup .txt { height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line-hi); }
+  .setup .txt:focus-visible { border-color: var(--gold); }
+  .setup .path { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    font-size: 13px; color: var(--fg); overflow-wrap: anywhere; }
+  .setup .path.off { color: var(--dim); }
+  .setup .ghost { flex: none; height: 44px; padding: 0 16px; }
+  .setup .card .switch { min-height: 44px; }
+  .nations { display: flex; flex-direction: column; gap: 8px; }
+  .nations fieldset { margin: 0; padding: 4px 12px 6px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+  .nations legend { padding: 0; float: inline-start; width: 100%; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--gold); cursor: pointer; }
+  .check span { flex: 1; min-width: 0; }
+  .check small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  legend .check { font-weight: 600; }
+  .nations .regs { clear: both; padding-inline-start: 28px; border-top: 1px solid var(--line); }
+  .nations .regs .check { min-height: 40px; }
+  .setup footer { display: flex; align-items: center; gap: 8px; }
+  .setup footer .primary { width: auto; margin: 0; padding: 0 20px; }
+  .setup footer .link { padding: 0 4px; min-height: 44px; }
+  .steps { display: flex; gap: 6px; margin-inline-end: auto; }
+  .steps i { width: 8px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); transition: width .2s var(--ease), background .2s; }
+  .steps i.on { width: 22px; background: var(--gold); }
+  .steps i.past { background: rgba(242,196,109,.5); }
+  @keyframes fade { from { opacity: 0; } }
+  /* capture status */
+  .cap .dlg { width: min(560px, 100%); max-height: min(760px, calc(100vh - 48px)); }
+  .cap .body { display: flex; flex-direction: column; gap: 14px; }
+  .capgrid { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: center; }
+  .bigprev { width: 132px; height: 132px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+    background: rgba(255,255,255,.04); border: 2px solid var(--line-hi); color: var(--dim); font-size: 12px; }
+  .bigprev img { width: 100%; height: 100%; object-fit: cover; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .facts dd.bad { color: var(--red); }
+  .cap .row .ghost { min-height: 44px; }
+  .fixes { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .fixes b { display: block; font-weight: 600; }
+  .fixes span { color: var(--muted); }
+  .cap details { margin: 0; }
+  .cap summary { min-height: 36px; }
+  .cap footer { flex-wrap: wrap; }
+  .cap footer .check { flex: 1 1 100%; min-height: 36px; font-size: 13px; }
+  .cap footer p { flex: 1; margin: 0; color: var(--dim); font-size: 12px; }
+  /* not elevated: hotkeys can't reach the game */
+  .notice { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px;
+    background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.35); font-size: 13px; }
+  .notice[hidden] { display: none; }
+  .notice .top { display: flex; align-items: flex-start; gap: 8px; }
+  .notice .top b { flex: 1; font-weight: 600; color: #FCD9A0; }
+  .notice .top .icon-btn { width: 28px; height: 28px; margin: -4px; margin-inline-start: 0; border-color: transparent; background: transparent; }
+  .notice p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .notice .ghost { flex: none; min-height: 36px; }
+  /* About & safety */
+  .about .dlg { width: min(560px, 100%); max-height: min(760px, calc(100vh - 48px)); }
+  .about header small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
+  .about .body { display: flex; flex-direction: column; gap: 16px; }
+  .about .body > section { gap: 6px; animation: none; }
+  .about h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--fg); }
+  .about ul { margin: 0; padding-inline-start: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .about .credit { font-size: 12px; color: var(--dim); }
+  .about footer { flex-wrap: wrap; }
+  .about footer .ghost { flex: none; height: 44px; padding: 0 14px; }
+  .about footer .primary { margin-inline-start: auto; }
+  /* farming routes: teal, apart from the gold nearest-target line */
+  .search { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .search::placeholder { color: var(--dim); }
+  .search:hover { border-color: var(--line-hi); }
+  #routeItem { height: 44px; margin-top: 8px; }
+  .ghost.tall { min-height: 44px; }
+  .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
+  .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+  .route-info:empty { display: none; }
+  .rstop { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(7,8,12,.75); border: 2px solid #2DD4BF; transition: transform .2s var(--ease), opacity .3s, filter .3s; }
+  .rstop img { width: 18px; height: 18px; }
+  .rstop .l { font-weight: 700; font-size: 11px; }
+  .rstop b { position: absolute; left: -8px; top: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+    background: #2DD4BF; color: #04201C; font: 700 9px/15px "Segoe UI", sans-serif; text-align: center; }
+  .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
+  .rstop.done { opacity: .35; filter: grayscale(1); }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70% { box-shadow: 0 0 0 14px rgba(242,196,109,0); } 100% { box-shadow: 0 0 0 0 rgba(242,196,109,0); } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div id="map" role="application" aria-label="Interactive map"></div>
+<div id="map" role="application" aria-label="Interactive map" data-i18n-aria="map.aria"></div>
 
-<aside class="panel" aria-label="Controls">
+<aside class="panel" aria-label="Controls" data-i18n-aria="panel.aria">
   <div class="brand">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7D58B"/><stop offset="1" stop-color="#4FD1C5"/></linearGradient></defs>
       <circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
-    <h1>Ultimate Map<small>Genshin minimap sync</small></h1>
+    <h1><span data-i18n="brand.name">Ultimate Map</span><small data-i18n="brand.tagline">Genshin minimap sync</small></h1>
+    <select class="lang" data-lang aria-label="Language" data-i18n-aria="lang.label" data-i18n-title="lang.label"></select>
   </div>
 
   <div class="status" id="status" data-s="idle" role="status" aria-live="polite">
     <div class="dot" aria-hidden="true"></div>
-    <div style="flex:1;min-width:0"><b id="statusTitle">Not tracking</b><span id="statusSub">Pick the game window to start</span></div>
-    <div class="preview" id="preview" aria-label="Minimap the app sees" title="Minimap the app sees"></div>
+    <div style="flex:1;min-width:0"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Pick the game window to start</span></div>
+    <div class="preview" id="preview" aria-label="Minimap the app sees" title="Minimap the app sees" data-i18n-aria="preview.label" data-i18n-title="preview.label"></div>
+    <button class="icon-btn" id="capOpen" aria-haspopup="dialog" aria-label="Capture details" title="Capture details" data-i18n-aria="cap.open" data-i18n-title="cap.open">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
+    </button>
+  </div>
+
+  <div class="notice" id="adminNotice" role="note" hidden>
+    <div class="top"><b data-i18n="admin.notice">Hotkeys work only when running as administrator</b>
+      <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button></div>
+    <p data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
+    <div class="row"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
 
   <section>
-    <p class="label" id="srcLabel">Game window</p>
+    <p class="label" id="mapLabel" data-i18n="mapSel.label">Map</p>
+    <select id="mapSel" aria-labelledby="mapLabel" title="Other maps download the first time you pick them" data-i18n-title="mapSel.hint"></select>
+  </section>
+
+  <section>
+    <p class="label" id="srcLabel" data-i18n="win.label">Game window</p>
     <div class="row">
       <select id="win" aria-labelledby="srcLabel"></select>
-      <button class="icon-btn" id="refresh" aria-label="Refresh window list" title="Refresh window list">
+      <button class="icon-btn" id="refresh" aria-label="Refresh window list" title="Refresh window list" data-i18n-aria="win.refresh" data-i18n-title="win.refresh">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
     </div>
     <button class="primary" id="go">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Start tracking</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-i18n="track.start">Start tracking</span>
     </button>
-    <button class="link" id="file">Test with a screenshot or recording</button>
+    <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
   <section class="card">
-    <label class="switch"><span>Exploration badge <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
-    <label class="switch"><span>Icons on in-game minimap <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
+    <label class="switch"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Underground ones are never auto-claimed: the minimap can't tell surface from below." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
     <details>
-      <summary>Badge settings</summary>
+      <summary data-i18n="badge.settings">Badge settings</summary>
       <div class="field">
-        <label for="radius"><span>Shows within</span><span id="radiusVal"></span></label>
+        <label for="radius"><span data-i18n="badge.within">Shows within</span><span id="radiusVal"></span></label>
         <input type="range" id="radius" min="10" max="200" step="5">
       </div>
       <div class="field">
-        <label for="spot"><span>Position</span></label>
+        <label for="spot"><span data-i18n="badge.position">Position</span></label>
         <select id="spot"></select>
       </div>
     </details>
   </section>
 
   <section>
-    <p class="label" id="showLabel">Show</p>
-    <div class="chips" role="group" aria-labelledby="showLabel">
-      <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i>Chests</button>
-      <button class="chip" data-cat="oculi" style="--c:#4FD1C5"><i></i>Oculi</button>
-      <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i>Other</button>
+    <p class="label" id="profLabel" data-i18n="profile.label">Profile</p>
+    <div class="row">
+      <select id="profile" aria-labelledby="profLabel"></select>
+      <button class="icon-btn" id="newProfile" aria-label="New profile" title="New profile" data-i18n-aria="profile.new" data-i18n-title="profile.new">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
     </div>
-    <label class="switch" style="margin-top:8px"><span>Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
+    <button class="link" id="backup"></button>
   </section>
 
   <section>
-    <p class="label">Nearby</p>
-    <ul class="nearby" id="nearby"><li class="empty">Start tracking to see what's around you.</li></ul>
+    <p class="label" id="showLabel" data-i18n="show.label">Show</p>
+    <div class="chips" role="group" aria-labelledby="showLabel">
+      <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
+      <button class="chip" data-cat="oculi" style="--c:#4FD1C5"><i></i><span data-i18n="cat.oculi">Oculi</span></button>
+      <button class="chip" data-cat="puzzles" style="--c:#F472B6"><i></i><span data-i18n="cat.puzzles">Puzzles</span></button>
+      <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i><span data-i18n="cat.other">Other</span></button>
+    </div>
+    <label class="switch" style="margin-top:8px"><span data-i18n="opt.hideClaimed">Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
+    <label class="switch"><span data-i18n="opt.floors">Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
+  </section>
+
+  <section>
+    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
+    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="regDone" title="Claim everything in this region (F9 undoes it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
+      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+    </div>
+  </section>
+
+  <section>
+    <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
+    <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
+    <select id="routeItem" aria-labelledby="routeLabel"><option value="" data-i18n="route.loading">Items load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost tall" id="routeGo" disabled title="Plan a short route through the nearest spots (from you, or the middle of the map view)" data-i18n="route.show" data-i18n-title="route.showHint">Show route</button>
+      <button class="ghost tall" id="routeClear" disabled data-i18n="route.clear">Clear</button>
+    </div>
+    <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
+  </section>
+
+  <section>
+    <p class="label" data-i18n="nearby.label">Nearby</p>
+    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
+    <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">Start tracking to see what's around you.</li></ul>
   </section>
 
   <div class="foot">
-    <kbd id="kClaim"></kbd> claim <kbd id="kUndo"></kbd> undo <kbd id="kFollow"></kbd> follow me
+    <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo">Undo last claim</button><button class="link" id="export">Back up claims</button><button class="link" id="import">Restore</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB">Update map</button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
 
-<div class="loader" id="loader" role="progressbar" aria-label="Preparing map" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <div class="top"><b id="loadStage">Starting…</b><span id="loadPct">0%</span></div>
+<div class="loader" id="loader" role="progressbar" aria-label="Preparing map" data-i18n-aria="loader.aria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="top"><b id="loadStage" data-i18n="loader.starting">Starting…</b><span id="loadPct">0%</span></div>
   <div class="bar"><i id="loadBar"></i></div>
-  <button class="primary" id="retry" hidden>Try again</button>
+  <button class="primary" id="retry" hidden data-i18n="loader.retry">Try again</button>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<button class="fab" id="follow" hidden>
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Follow me
-</button>
+<div class="setup" id="setup" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <header>
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
+      <h2 id="setupTitle">Welcome</h2>
+      <button class="icon-btn" id="setupClose" aria-label="Close setup" title="Close (Esc)" data-i18n-aria="setup.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <section data-title="setup.welcome.title">
+        <p data-i18n="setup.welcome.text">Let's get your map ready. It takes a minute and you can change everything later.</p>
+        <label class="label" for="setupLang" style="margin:6px 0 0" data-i18n="lang.label">Language</label>
+        <select id="setupLang" class="txt" data-lang></select>
+        <label class="label" for="setupName" style="margin:6px 0 0" data-i18n="setup.name">Profile name</label>
+        <input class="txt" id="setupName" maxlength="40" autocomplete="off" spellcheck="false" dir="auto">
+        <p style="font-size:13px" data-i18n="setup.nameHint">Your nickname or Genshin UID. Each profile keeps its own claims, handy for a second account.</p>
+      </section>
+      <section data-title="setup.backup.title" hidden>
+        <p data-i18n="setup.backup.text">Pick a folder and every claim is copied there as you go. Choose one inside OneDrive and it syncs to the cloud, so a new or reset PC gets all your progress back.</p>
+        <div class="path off" id="setupPath" dir="auto"></div>
+        <div class="row"><button class="ghost" id="setupBackup"></button></div>
+      </section>
+      <section data-title="setup.regions.title" hidden>
+        <p data-i18n="setup.regions.text" data-kbd="undo">Tick the regions you've 100% explored. Everything there gets claimed, so the map only shows what's left. One undo ({key}) reverts it all.</p>
+        <div class="nations" id="setupRegions"></div>
+      </section>
+      <section data-title="setup.options.title" hidden>
+        <div class="card">
+          <label class="switch"><span data-i18n="setup.opt.explore">Exploration badge in game</span><input type="checkbox" role="switch" data-opt="explore"></label>
+          <label class="switch"><span data-i18n="opt.overlay">Icons on in-game minimap</span><input type="checkbox" role="switch" data-opt="overlay"></label>
+          <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
+        </div>
+        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Underground ones are never auto-claimed.</p>
+      </section>
+    </div>
+    <footer>
+      <div class="steps" id="setupSteps" aria-hidden="true"></div>
+      <span class="sr" id="setupStepText" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></span>
+      <button class="link" id="setupSkip">Skip</button>
+      <button class="ghost" id="setupBack" data-i18n="setup.back">Back</button>
+      <button class="primary" id="setupNext">Next</button>
+    </footer>
+  </div>
+</div>
+
+<div class="fabs">
+  <button class="fab round" id="pickSpot" hidden aria-label="Pick my spot on the map" title="Click where you are on the map; the app searches around there" data-i18n-aria="cap.pick" data-i18n-title="cap.pickHint">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+  </button>
+  <button class="fab" id="findMe" hidden title="Search the whole map again" data-i18n-title="cap.findMeHint">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span data-i18n="cap.findMe">Find me</span>
+  </button>
+  <button class="fab" id="follow" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span data-i18n="follow">Follow me</span>
+  </button>
+</div>
+
+<div class="setup cap" id="cap" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="capTitle">
+    <header>
+      <span class="dot" id="capDot" aria-hidden="true"></span>
+      <h2 id="capTitle" data-i18n="cap.title">Capture status</h2>
+      <button class="icon-btn" id="capClose" aria-label="Close (Esc)" title="Close (Esc)" data-i18n-aria="cap.close" data-i18n-title="cap.close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <div class="capgrid">
+        <div class="bigprev" id="bigPreview" role="img" aria-label="The minimap as the app sees it" data-i18n-aria="cap.previewAlt"></div>
+        <dl class="facts" aria-live="off">
+          <dt data-i18n="cap.state">Status</dt><dd id="capState" dir="auto"></dd>
+          <dt data-i18n="cap.mode">Mode</dt><dd id="capMode"></dd>
+          <dt data-i18n="cap.size">Source size</dt><dd id="capSize"></dd>
+          <dt data-i18n="cap.speed">Speed</dt><dd id="capSpeed"></dd>
+          <dt data-i18n="cap.lastFix">Last match</dt><dd id="capFix"></dd>
+          <dt data-i18n="cap.menu">Menu detection</dt><dd id="capMenu"></dd>
+          <dt data-i18n="cap.error">Last error</dt><dd id="capErr" dir="auto"></dd>
+        </dl>
+      </div>
+      <div class="row">
+        <button class="ghost" id="capFind" title="Search the whole map again" data-i18n="cap.findMe" data-i18n-title="cap.findMeHint">Find me</button>
+        <button class="ghost" id="capPick" title="Click where you are on the map" data-i18n="cap.pick" data-i18n-title="cap.pickHint">Pick my spot on the map</button>
+      </div>
+      <details open>
+        <summary data-i18n="cap.help">Fixes for common problems</summary>
+        <ol class="fixes" id="capFixes"></ol>
+      </details>
+    </div>
+    <footer>
+      <label class="check"><input type="checkbox" id="capFrame"><span data-i18n="cap.diagFrame">Include a full screenshot (it may show your UID)</span></label>
+      <p data-i18n="cap.diagNote">Saves a .zip with the log, settings and the minimap the app sees. Nothing is uploaded.</p>
+      <button class="primary" id="capSave" data-i18n="cap.diag">Save diagnostics</button>
+    </footer>
+  </div>
+</div>
+
+<div class="setup about" id="about" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <header>
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
+      <h2 id="aboutTitle"><span data-i18n="about.title">About &amp; safety</span><small id="aboutVersion"></small></h2>
+      <button class="icon-btn" id="aboutX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="about.pitch">A Genshin Impact map that follows you: it reads your minimap and shows nearby chests, oculi and puzzles.</p>
+      <section>
+        <h3 data-i18n="about.touches">What this app touches</h3>
+        <ul>
+          <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and draws its own click-through windows on top.</li>
+          <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
+          <li data-i18n="about.network">Network: only HoYoLAB's public map data and the image servers it links to. No account, no sign-in, no analytics.</li>
+          <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
+        </ul>
+      </section>
+      <section>
+        <h3 data-i18n="about.adminTitle">Why administrator?</h3>
+        <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. Without it, everything else still works and every hotkey has a button in the panel.</p>
+      </section>
+      <section>
+        <h3 data-i18n="about.warnTitle">Why does Windows warn about it?</h3>
+        <p data-i18n="about.warn">The app isn't code-signed yet and its publisher is new, so SmartScreen calls it unrecognised. Every release lists SHA256 checksums: in PowerShell, run Get-FileHash on the download and compare.</p>
+      </section>
+      <section>
+        <h3 data-i18n="about.riskTitle">Is it allowed?</h3>
+        <p data-i18n="about.risk">This is a third-party tool, not made or endorsed by HoYoverse. Because it only looks at the screen the risk is low, but it isn't zero: use it at your own risk.</p>
+      </section>
+      <p class="credit" data-i18n="about.credit">Map art, pins, hints and photos: HoYoLAB Interactive Map by HoYoverse.</p>
+    </div>
+    <footer>
+      <button class="ghost" data-link="repo" data-i18n="about.repo">Source code</button>
+      <button class="ghost" data-link="releases" data-i18n="about.releases">Releases &amp; checksums</button>
+      <button class="primary" id="aboutClose" data-i18n="about.close">Close</button>
+    </footer>
+  </div>
+</div>
+
 
 <script src="vendor/leaflet.js"></script>
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
@@ -241,48 +585,127 @@ const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
-const catOf = t => /chest/i.test(t) ? "chests" : /culus/i.test(t) ? "oculi" : "other";  // same rule as markers.category
-const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", other: "#A78BFA" };
-const CAT = t => COLORS[catOf(t)];
-const shown = m => cfg.opts[catOf(m.type)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
+const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
+const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA" };
+const CAT = m => COLORS[catOf(m)];
+const shown = m => cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
+
+// ---------- language: web/i18n/<lang>.json, put in window.I18N by the app before this page runs ----------
+const I18N = Object.assign({ lang: "en", dir: "ltr", strings: {}, en: {}, langs: [["en", "English"]] }, window.I18N);
+const rtl = () => I18N.dir === "rtl";
+const numLocale = () => I18N.lang === "ar" ? "en-US" : I18N.lang;  // Arabic UI keeps Western digits
+// names and paths inside a right-to-left sentence: isolate them so their own direction can't scramble it
+const fmt = v => typeof v === "number" ? v.toLocaleString(numLocale()) : rtl() ? "\u2068" + v + "\u2069" : String(v);
+function t(key, p) {
+  const s = I18N.strings[key] ?? I18N.en[key] ?? key;
+  return p ? s.replace(/\{(\w+)\}/g, (m, k) => k in p ? fmt(p[k]) : m) : s;
+}
+const msg = m => m && typeof m === "object" ? t(m.k, m.p) : m || "";  // from Python: {k, p} or plain text
+const spotKey = s => "spot." + s.toLowerCase().replace(/\W+/g, "_");
+const ATTRS = [["i18nTitle", "title"], ["i18nAria", "aria-label"], ["i18nPh", "placeholder"], ["i18nAlt", "alt"]];
+function applyI18n() {
+  const h = document.documentElement; h.lang = I18N.lang; h.dir = I18N.dir;
+  document.title = t("app.title");
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    const s = t(el.dataset.i18n);
+    if (!el.dataset.kbd) { el.textContent = s; continue; }
+    const [a, b = ""] = s.split("{key}"), k = document.createElement("kbd");  // "… ({key}) …" with the hotkey in a <kbd>
+    k.id = "k" + el.dataset.kbd[0].toUpperCase() + el.dataset.kbd.slice(1) + "2"; k.textContent = cfg ? cfg.keys[el.dataset.kbd] : "";
+    el.replaceChildren(a, k, b);
+  }
+  for (const [d, attr] of ATTRS)
+    for (const el of document.querySelectorAll(`[data-${d.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)) el.setAttribute(attr, t(el.dataset[d]));
+  for (const sel of document.querySelectorAll("[data-lang]")) { sel.replaceChildren(...I18N.langs.map(([c, n]) => new Option(n, c))); sel.value = I18N.lang; }
+}
+let zoomCtl;
+function placeZoom() {  // zoom buttons on the side the panel isn't
+  if (zoomCtl) zoomCtl.remove();
+  zoomCtl = L.control.zoom({ position: rtl() ? "topleft" : "topright", zoomInTitle: t("map.zoomIn"), zoomOutTitle: t("map.zoomOut") }).addTo(map);
+}
+// Python calls this when you pick another language: re-render everything on screen in it
+let last = {};
+function setLang(i18n) {
+  Object.assign(I18N, i18n); applyI18n();
+  if (map) { placeZoom(); map.closePopup(); if (follow && map.hasLayer(player)) centerOn(player.getLatLng(), map.getZoom()); }  // panel changed sides
+  if (last.status) setStatus(...last.status);
+  if (!$("cap").hidden) renderCap();
+  if (last.progress && !$("loader").classList.contains("done")) setProgress(...last.progress);
+  if (last.failed) importFailed(last.failed);
+  if (last.windows) setWindows(...last.windows);
+  if (last.profiles) setProfiles(last.profiles);
+  if (cfg && cfg.opts) { fillSpots(); setOpts(cfg.opts); }
+  if (last.nearby) setNearby(last.nearby);
+  if (last.about) setAbout(last.about);
+  if (markers.length) updateCount();
+  if (routeItems.length) fillRouteItems();
+  if (routeData) setRouteNext(routeData.next);
+  if (!$("setup").hidden) {  // keep the ticks while the region list is rebuilt in the new language
+    const on = new Set([...document.querySelectorAll("#setupRegions .regs input:checked")].map(c => c.value));
+    buildRegionList();
+    for (const c of document.querySelectorAll("#setupRegions .regs input")) c.checked = on.has(c.value);
+    for (const fs of document.querySelectorAll("#setupRegions fieldset")) syncNation(fs);
+    const had = document.activeElement;  // e.g. the wizard's own language picker: keep focus there
+    $("kUndo2").textContent = cfg.keys.undo; setupStep(step);
+    if (had && had.isConnected && had !== document.body) had.focus();
+  }
+}
 
 function init(c) {
   cfg = c; maxZoom = c.maxZoom;
   map = L.map("map", { crs: L.CRS.Simple, minZoom: 0, maxZoom: maxZoom + 1, zoomSnap: 0.25, doubleClickZoom: false,
                        zoomControl: false, preferCanvas: true });
-  L.control.zoom({ position: "topright" }).addTo(map);
+  placeZoom();
   const bounds = L.latLngBounds(ll(0, c.height), ll(c.width, 0));
   L.tileLayer(c.tileUrl, { bounds, maxNativeZoom: maxZoom, noWrap: true, keepBuffer: 4 }).addTo(map);
   map.fitBounds(bounds);
   map.on("dragstart", () => setFollow(false));
   map.on("moveend zoomend", drawPins);
-  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [20, 20] }),
+  map.on("moveend zoomend", drawFloors);
+  map.createPane("floorDim").style.zIndex = 380;  // under the canvas dots (overlayPane 400) and pins
+  map.createPane("floorImg").style.zIndex = 390;
+  map.on("popupclose", () => { popupFloor = null; drawFloors(); });
+  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="pwrap"><div class="cone"></div><div class="player"></div></div>', iconSize: [44, 44] }),
                                 keyboard: false, interactive: false, zIndexOffset: 1000 });
   setKeys(c.keys);
-  for (const s of c.spots) $("spot").add(new Option(s, s));
+  fillSpots();
   setOpts(c.opts);
 }
+function fillSpots() { $("spot").replaceChildren(...cfg.spots.map(s => new Option(t(spotKey(s)), s))); }
 
 // ---------- markers: none on the world view, canvas dots per area, real icons (only those in view) zoomed in ----------
 function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   if (dots) map.removeLayer(dots);
-  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), { radius: 3, stroke: false, fillColor: CAT(m.type), interactive: false })));
+  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), m.floorId  // underground: hollow ring
+    ? { radius: 3, weight: 1.5, color: CAT(m), fillColor: "#07080C", interactive: false }
+    : { radius: 3, stroke: false, fillColor: CAT(m), interactive: false })));
   for (const p of pins.values()) map.removeLayer(p);
   pins.clear(); styleDots(); drawPins(); updateCount();
 }
 
 function styleDots() {
-  dots.getLayers().forEach((d, i) => { const m = markers[i]; d.setStyle({ fillOpacity: shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0 }); });
+  dots.getLayers().forEach((d, i) => { const m = markers[i], o = shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0; d.setStyle({ fillOpacity: o, opacity: o }); });
+}
+
+const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && (cfg.iconUrls || {})[id[1]]; };
+
+function setIconUrls(u) {
+  const had = Object.keys(cfg.iconUrls || {}).length; cfg.iconUrls = u;
+  if (!had && Object.keys(u).length && markers.length) { for (const p of pins.values()) map.removeLayer(p); pins.clear(); drawPins(); }
 }
 
 function pinIcon(m) {
   const el = document.createElement("div");
   el.className = "pin" + (claimed.has(m.id) ? " claimed" : "") + (nearIds.has(m.id) ? " near" : "");
-  el.style.borderColor = CAT(m.type);
+  el.style.borderColor = CAT(m);
   const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (m.icon || "");
-  img.onerror = () => { const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s); };
+  img.onerror = () => {
+    const url = remoteIcon(m.icon);
+    if (url && img.src !== url) { img.src = url; return; }  // icon download failed: load it straight from HoYoLAB
+    const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s);
+  };
   el.append(img);
+  if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); el.append(u); }
   return L.divIcon({ className: "", html: el, iconSize: [30, 30] });
 }
 
@@ -301,11 +724,76 @@ function drawPins() {
 
 function popup(m) {
   const div = document.createElement("div"); div.className = "popup";
-  const b = document.createElement("b"); b.textContent = m.type + (m.note ? " · " + m.note : "");  // imported data: textContent only
+  const b = document.createElement("b"); b.dir = "auto"; b.textContent = m.type + (m.note ? " · " + m.note : "");  // imported data: textContent only
+  const info = document.createElement("div"); info.className = "info";  // photo + hint arrive via setPointInfo
   const btn = document.createElement("button");
-  btn.textContent = claimed.has(m.id) ? "Mark unclaimed" : "Claim";
+  btn.textContent = t(claimed.has(m.id) ? "popup.unclaim" : "popup.claim");
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
-  div.append(b, btn); return div;
+  div.dataset.id = m.id; div.append(b);
+  if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
+  div.append(info, btn);
+  popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
+  bridge.pointInfo(m.id);
+  return div;
+}
+
+// Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
+function setPointInfo(id, info) {
+  if (id === target) {  // panel card: where the nearest thing is
+    const img = $("spotImg"); img.hidden = !info.img;
+    if (info.img) { img.src = info.img; img.onerror = () => { img.hidden = true; }; }
+    $("spotHint").textContent = info.content || "";
+    $("spotCard").hidden = !info.img && !info.content;
+  }
+  for (const div of document.querySelectorAll(".popup")) {
+    if (div.dataset.id !== id) continue;
+    const box = div.querySelector(".info"), pop = pins.get(id) && pins.get(id).getPopup();
+    // re-fit the open popup; pop.update() would rebuild it via popup(m) and ask for the info again
+    const fit = () => { if (pop && pop.isOpen()) { pop._updateLayout(); pop._updatePosition(); pop._adjustPan(); } };
+    box.replaceChildren();
+    if (info.img) {
+      const img = new Image(); img.alt = t("popup.photoAlt"); img.src = info.img;
+      img.onload = fit; img.onerror = () => { img.remove(); fit(); };
+      box.append(img);
+    }
+    if (info.content) { const p = document.createElement("p"); p.dir = "auto"; p.textContent = info.content; box.append(p); }
+    fit();
+  }
+}
+
+// ---------- underground / other floors: overlay image + dimmed surface, for the popup's or nearest marker, or all in view ----------
+let floors = new Map(), floorLayers = new Map(), popupFloor = null;
+const floorOf = id => { const m = id && markers[byId.get(id)]; return m && m.floorId || null; };
+function setFloors(list) {
+  floors = new Map(list.map(f => [f.id, f]));
+  for (const g of floorLayers.values()) map.removeLayer(g);
+  floorLayers.clear(); drawFloors();
+}
+function floorLayer(f) {
+  const b = L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1));
+  const g = L.layerGroup();
+  g.rect = L.rectangle(b, { pane: "floorDim", renderer: L.svg({ pane: "floorDim" }), interactive: false,
+    stroke: !f.has, color: "#F2C46D", weight: 1, dashArray: "4 6", fillColor: "#07080C", fillOpacity: .2 }).addTo(g);
+  if (f.has) g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
+  const label = document.createElement("div"); label.className = "floor-label";
+  label.textContent = "▼ " + f.name;  // imported data: textContent only
+  g.addLayer(L.marker(ll(Math.min(f.x0, f.x1), Math.min(f.y0, f.y1)),
+    { icon: L.divIcon({ className: "", html: label, iconSize: null, iconAnchor: [0, 24] }), interactive: false, keyboard: false }));
+  return g;
+}
+function drawFloors() {
+  if (!map || !cfg) return;
+  const focus = new Set([popupFloor, floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
+  if (cfg.opts.floors && map.getZoom() >= iconZoom()) {
+    const view = map.getBounds();
+    for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
+  }
+  for (const [id, g] of floorLayers) if (!want.has(id)) { map.removeLayer(g); floorLayers.delete(id); }
+  for (const id of want) if (!floorLayers.has(id)) floorLayers.set(id, floorLayer(floors.get(id)).addTo(map));
+  for (const [id, g] of floorLayers) {  // the floor you're looking at: darker surface, its map on top of overlapping floors
+    g.rect.setStyle({ fillOpacity: focus.has(id) ? .55 : .2 });
+    if (focus.has(id) && g.img) g.img.bringToFront();
+  }
 }
 
 function refreshPin(id) { const p = pins.get(id); if (p) p.setIcon(pinIcon(markers[byId.get(id)])); }
@@ -317,90 +805,392 @@ function setClaimed(id, isClaimed) {
 
 function updateCount() {
   const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
-  $("claimedText").textContent = `${c.toLocaleString()} of ${n.toLocaleString()} claimed`;
+  $("claimedText").textContent = t("claimed.count", { c, n });
   $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
+  updateRegions();
+}
+
+// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
+function updateRegions() {
+  const sel = $("region"), keep = sel.value, by = new Map();
+  for (const m of markers) {
+    if (m.area === undefined) continue;
+    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
+    r.n++; r.c += claimed.has(m.id); by.set(k, r);
+  }
+  if (!by.size) return;
+  const groups = new Map();
+  for (const [k, r] of [...by].sort()) {
+    const [area, region] = k.split("|");
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || t("regions.other"); groups.set(area, g); }
+    const pct = Math.floor(100 * r.c / r.n);
+    groups.get(area).append(new Option(t("regions.option", { region: region || t("regions.elsewhere"), pct, c: r.c, n: r.n }), k));
+  }
+  sel.replaceChildren(...groups.values());
+  if (keep && by.has(keep)) sel.value = keep;
 }
 
 // ---------- player ----------
-function setPlayer(x, y) {
+let route, target, heading = null;
+function setPlayer(x, y, hd) {
   if (!map.hasLayer(player)) player.addTo(map);
   player.setLatLng(ll(x, y));
+  const w = player.getElement() && player.getElement().querySelector(".pwrap");
+  if (w && hd >= 0) {  // smooth the arrow: shortest turn, half-way each fix
+    heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
+    w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
+  }
+  drawRoute(); drawRouteLine();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
   else if (follow) centerOn(ll(x, y), map.getZoom(), { animate: true, pan: { duration: 0.12, easeLinearity: 1 } });
 }
-// The panel floats over the left of the map, so "centre" means the middle of the visible part.
+// The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
+// the middle of the visible part.
+const panelW = () => document.querySelector(".panel").offsetWidth + 16;
 function centerOn(latlng, zoom, opts) {
-  const off = (document.querySelector(".panel").offsetWidth + 16) / 2;
+  const off = panelW() / 2 * (rtl() ? -1 : 1);
   map.setView(map.unproject(map.project(latlng, zoom).subtract([off, 0]), zoom), zoom, opts);
 }
 function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
 
+// dashed line from you to the nearest unclaimed thing
+function drawRoute() {
+  const m = target && markers[byId.get(target)];
+  if (!m || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
+  const pts = [player.getLatLng(), ll(m.x, m.y)];
+  if (route) route.setLatLngs(pts);
+  else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
+}
+
 function setNearby(list) {
+  last.nearby = list;
+  const first = list.length ? list[0].id : null;
+  if (first !== target) $("spotCard").hidden = true;  // new nearest: wait for its photo
+  if (first !== target) { target = first; drawFloors(); }
+  drawRoute();
   const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
   for (const id of new Set([...old, ...nearIds])) refreshPin(id);
   const ul = $("nearby"); ul.replaceChildren();
-  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "Nothing unclaimed nearby."; ul.append(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("nearby.none"); ul.append(li); return; }
   for (const n of list) {
-    const li = document.createElement("li"), b = document.createElement("button");
+    const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
+    b.className = "go"; c.className = "claim";
     const ic = document.createElement("span"); ic.className = "ic";
-    if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => im.remove(); ic.append(im); }
-    const t = document.createElement("span"); t.className = "t"; t.textContent = n.type;
+    if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => { const url = remoteIcon(n.icon); if (url && im.src !== url) im.src = url; else im.remove(); }; ic.append(im); }
+    const nm = document.createElement("span"); nm.className = "t"; nm.textContent = n.type;
     const d = document.createElement("span"); d.className = "d";
-    const r = cfg.opts.radius; d.textContent = n.d <= r ? "Right here" : n.d <= 3 * r ? "Close" : "Nearby";
+    const r = cfg.opts.radius; d.textContent = t(n.d <= r ? "nearby.here" : n.d <= 3 * r ? "nearby.close" : "nearby.near");
     if (n.d <= r) d.classList.add("here");
-    b.append(ic, t, d);
+    b.append(ic, nm);
+    if (n.floor) { const u = document.createElement("span"); u.className = "ug"; u.textContent = n.floor === "▼" ? "▼" : "▼ " + n.floor; u.title = t("underground"); b.append(u); }
+    b.append(d);
     const m = markers[byId.get(n.id)];
     b.addEventListener("click", () => { setFollow(false); centerOn(ll(m.x, m.y), Math.max(map.getZoom(), iconZoom())); });
-    li.append(b); ul.append(li);
+    // claim without the hotkey (it can't reach the game unless this app runs as administrator)
+    c.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+    c.title = t("nearby.claim", { name: n.type }); c.setAttribute("aria-label", c.title);
+    c.addEventListener("click", () => bridge.claim(n.id));
+    li.append(b, c); ul.append(li);
   }
+}
+
+// ---------- farming routes: one item's nearest spots in walking order, the next stop highlighted ----------
+const ROUTE_GROUPS = ["Specialties", "Materials", "Ores", "Enemies"];
+let routeItems = [], routeData = null, routeLayer = null;
+function setRouteItems(items, current) {
+  routeItems = items.slice().sort((a, b) => a.name.localeCompare(b.name)); fillRouteItems(current);
+}
+function fillRouteItems(keep) {
+  const sel = $("routeItem"), q = $("routeSearch").value.trim().toLowerCase();
+  keep = String(keep || sel.value);
+  const groups = new Map(ROUTE_GROUPS.map(g => { const og = document.createElement("optgroup"); og.label = t("route.group." + g); return [g, og]; }));
+  for (const it of routeItems)  // imported names: Option() sets them as text
+    if (!q || it.name.toLowerCase().includes(q)) groups.get(it.group).append(new Option(`${it.name} · ${it.count}`, it.id));
+  const filled = [...groups.values()].filter(g => g.children.length);
+  sel.replaceChildren(...filled);
+  if (!filled.length) sel.add(new Option(t(routeItems.length ? "route.noMatch" : "route.loading"), ""));
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  $("routeGo").disabled = !sel.value;
+}
+function routeStop(r, s, i) {
+  const el = document.createElement("div"); el.className = "rstop";
+  const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (r.icon || "");
+  img.onerror = () => {
+    const url = remoteIcon(r.icon);
+    if (url && img.src !== url) { img.src = url; return; }
+    const l = document.createElement("span"); l.className = "l"; l.textContent = (r.name || "?")[0]; img.replaceWith(l);
+  };
+  const n = document.createElement("b"); n.textContent = i + 1;
+  el.append(img, n);
+  if (s.ug) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼"; el.append(u); }
+  return el;
+}
+function setRoute(r, fit) {
+  routeData = r;
+  if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  $("routeClear").disabled = !r;
+  if (!r) { $("routeInfo").textContent = ""; return; }
+  routeLayer = L.layerGroup().addTo(map);
+  routeLayer.done = L.polyline([], { color: "#2DD4BF", weight: 3, opacity: .35, dashArray: "2 8", interactive: false }).addTo(routeLayer);
+  routeLayer.line = L.polyline([], { color: "#2DD4BF", weight: 4, opacity: .9, interactive: false }).addTo(routeLayer);
+  routeLayer.els = r.stops.map((s, i) => {
+    const el = routeStop(r, s, i);
+    L.marker(ll(s.x, s.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false, keyboard: false,
+                             zIndexOffset: 500 }).addTo(routeLayer);
+    return el;
+  });
+  setRouteNext(r.next);
+  if (fit && !map.hasLayer(player)) {  // new route while not tracking: show all of it
+    setFollow(false);
+    const side = [panelW() + 32, 32], edge = [32, 32];
+    map.fitBounds(L.latLngBounds(r.stops.map(s => ll(s.x, s.y))), { paddingTopLeft: rtl() ? edge : side, paddingBottomRight: rtl() ? side : edge });
+  }
+}
+function setRouteNext(i) {
+  if (!routeData) return;
+  const r = routeData, n = r.stops.length; r.next = i;
+  routeLayer.els.forEach((el, k) => { el.classList.toggle("done", k < i); el.classList.toggle("next", k === i); });
+  routeLayer.done.setLatLngs(r.stops.slice(0, i + 1).map(s => ll(s.x, s.y)));
+  drawRouteLine();
+  $("routeInfo").textContent = i < n ? t("route.progress", { name: r.name, i: i + 1, n }) : t("route.allDone", { name: r.name, n });
+}
+function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); } }
+function drawRouteLine() {  // from you (when tracked) through the stops still to go
+  if (!routeData) return;
+  const rest = routeData.stops.slice(routeData.next).map(s => ll(s.x, s.y));
+  routeLayer.line.setLatLngs(rest.length && map.hasLayer(player) ? [player.getLatLng(), ...rest] : rest);
+}
+function routeFailed() { $("routeInfo").textContent = t("route.failed"); }
+function viewCentre() {  // middle of the part of the map the panel doesn't cover, in map px
+  const size = map.getSize(), x = rtl() ? (size.x - panelW()) / 2 : (panelW() + size.x) / 2;
+  return map.project(map.containerPointToLatLng([x, size.y / 2]), maxZoom);
 }
 
 // ---------- panel ----------
 function setStatus(state, sub) {
-  tracking = state === "tracking" || state === "searching";
+  last.status = [state, sub];
+  tracking = state === "tracking" || state === "searching" || state === "paused";
+  $("findMe").hidden = $("pickSpot").hidden = !tracking;
+  if (!tracking) endPick();
   $("status").dataset.s = state;
-  $("statusTitle").textContent = { idle: "Not tracking", searching: "Searching", tracking: "Tracking you", error: "Something went wrong" }[state];
-  $("statusSub").textContent = sub;
-  const go = $("go"); go.classList.toggle("stop", tracking); go.querySelector("span").textContent = tracking ? "Stop tracking" : "Start tracking";
+  $("statusTitle").textContent = t("status." + state);
+  $("statusSub").textContent = msg(sub);
+  const go = $("go"); go.classList.toggle("stop", tracking); go.querySelector("span").textContent = t(tracking ? "track.stop" : "track.start");
   if (state === "idle") firstFix = true;
+  if (!$("cap").hidden) renderCap();
   setFollow(follow);
 }
 function setPreview(url) {
-  const p = $("preview"); let img = p.querySelector("img");
-  if (!img) { p.textContent = ""; img = new Image(); img.alt = "Minimap the app sees"; p.append(img); }
-  img.src = url;
+  last.preview = url;
+  for (const p of [$("preview"), $("bigPreview")]) {
+    let img = p.querySelector("img");
+    if (!img) { p.textContent = ""; img = new Image(); img.alt = ""; p.append(img); }  // the box has the label
+    img.src = url;
+  }
+}
+
+// ---------- capture status screen: what the app sees, how fast, why it may fail, diagnostics ----------
+const CAP_FIXES = ["min", "admin", "borderless", "lock", "controller", "overlay", "monitors", "lost"];
+let capFrom = null;
+function setCapInfo(c) { last.cap = c; if (!$("cap").hidden) renderCap(); }
+function renderCap() {
+  const c = last.cap || { mode: "none" };
+  $("capDot").parentElement.dataset.s = $("status").dataset.s;
+  $("capState").textContent = $("statusTitle").textContent + " · " + $("statusSub").textContent;
+  $("capMode").textContent = t("cap.mode." + c.mode);
+  $("capSize").textContent = c.size ? `\u2066${c.size[0]} × ${c.size[1]}\u2069` : "—";  // isolated: stays "1920 × 1080" in Arabic
+  $("capSpeed").textContent = c.fps != null && c.running ? t("cap.speedVal", { fps: c.fps, ms: c.ms }) : "—";
+  $("capFix").textContent = c.fixAge == null ? t("cap.never") : t("cap.ago", { s: c.fixAge });
+  $("capMenu").textContent = c.running ? t(c.armed ? "cap.menu.on" : "cap.menu.learning") : "—";
+  $("capErr").textContent = c.error || t("cap.noError"); $("capErr").classList.toggle("bad", !!c.error);
+  $("capFixes").replaceChildren(...CAP_FIXES.map(k => {
+    const li = document.createElement("li"), b = document.createElement("b"), d = document.createElement("span");
+    b.textContent = t("cap.fix." + k + ".t"); d.textContent = t("cap.fix." + k + ".d"); li.append(b, d); return li;
+  }));
+}
+function openCap() {
+  if (!$("setup").hidden) return;
+  capFrom = document.activeElement; $("cap").hidden = false; renderCap(); bridge.captureInfo();
+  $("capClose").focus();
+}
+function closeCap() {
+  $("cap").hidden = true;
+  if (capFrom && capFrom.focus && capFrom.isConnected) capFrom.focus();
+}
+// "Pick my spot": the next click on the map sets where the tracker searches
+let picking = false;
+function onPick(e) { const p = map.project(e.latlng, maxZoom); bridge.relocate(p.x, p.y); endPick(); }
+function startPick() {
+  if (!map) return;
+  closeCap(); endPick(); picking = true; document.body.classList.add("picking");
+  map.once("click", onPick); toast(t("msg.pickHere"));
+}
+function endPick() {
+  if (!picking) return;
+  picking = false; document.body.classList.remove("picking"); if (map) map.off("click", onPick);
 }
 function setWindows(titles, pick) {
+  last.windows = [titles, pick];
   const s = $("win"), keep = s.value; s.replaceChildren();
-  if (!titles.length) s.add(new Option("No windows found (Windows only)", ""));
-  for (const t of titles) s.add(new Option(t, t));
+  if (!titles.length) s.add(new Option(t("win.none"), ""));
+  for (const w of titles) s.add(new Option(w, w));
   s.value = pick || keep || titles[0] || "";
 }
 function setOpts(o) {
-  const refilter = cfg.opts && markers.length && ["chests", "oculi", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
+  const refilter = cfg.opts && markers.length && ["chests", "oculi", "puzzles", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
+  const refloor = cfg.opts && cfg.opts.floors !== o.floors;
   cfg.opts = o; $("radius").value = o.radius;
-  $("radiusVal").textContent = o.radius + " px"; $("spot").value = o.spot;
+  $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   if (refilter) { styleDots(); drawPins(); }
+  if (refloor) drawFloors();
+}
+function setProfiles(p) {
+  last.profiles = p;
+  const sp = $("setupPath"); sp.textContent = p.backup || t("setup.noBackup"); sp.classList.toggle("off", !p.backup);
+  $("setupBackup").textContent = t(p.backup ? "setup.change" : "setup.choose");
+  const sel = $("profile"); sel.replaceChildren(...p.list.map(n => new Option(n, n))); sel.value = p.current;
+  const b = $("backup"), short = p.backup.split(/[\\/]/).slice(-2).join("\\");
+  b.textContent = p.backup ? t("backup.on", { path: "…\\" + short }) : t("backup.off");
+  b.title = p.backup || t("backup.hint");
+  b.classList.toggle("warn", !p.backup);
+}
+function setMaps(m) {
+  const sel = $("mapSel"); sel.replaceChildren(...m.list.map(([id, name]) => new Option(name, id))); sel.value = m.current;
 }
 function setKeys(keys) {
   for (const [k, v] of Object.entries(keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
 }
-function importFailed(msg) {
-  $("loadStage").textContent = "Couldn't download the map. Check your internet connection.";
-  $("loadPct").textContent = ""; $("loader").title = msg; $("retry").hidden = false;
+function importFailed(err) {
+  last.failed = err;
+  $("loadStage").textContent = t("loader.failed");
+  $("loadPct").textContent = ""; $("loader").title = err; $("retry").hidden = false;
 }
 let toastTimer;
 function toast(text) {
-  const t = $("toast"); t.textContent = text; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  const el = $("toast"); el.textContent = msg(text); el.classList.remove("act"); el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 60));
 }
+// auto-collect: "Claimed X · Undo", clickable for 5 s
+function toastUndo(text) {
+  const el = $("toast"), b = document.createElement("button"), s = document.createElement("span");
+  s.textContent = msg(text); b.textContent = t("toast.undo");
+  b.addEventListener("click", () => { bridge.undo(); el.classList.remove("show"); });
+  el.replaceChildren(s, b); el.classList.add("show", "act");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
+}
+
+// ---------- first-run setup: name, backup folder, regions already maxed, options ----------
+let step = 0, setupFrom = null, setupProfile = "";
+const pages = () => [...document.querySelectorAll("#setup .body > section")];
+function showSetup(s) {
+  setupProfile = s.profile; $("setupName").value = s.profile;
+  $("kUndo2").textContent = cfg.keys.undo;
+  buildRegionList();
+  setupFrom = document.activeElement; $("setup").hidden = false; setupStep(0);
+}
+function setupStep(i) {
+  const ps = pages(); step = i;
+  ps.forEach((p, j) => { p.hidden = j !== i; });
+  $("setupTitle").textContent = t(ps[i].dataset.title);
+  $("setupSteps").replaceChildren(...ps.map((_, j) => { const d = document.createElement("i"); d.className = j === i ? "on" : j < i ? "past" : ""; return d; }));
+  $("setupStepText").textContent = t("setup.step", { i: i + 1, n: ps.length });
+  $("setupBack").hidden = i === 0;
+  $("setupNext").textContent = t(i === ps.length - 1 ? "setup.finish" : "setup.next");
+  $("setupSkip").textContent = t(i === ps.length - 1 ? "setup.skipAll" : "setup.skip");
+  $("setup").querySelector(".body").scrollTop = 0;
+  const f = ps[i].querySelector("input:not([type=checkbox]), button") || $("setupNext");
+  f.focus();
+}
+function buildRegionList() {
+  const by = new Map();  // same grouping as updateRegions
+  for (const m of markers) {
+    if (m.area === undefined) continue;
+    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
+    r.n++; r.c += claimed.has(m.id); by.set(k, r);
+  }
+  const box = $("setupRegions"), groups = new Map();
+  if (!by.size) { const p = document.createElement("p"); p.textContent = t("setup.noRegions"); box.replaceChildren(p); return; }
+  const check = (text, count) => {
+    const l = document.createElement("label"), c = document.createElement("input"), sp = document.createElement("span");
+    l.className = "check"; c.type = "checkbox"; sp.textContent = text; l.append(c, sp);
+    if (count) { const sm = document.createElement("small"); sm.textContent = count; l.append(sm); }
+    return [l, c];
+  };
+  for (const [k, r] of [...by].sort()) {
+    const [area, region] = k.split("|");
+    if (!groups.has(area)) {
+      const fs = document.createElement("fieldset"), lg = document.createElement("legend"), regs = document.createElement("div");
+      const [l, all] = check(area ? t("setup.allOf", { area }) : t("regions.other"), ""); all.dataset.all = "1";
+      regs.className = "regs"; lg.append(l); fs.append(lg, regs);
+      all.addEventListener("change", () => { for (const c of regs.querySelectorAll("input")) c.checked = all.checked; all.indeterminate = false; });
+      groups.set(area, fs);
+    }
+    const fs = groups.get(area), [l, c] = check(region || t("regions.elsewhere"), `${r.c}/${r.n}`);
+    c.value = k; c.checked = r.c === r.n; c.dataset.done = r.c === r.n ? "1" : "";
+    c.addEventListener("change", () => syncNation(fs));
+    fs.querySelector(".regs").append(l);
+  }
+  box.replaceChildren(...groups.values());
+  for (const fs of groups.values()) syncNation(fs);
+}
+function syncNation(fs) {
+  const cs = [...fs.querySelectorAll(".regs input")], on = cs.filter(c => c.checked).length, all = fs.querySelector("[data-all]");
+  all.checked = on === cs.length; all.indeterminate = on > 0 && on < cs.length;
+}
+function closeSetup() {
+  $("setup").hidden = true; bridge.setupDone();
+  if (setupFrom && setupFrom.focus) setupFrom.focus();
+}
+function setupNext() {
+  const ps = pages();
+  if (step === 0) { const n = $("setupName").value.trim(); if (n && n !== setupProfile) { bridge.renameProfile(n); setupProfile = n; } }
+  if (step < ps.length - 1) return setupStep(step + 1);
+  const keys = [...document.querySelectorAll("#setupRegions .regs input:checked")].filter(c => !c.dataset.done).map(c => c.value);
+  if (keys.length) bridge.markRegions(JSON.stringify(keys));
+  closeSetup();
+}
+$("setupNext").addEventListener("click", setupNext);
+$("setupBack").addEventListener("click", () => step > 0 && setupStep(step - 1));
+$("setupSkip").addEventListener("click", () => step < pages().length - 1 ? setupStep(step + 1) : closeSetup());
+$("setupClose").addEventListener("click", closeSetup);
+$("setupBackup").addEventListener("click", () => bridge.chooseBackup());
+$("runSetup").addEventListener("click", () => bridge.runSetup());
+$("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
+document.addEventListener("keydown", e => {
+  if (picking && e.key === "Escape") { endPick(); return; }
+  const dlg = !$("about").hidden ? $("about") : !$("setup").hidden ? $("setup") : !$("cap").hidden ? $("cap") : null;
+  if (!dlg) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); dlg === $("about") ? closeAbout() : dlg === $("cap") ? closeCap() : closeSetup(); return; }
+  if (e.key !== "Tab") return;  // keep focus inside the dialog
+  const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+// About & safety, and the "hotkeys need administrator" notice
+function setAbout(a) {
+  last.about = a;
+  $("aboutVersion").textContent = t("about.version", { v: a.version });
+  $("adminNotice").hidden = !a.adminNotice;
+}
+let aboutFrom = null;
+function openAbout() { aboutFrom = document.activeElement; $("about").hidden = false; $("aboutClose").focus(); }
+function closeAbout() { $("about").hidden = true; if (aboutFrom && aboutFrom.focus) aboutFrom.focus(); }
+$("aboutBtn").addEventListener("click", openAbout);
+$("aboutX").addEventListener("click", closeAbout);
+$("aboutClose").addEventListener("click", closeAbout);
+$("about").addEventListener("click", e => { if (e.target === $("about")) closeAbout(); });
+for (const b of document.querySelectorAll("[data-link]")) b.addEventListener("click", () => bridge.openLink(b.dataset.link));
+$("adminRestart").addEventListener("click", () => bridge.restartAsAdmin());
+$("adminHide").addEventListener("click", () => { $("adminNotice").hidden = true; if (last.about) last.about.adminNotice = false; bridge.hideAdminNotice(); });
 function setProgress(stage, frac) {
+  last.progress = [stage, frac]; last.failed = null;
   $("retry").hidden = true;
   const pct = Math.round(frac * 100);
-  $("loadStage").textContent = stage; $("loadPct").textContent = pct + "%"; $("loadBar").style.width = pct + "%";
+  $("loadStage").textContent = msg(stage); $("loadPct").textContent = pct + "%"; $("loadBar").style.width = pct + "%";
   $("loader").setAttribute("aria-valuenow", pct);
   $("loader").classList.toggle("done", false);
   if (frac >= 1) setTimeout(() => $("loader").classList.add("done"), 700);
@@ -410,19 +1200,44 @@ $("go").addEventListener("click", () => tracking ? bridge.stop() : $("win").valu
 $("refresh").addEventListener("click", () => bridge.refreshWindows());
 $("file").addEventListener("click", () => bridge.startFile());
 $("follow").addEventListener("click", recenter);
+$("findMe").addEventListener("click", () => bridge.findMe());
+$("pickSpot").addEventListener("click", () => picking ? endPick() : startPick());
+$("status").addEventListener("click", openCap);
+$("capClose").addEventListener("click", closeCap);
+$("cap").addEventListener("click", e => { if (e.target === $("cap")) closeCap(); });
+$("capFind").addEventListener("click", () => { bridge.findMe(); closeCap(); });
+$("capPick").addEventListener("click", startPick);
+$("capSave").addEventListener("click", () => bridge.saveDiagnostics($("capFrame").checked));
 for (const el of document.querySelectorAll("[data-opt]"))
   el.addEventListener("change", () => bridge.setOption(el.dataset.opt, String(el.checked)));
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
 $("undo").addEventListener("click", () => bridge.undo());
+$("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
+$("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
+$("routeSearch").addEventListener("input", () => fillRouteItems());
+$("routeItem").addEventListener("change", () => { $("routeGo").disabled = !$("routeItem").value; });
+$("routeGo").addEventListener("click", () => {
+  if (!$("routeItem").value) return;
+  const c = viewCentre(); $("routeInfo").textContent = t("route.planning");
+  bridge.showRoute(+$("routeItem").value, c.x, c.y);
+});
+$("routeClear").addEventListener("click", () => bridge.clearRoute());
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());
+$("profile").addEventListener("change", e => bridge.setProfile(e.target.value));
+$("mapSel").addEventListener("change", e => bridge.setMap(e.target.value));
+$("newProfile").addEventListener("click", () => bridge.newProfile());
+$("backup").addEventListener("click", () => bridge.chooseBackup());
 $("import").addEventListener("click", () => bridge.importClaims());
-$("radius").addEventListener("input", e => { $("radiusVal").textContent = e.target.value + " px"; });
+$("radius").addEventListener("input", e => { $("radiusVal").textContent = t("unit.px", { n: +e.target.value }); });
 $("radius").addEventListener("change", e => { cfg.opts.radius = +e.target.value; bridge.setOption("radius", e.target.value); });
 $("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; bridge.setOption("spot", e.target.value); });
 
+for (const el of document.querySelectorAll("[data-lang]")) el.addEventListener("change", e => bridge.setLang(e.target.value));
+
+applyI18n();
 new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
 </script>
 </body>

@@ -1,8 +1,22 @@
 # The Ultimate Interactive Map
 
-A Genshin Impact map that follows you. The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In exploration mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** to claim it without alt-tabbing.
+**A Genshin Impact map that follows you: it reads your minimap and shows the chests, oculi and puzzles around you, so you can tick them off without alt-tabbing.**
 
-It only looks at the game's picture (like OBS does) and draws in its own separate, click-through windows. It never reads or writes game memory, injects into the game, or sends input to it. That is the same approach other screen-reading tools use. Using any third-party tool is still at your own risk under HoYoverse's terms.
+## What this app touches
+
+- **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture) and draws in its own separate, click-through windows on top.
+- **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
+- **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). No account, no sign-in, no analytics, and no update checks: new versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
+- **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
+- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So F6–F10 only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
+- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. See [docs/SIGNING.md](docs/SIGNING.md) for the plan to sign it.
+- **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
+
+The same text is in the app under *About & safety* (panel footer).
+
+## What it does
+
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In exploration mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it.
 
 ### Features
 
@@ -10,10 +24,16 @@ It only looks at the game's picture (like OBS does) and draws in its own separat
 - **Icons on the in-game minimap** (F10): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Exploration badge** (F7): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
 - **Undo** (F9): unclaim the last thing you claimed.
-- **Nearby list**: the 4 closest unclaimed things. Click one to jump to it.
+- **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
+- **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
+- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
+- **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
+- **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - Overlays hide automatically when you alt-tab away from the game.
+- **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
 ## Status
 
@@ -22,10 +42,11 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 ## Install (Windows)
 
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
-2. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*.
-3. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
+2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
+3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
+4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
 
-The map data goes to `%LOCALAPPDATA%\UltimateMap\data`; your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
+The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
 
 ## Run from source
 
@@ -42,20 +63,22 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 ### With the game
 
 1. Genshin settings: **Display Mode** = borderless (windowed fullscreen), **Other > Minimap Lock** = *Lock direction*.
-2. Run the app as administrator (Genshin runs elevated; Windows blocks hotkeys from normal apps while the game has focus).
+2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. Click *Restart as administrator* in the panel if you want F6–F10 in game; otherwise use the panel's buttons (✓ in *Nearby*, *Undo last claim*, the switches, *Follow me*).
 3. Pick the game window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
 
 Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised.
 
 ### Hotkeys
 
-| Key | Action |
-|---|---|
-| F8 | Claim the nearby marker shown in the popup |
-| F7 | Toggle the exploration badge |
-| F6 | Re-centre the map on you (dragging the map turns follow off) |
-| F9 | Undo the last claim |
-| F10 | Toggle icons on the in-game minimap |
+They work in game only when the app runs as administrator (see above); each one has a button in the panel too.
+
+| Key | Action | Button in the panel |
+|---|---|---|
+| F8 | Claim the nearby marker shown in the popup | ✓ next to it in *Nearby* |
+| F7 | Toggle the exploration badge | *Exploration badge* switch |
+| F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
+| F9 | Undo the last claim | *Undo last claim* (footer) |
+| F10 | Toggle icons on the in-game minimap | *Icons on in-game minimap* switch |
 
 ## Map data
 
@@ -64,6 +87,8 @@ Get the real Teyvat map and pins from HoYoLAB (public data, no login needed; abo
 ```bat
 python tools\import_hoyolab.py              :: chests (13) + oculi and other special items (4)
 python tools\import_hoyolab.py --labels 13,4,1   :: also waypoints
+python tools\import_hoyolab.py --map 7      :: another map: 7 Enkanomiya, 9 The Chasm: Underground Mines, 34 Sea of Bygone Eras,
+                                            :: 36 Ancient Sacred Mountain, 37 Temple of Space, 40 Frost Moon (goes to data\maps\<id>)
 ```
 
 This data belongs to HoYoverse. It stays in your `data/` folder; don't redistribute it.
@@ -87,7 +112,7 @@ RANSAC fits a similarity transform; the minimap centre mapped through it is your
 
 ## Build the .exe
 
-GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`.
+GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. Neither asks for administrator: the exe runs as a normal user and the installer installs per user.
 
 ## Tests
 
@@ -100,3 +125,15 @@ python -m pytest -q
 
 - [cvAutoTrack](https://github.com/GengGode/cvAutoTrack) (MIT): C++ DLL doing minimap tracking, used by the Kongying Tavern map client.
 - Yiome Travel Guide (Overwolf): position tracking with an Alt+C collect shortcut.
+
+## Inspiration and prior art
+
+Credit to the projects that showed this was possible and shaped the idea:
+
+- [Teyvat GPS](https://teyvatgps.com) for the "map that follows you" experience.
+- [cvAutoTrack](https://github.com/GengGode/cvAutoTrack) (MIT) and the Kongying Tavern map, for minimap-based position tracking.
+- Yiome Travel Guide, for the in-game exploration companion idea.
+- [HoYoLAB Interactive Map](https://act.hoyolab.com/ys/app/interactive-map/) by HoYoverse, the source of the map art, pins, hints and photos this app downloads.
+
+Credit only: this project isn't affiliated with or endorsed by any of them.
+

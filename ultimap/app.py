@@ -6,42 +6,127 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import re
 import shutil
 import sys
+import threading
 import time
+import zipfile
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineCore import QWebEngineSettings
+from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
-from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
-from .markers import MarkerDB, category
-from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap
+from . import i18n, importer
+from . import log as applog
+from .i18n import msg, tr
+from .version import VERSION
+
+from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
+                      window_dpi, window_rect)
+from .gate import MinimapGate, TeleportGuard
+from .markers import AutoCollect, MarkerDB, category
+from .routes import plan_route
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
+MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
-CATS = ("chests", "oculi", "other")
+CATS = ("chests", "oculi", "puzzles", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
+log = applog.get("app")
+REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
+LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
 
 
-def claims_path() -> Path:
+def is_admin() -> bool:
+    """True when this process runs elevated (Windows). Genshin runs elevated, and Windows keeps keyboard
+    hooks of normal apps from seeing keys while an elevated window has focus, so F6-F10 need this."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (AttributeError, OSError):
+        return False
+
+
+def relaunch_as_admin() -> bool:
+    """Start a second copy of the app elevated (UAC prompt) with the same arguments. True if it started."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    import subprocess
+    if getattr(sys, "frozen", False):  # the installed exe
+        exe, args = sys.executable, sys.argv[1:]
+    else:  # from source: python run.py ... or python -m ultimap.app ...
+        exe, script = sys.executable, os.path.abspath(sys.argv[0])
+        args = (["-m", "ultimap.app"] if Path(script) == Path(__file__).resolve() else [script]) + sys.argv[1:]
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, subprocess.list2cmdline(args), os.getcwd(), 1)
+    return rc > 32  # <= 32: an error, e.g. the UAC prompt was declined
+
+
+def claims_dir() -> Path:
     """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
     d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
     d.mkdir(parents=True, exist_ok=True)
     old = DATA / "claimed.json"  # where the first prototype kept them
     if old.exists() and not (d / "claimed.json").exists():
         shutil.move(old, d / "claimed.json")
-    return d / "claimed.json"
+    return d
 
 
-def map_ready() -> bool:
-    return (DATA / "markers.json").exists() and (DATA / "tiles" / "meta.json").exists()
+def profile_file(name: str) -> str:
+    """Claims file of a local profile. "Main" keeps the original name so old claims carry over."""
+    slug = re.sub(r"[^\w-]+", "-", name).strip("-")[:40] or "profile"
+    return "claimed.json" if name == "Main" else f"claimed-{slug}.json"
+
+
+def onedrive_dir() -> str:
+    """Suggested backup folder: OneDrive syncs it to the cloud, so a dead PC loses nothing."""
+    od = os.environ.get("OneDrive") or os.environ.get("OneDriveConsumer")
+    return str(Path(od) / "UltimateMap") if od else ""
+
+
+def map_dir(map_id: int | None = None) -> Path:
+    """Data folder of a map: Teyvat stays in DATA (older installs), the others in DATA/maps/<id>."""
+    map_id = MAP_ID if map_id is None else map_id
+    return DATA if map_id == 2 else DATA / "maps" / str(map_id)
+
+
+def map_ready(map_id: int | None = None) -> bool:
+    d = map_dir(map_id)
+    return (d / "markers.json").exists() and (d / "tiles" / "meta.json").exists()
+
+
+TRACKERS: dict[int, MinimapTracker] = {}  # built feature indexes, kept so switching maps back is instant
+_build_lock = threading.Lock()
+_building: set[int] = set()
+
+
+def get_tracker(map_id: int, progress=None) -> MinimapTracker:
+    with _build_lock:  # one build at a time: two writers of the same map_features.npz would clash
+        if map_id not in TRACKERS:
+            d = map_dir(map_id)
+            if progress:
+                progress("Loading map image", 0.02)
+            TRACKERS[map_id] = MinimapTracker(cv2.imread(str(d / "map.png")), str(d / "map_features.npz"), progress=progress)
+        return TRACKERS[map_id]
+
+
+def peek_tracker(map_id: int) -> MinimapTracker | None:
+    """Tracker if built; otherwise start building it in the background and return None."""
+    if map_id not in TRACKERS and map_id not in _building:
+        _building.add(map_id)
+        threading.Thread(target=get_tracker, args=(map_id,), daemon=True).start()
+    return TRACKERS.get(map_id)
 
 
 class ImportWorker(QThread):
@@ -49,53 +134,266 @@ class ImportWorker(QThread):
     progress = Signal(str, float)
     failed = Signal(str)
 
+    def __init__(self, map_id: int, lang: str = "en-us"):
+        super().__init__()
+        self.map_id, self.lang = map_id, lang  # lang: HoYoLAB's, for pin and region names
+        self.ok = False
+
     def run(self):
         from .importer import run_import
         try:
-            run_import(str(DATA), progress=lambda s, f: self.progress.emit(s, f))
+            run_import(str(map_dir(self.map_id)), map_id=self.map_id, lang=self.lang, progress=lambda s, f: self.progress.emit(s, f))
+            self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
+            log.exception("map download failed")
             self.failed.emit(str(e))
 
 
 class IndexWorker(QThread):
     """Builds/loads the map feature index off the UI thread and reports progress."""
     progress = Signal(str, float)
-    done = Signal(object)
+    done = Signal(int, object)  # map id, tracker
+
+    def __init__(self, map_id: int):
+        super().__init__()
+        self.map_id = map_id
 
     def run(self):
-        self.progress.emit("Loading map image", 0.02)
-        img = cv2.imread(str(DATA / "map.png"))
-        t = MinimapTracker(img, str(DATA / "map_features.npz"), progress=lambda s, f: self.progress.emit(s, f))
-        self.done.emit(t)
+        self.done.emit(self.map_id, get_tracker(self.map_id, progress=lambda s, f: self.progress.emit(s, f)))
+
+
+class IconWorker(QThread):
+    """Fetches pin icons an earlier import missed, so pins stop showing letters, and underground layers
+    (floor tags, overlay images) an older import never had. Silent on failure."""
+    done = Signal(int)
+
+    def __init__(self, lang: str = "en-us"):
+        super().__init__()
+        self.lang = lang  # the language the map's pins were downloaded in, so additions match them
+
+    def run(self):
+        n, lang = 0, self.lang
+        try:
+            n += importer.ensure_puzzles(str(map_dir()), lang=lang, map_id=MAP_ID)
+        except Exception as e:
+            log.warning("puzzle download failed: %s", e)
+        try:
+            n += importer.ensure_icons(str(map_dir()), lang=lang, map_id=MAP_ID)
+        except Exception as e:  # offline, host refused...: letters stay, try again next launch
+            log.warning("icon refresh failed: %s", e)
+        try:
+            n += importer.ensure_floors(str(map_dir()), lang=lang, map_id=MAP_ID)
+        except Exception as e:
+            log.warning("underground layers refresh failed: %s", e)
+        try:
+            n += importer.ensure_regions(str(map_dir()), lang=lang, map_id=MAP_ID)
+        except Exception as e:
+            log.warning("region refresh failed: %s", e)
+        self.done.emit(n)
+
+
+class PointInfo(QObject):
+    """Where-exactly hint + photo per HoYoLAB pin, fetched once off the UI thread and cached in DATA/photos."""
+    ready = Signal(str, dict)  # marker id, {"content": str, "img": local path or ""}
+
+    def __init__(self):
+        super().__init__()
+        self.cache: dict[str, dict] = {}
+        self.busy: set[str] = set()
+
+    def want(self, marker_id: str):
+        lang = i18n.hoyolab_lang()  # hints come in the UI language where HoYoLAB has it
+        key = f"{lang}:{marker_id}"
+        if key in self.cache:
+            self.ready.emit(marker_id, self.cache[key])
+        elif marker_id.startswith("hoyolab-") and key not in self.busy:
+            self.busy.add(key)
+            threading.Thread(target=self._fetch, args=(marker_id, MAP_ID, lang), daemon=True).start()
+
+    def _fetch(self, marker_id, map_id, lang="en-us"):
+        pid = marker_id.removeprefix("hoyolab-")
+        key = f"{lang}:{marker_id}"
+        d = DATA / "photos"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            meta = d / (f"{pid}.json" if lang == "en-us" else f"{pid}.{lang}.json")  # en-us: name older caches used
+            if meta.exists():
+                info = json.loads(meta.read_text(encoding="utf-8"))
+            else:
+                info = importer.point_info(int(pid), lang=lang, map_id=map_id)
+                if lang != "en-us" and not info["content"]:  # many hints are only written in English
+                    info["content"] = importer.point_info(int(pid), map_id=map_id)["content"]
+                meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+            img = ""
+            if info.get("img"):
+                ext = Path(info["img"].split("?")[0]).suffix.lower()
+                path = d / (pid + (ext if ext in (".png", ".jpg", ".jpeg", ".webp") else ".png"))
+                if not path.exists():
+                    try:
+                        data = importer.get(info["img"])
+                        if data:
+                            path.write_bytes(data)
+                    except OSError as e:  # photo host unreachable: hint text alone still helps
+                        log.info("photo %s skipped: %s", pid, e)
+                img = str(path) if path.exists() else ""
+            out = {"content": info.get("content") or "", "img": img}
+            self.cache[key] = out
+            self.ready.emit(marker_id, out)
+        except Exception as e:  # nice-to-have: never break tracking over it
+            log.warning("point info %s failed: %s", pid, e)
+        finally:
+            self.busy.discard(key)
+
+
+class RouteData(QObject):
+    """Farming-route items and spots from HoYoLAB, fetched off the UI thread (cached in <map dir>/routes)."""
+    items = Signal(int, list)  # map id, [{id, name, group, count, icon}]
+    icons = Signal(int)  # map id: item icons downloaded (or their links saved)
+    points = Signal(int, int, list)  # map id, label id, [{x, y, ug}]
+    failed = Signal(str)
+
+    def load_items(self, map_id):
+        threading.Thread(target=self._items, args=(map_id, i18n.hoyolab_lang()), daemon=True).start()
+
+    def _items(self, map_id, lang):
+        items = self._run(self.items, map_id, importer.route_items, (), lang)
+        if items:  # the list shows first; icons trickle in after
+            importer.route_icons(str(map_dir(map_id)), items)
+            self.icons.emit(map_id)
+
+    def load_points(self, map_id, label_id):
+        threading.Thread(target=self._run, args=(self.points, map_id, importer.route_points, (label_id,), i18n.hoyolab_lang()),
+                         daemon=True).start()
+
+    def _run(self, signal, map_id, fn, args, lang="en-us"):
+        try:
+            out = fn(str(map_dir(map_id)), *args, map_id=map_id, lang=lang)
+            signal.emit(map_id, *args, out)
+            return out
+        except Exception as e:  # offline, API changed...: the rest of the app keeps working
+            log.warning("route data failed: %s", e)
+            self.failed.emit(str(e))
 
 
 class TrackWorker(QThread):
-    fix = Signal(float, float, float, int, bool)  # x, y, scale, inliers, is_global
-    lost = Signal()
+    fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
+    lost = Signal(bool)  # True: a far-away match is waiting to repeat before we believe it
+    paused = Signal()  # a menu or the big map covers the minimap
     preview = Signal(str)  # minimap crop as a JPEG data URL
+    elsewhere = Signal(int)  # the minimap matches another downloaded map: switch to it
+    stats = Signal(object)  # about once a second: {fps, ms, w, h, armed, ...} for the capture screen
+    failed = Signal(str)  # reading or matching a frame raised: the error text
+    ended = Signal()  # the source closed by itself (game closed or minimised)
 
-    def __init__(self, source, tracker: MinimapTracker):
+    STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
+
+    def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
         self.source, self.tracker, self.running = source, tracker, True
+        self.others = list(others)  # other downloaded map ids to try once we've been lost a while
+        self.gate, self.guard = MinimapGate(), TeleportGuard()
+        self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
+        self.latest = (None, None)  # last minimap crop and frame, for diagnostics
+
+    def step(self, mm):
+        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
+        vis = self.gate.visible(mm)
+        prev = self.tracker.last
+        f = self.tracker.locate(mm)
+        if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
+            self.tracker.last = prev  # keep the last good position while the menu is up
+            self.guard.pending.clear()
+            return "paused", None
+        if f and self.guard.accept(f.x, f.y, f.is_global, f.scale):
+            if not f.is_global and f.inliers >= 20:
+                self.gate.learn(mm)
+            return "fix", f
+        if f:
+            self.tracker.last = prev  # unconfirmed jump: keep searching from where we were
+        return "lost", f
 
     def run(self):
-        n = 0
+        n, lost_since, probe, hits = 0, None, 0, {}
+        win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
+        logged, errors = time.perf_counter(), 0
+        size = None
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
-            frame = self.source.read()
-            if frame is not None:
-                mm = crop_minimap(frame)
-                f = self.tracker.locate(mm)
-                if f:
-                    self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global)
-                else:
-                    self.lost.emit()
-                n += 1
-                if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
-                    jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
-                    self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
+            cmd, self.cmd = self.cmd, None
+            if cmd and cmd[0] == "find":
+                self.tracker.reset()
+                self.guard.reset()
+                log.info("Find me: whole-map search")
+            elif cmd and cmd[0] == "relocate":
+                self.tracker.relocate(cmd[1], cmd[2])
+                self.guard.reset(cmd[1], cmd[2])
+                log.info("Relocate: searching around %.0f, %.0f", cmd[1], cmd[2])
+            try:
+                frame = self.source.read()
+                if frame is not None:
+                    size = (frame.shape[1], frame.shape[0])
+                    mm = crop_minimap(frame)
+                    self.latest = (mm, frame)
+                    what, f = self.step(mm)
+                    win["frames"] += 1
+                    if what == "fix":
+                        lost_since = None
+                        hd = heading(mm)
+                        win["fix"] += 1
+                        win["global"] += f.is_global
+                        win["inl"] += f.inliers
+                        self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
+                    elif what == "paused":
+                        win["paused"] += 1
+                        self.paused.emit()
+                    else:
+                        self.lost.emit(f is not None)
+                        lost_since = lost_since or t0
+                        if f is None and self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
+                            mid = self.others[probe % len(self.others)]
+                            probe += 1
+                            t = peek_tracker(mid)
+                            g = t and (t.reset() or t.locate(mm))
+                            prev = hits.get(mid)
+                            # two fixes in a row at the same spot: a single match could be chance
+                            if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
+                                log.info("Minimap matches map %s: switching", mid)
+                                self.elsewhere.emit(mid)
+                                self.running = False
+                            hits[mid] = g
+                    n += 1
+                    if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
+                        jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+                        self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
+                errors = 0
+            except Exception as e:  # never let the thread die silently: log it, show it, keep trying
+                errors += 1
+                win["errors"] += 1
+                if errors in (1, 10) or errors % 100 == 0:
+                    log.exception("frame failed (%s in a row)", errors)
+                    self.failed.emit(f"{type(e).__name__}: {e}")
+                if errors >= 300:  # ~30 s of nothing but errors: give up, the status says why
+                    break
+            win["ms"] += (time.perf_counter() - t0) * 1000
+            now = time.perf_counter()
+            if now - win["t"] >= 1.0:
+                dt = now - win["t"]
+                st = {"fps": round(win["frames"] / dt, 1), "ms": round(win["ms"] / max(win["frames"] + win["errors"], 1)),
+                      "size": size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
+                      "inliers": round(win["inl"] / max(win["fix"], 1)), "armed": self.gate.armed, "errors": win["errors"]}
+                self.stats.emit(st)
+                if now - logged >= 10:  # low rate: enough to see what tracking was like before a problem
+                    log.info("tracking: %s", st)
+                    logged = now
+                win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
             time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
-        self.source.stop()
+        if self.running:  # the source ended by itself
+            log.warning("capture ended: source closed=%s", self.source.closed)
+            self.ended.emit()
+        try:
+            self.source.stop()
+        except Exception:
+            log.exception("stopping capture failed")
 
 
 class Bridge(QObject):
@@ -138,6 +436,68 @@ class Bridge(QObject):
     @Slot()
     def importClaims(self): self.w.import_claims()
 
+    @Slot(str, bool)
+    def markRegion(self, key, explored): self.w.mark_region(key, explored)
+
+    @Slot(str)
+    def setProfile(self, name): self.w.switch_profile(name)
+
+    @Slot()
+    def newProfile(self): self.w.new_profile()
+
+    @Slot()
+    def chooseBackup(self): self.w.choose_backup()
+
+    @Slot(str)
+    def pointInfo(self, marker_id): self.w.info.want(marker_id)
+
+    @Slot(str)
+    def setMap(self, map_id): self.w.switch_map(int(map_id))
+
+    @Slot(str)
+    def markRegions(self, keys_json): self.w.mark_regions(json.loads(keys_json), True)
+
+    @Slot(str)
+    def renameProfile(self, name): self.w.rename_profile(name)
+
+    @Slot()
+    def runSetup(self): self.w.maybe_setup(force=True)
+
+    @Slot()
+    def setupDone(self): self.w.setup_done()
+    @Slot(int, float, float)
+    def showRoute(self, label_id, x, y): self.w.start_route(label_id, x, y)
+
+    @Slot()
+    def clearRoute(self): self.w.clear_route()
+
+    @Slot(str)
+    def setLang(self, code): self.w.set_lang(code)
+
+    @Slot()
+    def findMe(self): self.w.find_me()
+
+    @Slot(float, float)
+    def relocate(self, x, y): self.w.relocate(x, y)
+
+    @Slot()
+    def captureInfo(self): self.w.send_cap()
+
+    @Slot(bool)
+    def saveDiagnostics(self, with_frame): self.w.save_diagnostics(with_frame)
+
+    @Slot(str)
+    def claim(self, marker_id): self.w.claim_from_panel(marker_id)
+
+    @Slot()
+    def restartAsAdmin(self): self.w.restart_as_admin()
+
+    @Slot()
+    def hideAdminNotice(self): self.w.settings.setValue("adminNoticeHidden", "true")
+
+    @Slot(str)
+    def openLink(self, name): self.w.open_link(name)
+
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
 # the x is measured from, so the spot stays put on ultrawide screens.
@@ -151,8 +511,11 @@ BADGE_SPOTS = {
 
 
 class ClaimBadge(QWidget):
-    """Small round icon over the game when a claimable marker is near. Never takes focus or clicks."""
+    """Small round icon over the game when a claimable marker is near, plus its photo and hint once
+    fetched. Never takes focus or clicks."""
     SIZE = 64
+    PHOTO = (240, 135)
+    BOX = "background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
 
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
@@ -165,22 +528,62 @@ class ClaimBadge(QWidget):
         self.icon = QLabel()
         self.icon.setFixedSize(self.SIZE, self.SIZE)
         self.icon.setAlignment(Qt.AlignCenter)
-        self.key = QLabel(KEY["claim"])
+        self.key = QLabel(KEY["claim"])  # plus "▼ B1" when the marker is underground
         self.key.setAlignment(Qt.AlignCenter)
-        self.key.setStyleSheet("background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
-                               "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
-        lay.addWidget(self.icon, 0, Qt.AlignHCenter)
-        lay.addWidget(self.key, 0, Qt.AlignHCenter)
+        self.key.setStyleSheet(self.BOX + "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
+        self.photo = QLabel()
+        self.photo.setFixedSize(*self.PHOTO)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet(self.BOX + "font: 12px 'Segoe UI'; padding: 4px 8px;")
+        for w in (self.icon, self.key, self.photo, self.hint):
+            lay.addWidget(w, 0, Qt.AlignHCenter)
+        self.photo.hide()
+        self.hint.hide()
         self._icons: dict[str, QPixmap] = {}
+        self.marker_id = None
+        self._at = (None, None)  # spot, game rect of the last show, to re-place after the photo arrives
+
+    def set_info(self, info: dict):
+        pm = QPixmap(info["img"]) if info.get("img") else QPixmap()
+        if not pm.isNull():  # crop to fill, then round the corners
+            w, h = self.PHOTO
+            pm = pm.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            pm = pm.copy((pm.width() - w) // 2, (pm.height() - h) // 2, w, h)
+            out = QPixmap(w, h)
+            out.fill(Qt.transparent)
+            p = QPainter(out)
+            p.setRenderHint(QPainter.Antialiasing)
+            clip = QPainterPath()
+            clip.addRoundedRect(QRectF(0, 0, w, h), 10, 10)
+            p.setClipPath(clip)
+            p.drawPixmap(0, 0, pm)
+            p.end()
+            self.photo.setPixmap(out)
+        self.photo.setVisible(not pm.isNull())
+        self.hint.setText(info.get("content") or "")
+        # wrapped labels don't report their height to the layout: size it ourselves, ≤ photo width
+        w = min(self.PHOTO[0], self.hint.sizeHint().width())
+        self.hint.setFixedSize(w, self.hint.heightForWidth(w))
+        self.hint.setVisible(bool(info.get("content")))
+        self.adjustSize()
+        self.move(*self._pos(*self._at))
 
     def _style(self, border: str):
         self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
                                 f"border-radius: {self.SIZE // 2}px;")
 
-    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False):
+    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False) -> bool:
+        """Returns True when this is a different marker than the one shown before."""
+        new = marker.get("id") != self.marker_id
+        if new:
+            self.marker_id = marker.get("id")
+            self.photo.hide()
+            self.hint.hide()
+        self._at = (spot, game_rect)
         path = marker.get("icon")
         if path not in self._icons:
-            pm = QPixmap(str(DATA / path)) if path else QPixmap()
+            pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
             self._icons[path] = pm.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
         pm = self._icons[path]
         if pm.isNull():
@@ -188,10 +591,12 @@ class ClaimBadge(QWidget):
         else:
             self.icon.setPixmap(pm)
         self._style("#22C55E" if claimed else "#F59E0B")
-        self.key.setText("✓" if claimed else KEY["claim"])
+        self.key.setText(("✓" if claimed else KEY["claim"]) + (f"  ▼ {marker.get('floorShort') or tr('underground')}"
+                                                              if marker.get("floorId") else ""))
         self.adjustSize()
         self.move(*self._pos(spot, game_rect))
         self.show()
+        return new
 
     def _pos(self, spot, game_rect):
         screen = QGuiApplication.primaryScreen()
@@ -204,16 +609,20 @@ class ClaimBadge(QWidget):
         anchor, x, y = BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
         s = gh / 1080
         cx = {"left": x * s, "center": gw / 2 + (x - 960) * s, "right": gw - (1920 - x) * s}[anchor]
-        return int(gx + cx - self.width() / 2), int(gy + y * s - self.SIZE / 2)
+        # keep the whole badge (photo and hint included) on the game screen
+        left = min(max(gx + cx - self.width() / 2, gx), gx + gw - self.width())
+        top = min(max(gy + y * s - self.SIZE / 2, gy), gy + gh - self.height())
+        return int(left), int(top)
 
 
-CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "other": QColor("#A78BFA")}
+CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA")}
+ROUTE_COLOR = QColor("#2DD4BF")  # farming route stops (teal), apart from the gold nearest-target line
 
 
 def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
     key = (path, size)
     if key not in cache:
-        pm = QPixmap(str(DATA / path)) if path else QPixmap()
+        pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
         cache[key] = pm.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
     return cache[key]
 
@@ -262,21 +671,27 @@ class MinimapOverlay(QWidget):
             # map px -> minimap physical px -> our logical px
             px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
             dist = (px * px + py * py) ** 0.5
-            col = CAT_COLORS[category(m["type"])]
+            stop = m.get("route")  # farming route: 1 = next stop, 2, 3 = the ones after
+            col = ROUTE_COLOR if stop else CAT_COLORS[category(m)]
             if dist <= r - ico / 2:
                 p.save()
                 p.setClipPath(clip)
                 pt = c + QPointF(px, py)
-                ring = ico / 2 + (4 if m["id"] == self.near_id else 2)
-                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2))
+                ring = ico / 2 + (4 if m["id"] == self.near_id or stop == 1 else 2)
+                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2.5 if stop == 1 else 2))
                 p.setBrush(QColor(7, 8, 12, 150))
                 p.drawEllipse(pt, ring, ring)
                 pm = icon_pixmap(self._icons, m.get("icon"), ico)
                 if not pm.isNull():
                     p.drawPixmap(int(pt.x() - pm.width() / 2), int(pt.y() - pm.height() / 2), pm)
+                if m.get("floorId"):  # underground: small gold ▼ at the lower right, "go down to reach it"
+                    t, k = pt + QPointF(ring * 0.75, ring * 0.75), max(4.0, ico * 0.28)
+                    p.setPen(QPen(QColor(7, 8, 12, 230), 1.5))
+                    p.setBrush(QColor("#F2C46D"))
+                    p.drawPolygon(QPolygonF([t + QPointF(-k, -k * 0.6), t + QPointF(k, -k * 0.6), t + QPointF(0, k * 0.8)]))
                 p.restore()
-            elif arrows < 3 and dist > 0:  # off the minimap: small arrow on the rim pointing at it
-                arrows += 1
+            elif (stop == 1 or not stop and arrows < 3) and dist > 0:  # route: arrow to the next stop only  # off the minimap: small arrow on the rim pointing at it
+                arrows += not stop
                 ux, uy = px / dist, py / dist
                 tip = c + QPointF(ux * (r - 2), uy * (r - 2))
                 back = c + QPointF(ux * (r - 13), uy * (r - 13))
@@ -307,8 +722,19 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Ultimate Interactive Map")
         self.resize(1440, 900)
         self.settings = QSettings("ultimap", "ultimap")
+        i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
+        self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)  # Qt dialogs
+        global MAP_ID
+        MAP_ID = int(self.settings.value("mapId", 2))
+        if MAP_ID not in importer.MAPS:
+            MAP_ID = 2
+        self.resume_title: str | None = None  # game window to track again after an automatic map switch
+        self.after_load: str | None = None  # toast to show once the reloaded page is up
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+                     "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
+                     "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
+                     "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{c: flag(c) for c in CATS}}
@@ -319,10 +745,32 @@ class MainWindow(QMainWindow):
         self.pending_source = None
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
+        # capture screen: mode (window / screen / file / None), last error, when we last matched
+        self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
+        self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
+        self.auto = AutoCollect()
+        self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
+        self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
+        self.profile: str = self.settings.value("profile", "Main")
+        if self.profile not in self.profiles:
+            self.profile = self.profiles[0]
+        self.backup_dir: str = self.settings.value("backupDir", "")
+        self.card_id: str | None = None  # nearest marker shown on the panel's photo card
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
+        self.info = PointInfo()
+        self.routes = RouteData()
+        self.routes.items.connect(self.on_route_items)
+        self.routes.points.connect(self.on_route_points)
+        self.routes.icons.connect(self.on_route_icons)
+        self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
+        self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
+        self.route: dict | None = None  # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}
+        self.route_from: tuple[float, float] | None = None  # where to plan from when not tracking
+        self.route_items: dict[int, dict] = {}
+        self.info.ready.connect(self.on_point_info)
 
         self.view = QWebEngineView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
@@ -331,84 +779,332 @@ class MainWindow(QMainWindow):
         ch = QWebChannel(self.view.page())
         ch.registerObject("bridge", self.bridge)
         self.view.page().setWebChannel(ch)
+        self.install_i18n()
         self.view.load(QUrl.fromLocalFile(str(HERE / "web" / "index.html")))
         self.setCentralWidget(self.view)
 
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
         self.hotkeys_ok = self.hotkeys.start()
+        self.admin = is_admin()
 
     def js(self, fn: str, *args):
         self.view.page().runJavaScript(f"{fn}({', '.join(json.dumps(a) for a in args)})")
 
+    # ---------- language ----------
+    def lang_dir(self):
+        return i18n.strings(i18n.CURRENT).get("_dir", "ltr")
+
+    def i18n_payload(self):
+        return {"lang": i18n.CURRENT, "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
+                "en": i18n.strings(i18n.DEFAULT), "langs": i18n.languages()}
+
+    def install_i18n(self):
+        """Strings go into the page before its own script runs, so it never flashes English first."""
+        scripts = self.view.page().scripts()
+        for old in scripts.find("ultimap-i18n"):
+            scripts.remove(old)
+        s = QWebEngineScript()
+        s.setName("ultimap-i18n")
+        s.setInjectionPoint(QWebEngineScript.DocumentCreation)
+        s.setWorldId(QWebEngineScript.MainWorld)
+        s.setSourceCode(f"window.I18N = {json.dumps(self.i18n_payload(), ensure_ascii=False)};")
+        scripts.insert(s)
+
+    def data_lang(self, map_id=None):
+        """HoYoLAB language the map's pins were downloaded in."""
+        return self.settings.value(f"dataLang/{MAP_ID if map_id is None else map_id}", "en-us")
+
+    def set_lang(self, code):
+        code = i18n.pick(code)
+        if code == i18n.CURRENT:
+            return
+        i18n.CURRENT = code
+        self.settings.setValue("lang", code)
+        self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)
+        self.install_i18n()  # for the next reload
+        self.js("setLang", self.i18n_payload())
+        if self.db and i18n.hoyolab_lang() != self.data_lang():  # pin names don't change until "Update map"
+            self.js("toast", msg("msg.pinLang", data=tr(f"datalang.{i18n.hoyolab_lang()}")))
+        self.routes.load_items(MAP_ID)  # farming item names in the new language
+        self.badge.marker_id = None  # re-fetch the badge's hint in the new language
+        self.card_id = None
+        self.update_nearby()
+
     # ---------- page setup ----------
     def on_page_ready(self):
+        self.cap.pop("shown", None)  # fresh page: send the status again
         self.js("setKeys", KEY)
+        self.send_about()
+        self.send_maps()
         if map_ready():
             self.load_map()
         else:
             self.start_import()
 
+    def send_about(self):
+        """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
+        when not elevated (the game always is), unless you've hidden it."""
+        notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice})
+
+    def restart_as_admin(self):
+        if relaunch_as_admin():
+            self.close()  # claims are saved on every change; the elevated copy takes over
+        else:
+            self.js("toast", msg("admin.failed"))
+
+    def open_link(self, name):
+        if name in LINKS:  # only our fixed links, never a URL from the page
+            QDesktopServices.openUrl(QUrl(LINKS[name]))
+
+    def send_maps(self):
+        self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
+
+    def switch_map(self, map_id: int, resume_title: str | None = None):
+        global MAP_ID
+        if map_id == MAP_ID or map_id not in importer.MAPS:
+            return
+        if getattr(self, "import_worker", None) and self.import_worker.isRunning():
+            self.js("toast", msg("msg.waitDownload"))
+            self.send_maps()
+            return
+        self.stop()
+        MAP_ID = map_id
+        self.settings.setValue("mapId", map_id)
+        self.resume_title, self.pos, self.card_id = resume_title, None, None
+        self.route = None  # spots are per map
+        self.badge._icons.clear()
+        self.overlay._icons.clear()
+        if map_ready():
+            self.reload_page()
+        else:
+            self.start_import()  # downloads it, then reloads the page onto it
+
+    def on_elsewhere(self, map_id):
+        self.after_load = msg("msg.switched", map=importer.MAPS[map_id])
+        self.switch_map(map_id, self.title)
+
     def start_import(self):
         self.stop()
-        self.import_worker = ImportWorker()
-        self.import_worker.progress.connect(lambda s, f: self.js("setProgress", s, f * 0.999))  # 100% = fully ready
-        self.import_worker.failed.connect(lambda msg: self.js("importFailed", msg))
-        self.import_worker.finished.connect(lambda: map_ready() and self.reload_page())
+        TRACKERS.pop(MAP_ID, None)  # the art may change: re-index
+        self.import_worker = ImportWorker(MAP_ID, i18n.hoyolab_lang())
+        self.import_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f * 0.999))  # 100% = fully ready
+        self.import_worker.failed.connect(lambda err: self.js("importFailed", err))
+        self.import_worker.finished.connect(self.on_imported)
         self.import_worker.start()
+
+    def on_imported(self):
+        w = self.import_worker
+        if w.ok:
+            self.settings.setValue(f"dataLang/{w.map_id}", w.lang)
+        if map_ready():
+            self.reload_page()
 
     def reload_page(self):
         self.tracker = None  # map changed: re-index
         self.view.reload()  # page calls ready() again, which loads the new map
 
+    def open_db(self):
+        backup = str(Path(self.backup_dir) / profile_file(self.profile)) if self.backup_dir else None
+        self.db = MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
+        self.undo_stack.clear()
+        if self.db.restored:
+            self.js("toast", msg("msg.recovered", n=self.db.restored))
+
+    def send_profiles(self):
+        self.js("setProfiles", {"list": self.profiles, "current": self.profile, "backup": self.backup_dir})
+
+    def switch_profile(self, name):
+        if name not in self.profiles or name == self.profile:
+            return
+        self.profile = name
+        self.settings.setValue("profile", name)
+        self.open_db()
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_profiles()
+        self.update_nearby()
+        self.maybe_setup()
+
+    def rename_profile(self, name):
+        """Setup wizard: give the current profile a name. Its claims file (and backup copy) moves along."""
+        name, old = name.strip()[:40], self.profile
+        if not name or name == old or not self.db:
+            return
+        src, dst = claims_dir() / profile_file(old), claims_dir() / profile_file(name)
+        if name in self.profiles or dst.exists():
+            self.js("toast", msg("msg.profileExists", name=name))
+            self.send_profiles()
+            return
+        if src.exists():
+            os.replace(src, dst)
+        if self.backup_dir:
+            b = Path(self.backup_dir)
+            try:
+                if (b / profile_file(old)).exists() and not (b / profile_file(name)).exists():
+                    os.replace(b / profile_file(old), b / profile_file(name))
+            except OSError as e:  # backup folder offline: open_db writes a fresh copy there
+                log.warning("backup rename skipped: %s", e)
+        self.profiles[self.profiles.index(old)] = name
+        self.profile = name
+        self.settings.setValue("profiles", self.profiles)
+        self.settings.setValue("profile", name)
+        done = self.settings.value(self.setup_key(old))
+        self.settings.remove(self.setup_key(old))
+        if done:
+            self.settings.setValue(self.setup_key(), done)
+        self.open_db()
+        self.db.save()
+        self.send_profiles()
+
+    def new_profile(self):
+        name, ok = QInputDialog.getText(self, tr("profile.new"), tr("qt.profilePrompt"))
+        name = name.strip()[:40]
+        if ok and name and name not in self.profiles:
+            self.profiles.append(name)
+            self.settings.setValue("profiles", self.profiles)
+            self.switch_profile(name)
+
+    def choose_backup(self):
+        start = self.backup_dir or onedrive_dir()
+        if start:
+            Path(start).mkdir(parents=True, exist_ok=True)
+        path = QFileDialog.getExistingDirectory(self, tr("qt.backupDialog"), start)
+        if not path or not self.db:
+            return
+        self.backup_dir = path
+        self.settings.setValue("backupDir", path)
+        self.open_db()  # merges anything already in that folder
+        self.db.save()  # and writes this profile's claims there now
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_profiles()
+        self.js("toast", msg("msg.backupOn"))
+
     def load_map(self):
-        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
-        meta = json.loads((DATA / "tiles" / "meta.json").read_text())
-        meta["tileUrl"] = QUrl.fromLocalFile(str(DATA / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
-        meta["dataUrl"] = QUrl.fromLocalFile(str(DATA)).toString() + "/"
+        self.open_db()
+        meta = json.loads((map_dir() / "tiles" / "meta.json").read_text(encoding="utf-8"))
+        meta["tileUrl"] = QUrl.fromLocalFile(str(map_dir() / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
+        try:
+            meta["iconUrls"] = json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta["iconUrls"] = {}
+        meta["dataUrl"] = QUrl.fromLocalFile(str(map_dir())).toString() + "/"
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
         meta["opts"] = self.opts
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_floors()
+        self.send_profiles()
         self.send_windows()
+        if self.after_load:
+            self.js("toast", self.after_load)
+            self.after_load = None
         self.start_index()
+        self.icon_worker = IconWorker(self.data_lang())
+        self.icon_worker.done.connect(self.on_icons)
+        self.icon_worker.start()
+        self.maybe_setup(wait=True)
+        self.routes.load_items(MAP_ID)
+        if self.route:  # page reloaded (e.g. same map re-imported): draw it again
+            self.send_route()
+
+    def on_icons(self, fetched):
+        try:  # icons that failed to download: the page can still load them straight from HoYoLAB
+            self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+        if fetched and self.db:
+            self.badge._icons.clear()
+            self.overlay._icons.clear()
+            self.open_db()  # puzzles/floor tags were added to markers.json on disk
+            self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+            self.send_floors()
+        self.maybe_setup()  # regions are tagged now (or never will be this launch)
+
+    def setup_key(self, profile=None):
+        return "setupDone/" + profile_file(profile or self.profile)  # file slug: safe as a settings key
+
+    def maybe_setup(self, wait=False, force=False):
+        """First-run wizard, once per profile. wait: hold off until markers carry their region tags."""
+        if not self.db or self.setup_open or (not force and self.settings.value(self.setup_key()) == "true"):
+            return
+        if wait and not any("area" in m for m in self.db.markers):
+            return  # IconWorker adds the regions; on_icons calls us again
+        self.setup_open = True
+        self.js("showSetup", {"profile": self.profile, "onedrive": onedrive_dir()})
+
+    def setup_done(self):
+        self.setup_open = False
+        self.settings.setValue(self.setup_key(), "true")
+
+    def send_floors(self):
+        """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
+        try:
+            floors = json.loads((map_dir() / "floors.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            floors = []
+        self.js("setFloors", [{k: f.get(k) for k in ("id", "name", "short", "x0", "y0", "x1", "y1", "img")}
+                              | {"has": (map_dir() / f["img"]).exists()} for f in floors if f.get("x0") is not None])
+
+    def on_point_info(self, marker_id, info):
+        if self.badge.marker_id == marker_id and self.opts["gamePhoto"]:  # still the marker it was fetched for
+            self.badge.set_info(info)
+        img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
+        self.js("setPointInfo", marker_id, {"content": info["content"], "img": img})
 
     def send_windows(self):
         titles = list_windows()
         self.js("setWindows", titles, next((t for t in titles if t in GAME_TITLES), None))
 
     def start_index(self):
-        self.index_worker = IndexWorker()
-        self.index_worker.progress.connect(lambda s, f: self.js("setProgress", s, f))
+        self.index_worker = IndexWorker(MAP_ID)
+        self.index_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f))
         self.index_worker.done.connect(self.on_indexed)
         self.index_worker.start()
 
-    def on_indexed(self, tracker):
+    def on_indexed(self, map_id, tracker):
+        if map_id != MAP_ID:  # finished after the user switched away
+            return
         self.tracker = tracker
-        self.js("setProgress", "Ready", 1.0)
-        if self.pending_source:
+        self.js("setProgress", msg("stage.ready"), 1.0)
+        if self.resume_title:
+            title, self.resume_title = self.resume_title, None
+            self.start_window(title)
+        elif self.pending_source:
             src, self.pending_source = self.pending_source, None
             self.start(src)
 
     # ---------- tracking ----------
     def pick_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Game screenshot or recording", "", "Media (*.png *.jpg *.mp4 *.mkv *.avi)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("qt.mediaDialog"), "", tr("qt.mediaFilter") + " (*.png *.jpg *.mp4 *.mkv *.avi)")
         if path:
             self.title = None
+            self.cap["error"] = ""
             self.start(FileSource(path))
 
     def start_window(self, title):
         if not find_window(title):
-            self.js("setStatus", "error", f"Can't find “{title}”. Open the game, then press Start.")
+            log.warning("game window not found: %r", title)
+            self.set_state("error", msg("status.cantFind", title=title))
             return
+        self.cap["error"] = ""
+        log.info("start: window %r rect=%s dpi=%s", title, window_rect(title), window_dpi(title))
         try:
             src = WindowSource(title)
         except Exception as e:  # Windows can refuse Graphics Capture; copy the screen instead
-            print("Graphics Capture failed, using screen copy:", e)
-            src = ScreenSource(title)
-            self.js("toast", "Using screen copy: keep the game visible while tracking (no alt-tab).")
+            log.exception("Graphics Capture failed, using screen copy")
+            self.cap["error"] = f"Graphics Capture: {type(e).__name__}: {e}"
+            try:
+                src = ScreenSource(title)
+            except Exception as e2:
+                log.exception("screen copy failed too")
+                self.cap["error"] += f" | Screen copy: {type(e2).__name__}: {e2}"
+                self.set_state("error", msg("status.captureError", error=str(e2)))
+                self.send_cap()
+                return
+            self.js("toast", msg("msg.screenCopy"))
         self.title = title
         self.start(src)
 
@@ -416,30 +1112,159 @@ class MainWindow(QMainWindow):
         self.stop()
         if self.tracker is None:  # still indexing: start as soon as it's done
             self.pending_source = source
-            self.js("setStatus", "searching", "Waiting for the map index…")
+            self.set_state("searching", msg("status.waitIndex"))
             return
         self.tracker.reset()
-        self.worker = TrackWorker(source, self.tracker)
+        # auto-switch only follows a game window: a test file stays on the map you picked
+        others = [m for m in importer.MAPS if m != MAP_ID and map_ready(m)] if self.title else []
+        self.cap.update(mode=getattr(source, "mode", "file"), fixAt=None, stats={})
+        log.info("tracking started: mode=%s map=%s", self.cap["mode"], MAP_ID)
+        self.worker = TrackWorker(source, self.tracker, others)
+        self.worker.elsewhere.connect(self.on_elsewhere)
         self.worker.fix.connect(self.on_fix)
-        self.worker.lost.connect(lambda: self.js("setStatus", "searching", "Looking for you on the map…"))
+        self.worker.lost.connect(self.on_lost)
+        self.worker.paused.connect(self.on_paused)
+        self.worker.stats.connect(self.on_stats)
+        self.worker.failed.connect(self.on_capture_failed)
+        self.worker.ended.connect(self.on_capture_ended)
         self.worker.preview.connect(lambda url: self.js("setPreview", url))
         self.worker.start()
-        self.js("setStatus", "searching", "Looking for you on the map…")
+        self.set_state("searching", msg("status.looking"))
 
     def stop(self):
+        self.auto.reset()
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
+            self.snap = self.worker.latest
             self.worker = None
+            log.info("tracking stopped")
         self.pending_source = None
         self.badge.hide()
         self.overlay.hide()
-        self.js("setStatus", "idle", "Not tracking")
+        self.cap["mode"] = None
+        self.set_state("idle", msg("status.idle"))
 
-    def on_fix(self, x, y, scale, inliers, is_global):
+    # ---------- capture status ----------
+    def set_state(self, state, sub):
+        """Status card, sent only when it changes (fix/lost/paused arrive ~10 times a second)."""
+        key = (state, json.dumps(sub, sort_keys=True))
+        if key != self.cap.get("shown"):
+            self.cap["shown"], self.cap["state"] = key, state
+            self.js("setStatus", state, sub)
+
+    def on_lost(self, checking):
+        self.set_state("searching", msg("status.checking" if checking else "status.looking"))
+
+    def on_paused(self):
+        if self.cap["state"] != "paused":
+            log.info("paused: minimap hidden (menu or map open)")
+        self.auto.reset()  # don't count the menu time as walking away from a chest
+        self.badge.hide()
+        self.overlay.hide()
+        self.set_state("paused", msg("status.menuOpen"))
+
+    def on_stats(self, st):
+        self.cap["stats"] = st
+        self.send_cap()
+
+    def on_capture_failed(self, err):
+        self.cap["error"] = err
+        self.send_cap()
+
+    def on_capture_ended(self):
+        mode = self.cap["mode"]
+        self.stop()
+        self.cap["error"] = self.cap["error"] or "capture ended"
+        self.set_state("error", msg("status.captureEnded" if mode != "file" else "status.captureError", error=self.cap["error"]))
+        self.send_cap()
+
+    def cap_info(self) -> dict:
+        st = self.cap["stats"]
+        rect = self.title and self.cap["mode"] in ("window", "screen") and window_rect(self.title)
+        return {"mode": self.cap["mode"] or "none", "state": self.cap["state"], "error": self.cap["error"],
+                "fixAge": None if self.cap["fixAt"] is None else round(time.monotonic() - self.cap["fixAt"], 1),
+                "size": st.get("size"), "fps": st.get("fps"), "ms": st.get("ms"), "armed": st.get("armed"),
+                "inliers": st.get("inliers"), "rect": rect or None, "running": bool(self.worker)}
+
+    def send_cap(self):
+        self.js("setCapInfo", self.cap_info())
+
+    def find_me(self):
+        if not self.worker:
+            self.js("toast", msg("msg.notTracking"))
+            return
+        self.worker.cmd = ("find",)
+        self.set_state("searching", msg("status.looking"))
+        self.js("toast", msg("msg.findMe"))
+
+    def relocate(self, x, y):
+        if not self.worker:
+            self.js("toast", msg("msg.notTracking"))
+            return
+        self.worker.cmd = ("relocate", float(x), float(y))
+        self.js("toast", msg("msg.relocated"))
+
+    def diagnostics_info(self) -> dict:
+        """What goes in diagnostics.json: no backup folder, profile names, window titles or claims."""
+        screens = [{"size": [sc.size().width(), sc.size().height()], "dpr": sc.devicePixelRatio(),
+                    "dpi": round(sc.logicalDotsPerInch()), "primary": sc == QGuiApplication.primaryScreen()}
+                   for sc in QGuiApplication.screens()]
+        return {"app": applog.system_info(), "time": time.strftime("%Y-%m-%d %H:%M:%S"), "capture": self.cap_info(),
+                "dpi": self.title and window_dpi(self.title), "screens": screens, "map": MAP_ID, "lang": i18n.CURRENT,
+                "options": self.opts, "markers": len(self.db.markers) if self.db else 0,
+                "claimed": len(self.db.claimed) if self.db else 0, "backup": bool(self.backup_dir),
+                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "minimapRect1080p": MINIMAP_RECT_1080P}
+
+    def save_diagnostics(self, with_frame=False, path=None):
+        desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or str(Path.home())
+        if path is None:
+            path, _ = QFileDialog.getSaveFileName(self, tr("qt.diagDialog"),
+                                                  str(Path(desk) / f"ultimap-diagnostics-{time.strftime('%Y%m%d-%H%M')}.zip"),
+                                                  "Zip (*.zip)")
+        if not path:
+            return None
+        mm, frame = self.worker.latest if self.worker else self.snap
+        try:
+            log.info("saving diagnostics (full frame: %s)", with_frame)
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                for f in applog.files():
+                    z.write(f, f"logs/{f.name}")
+                z.writestr("diagnostics.json", json.dumps(self.diagnostics_info(), indent=2, ensure_ascii=False))
+                if mm is not None:
+                    z.writestr("minimap.png", cv2.imencode(".png", mm)[1].tobytes())
+                if with_frame and frame is not None:
+                    s = min(1.0, 960 / frame.shape[1])
+                    small = cv2.resize(frame, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+                    z.writestr("frame.jpg", cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes())
+        except OSError as e:
+            log.exception("diagnostics failed")
+            self.js("toast", msg("msg.diagFailed", error=str(e)))
+            return None
+        self.js("toast", msg("msg.diagSaved", path=path))
+        return path
+
+    def on_fix(self, x, y, scale, inliers, is_global, hd):
         self.pos, self.scale = (x, y), scale
-        self.js("setPlayer", x, y)
-        self.js("setStatus", "tracking", f"{inliers} matches" + (" · relocated" if is_global else ""))
+        self.cap["fixAt"] = time.monotonic()
+        if is_global:
+            log.info("global fix at %.0f, %.0f (%d inliers, scale %.2f)", x, y, inliers, scale)
+        self.js("setPlayer", x, y, hd)
+        self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
+        if self.opts["autoCollect"] and self.db and not self.setup_open:
+            r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
+            near = self.db.nearby_unclaimed(x, y, r, n=8, cats=self.cats())
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            if got:  # one save, one undo step, one toast, however many were picked up together
+                self.db.claimed |= {m["id"] for m in got}
+                self.db.save()
+                step = got[0]["id"] if len(got) == 1 else [m["id"] for m in got]
+                self.undo_stack = (self.undo_stack + [step])[-50:]
+                for m in got:
+                    self.js("setClaimed", m["id"], True)
+                self.js("toastUndo", msg("msg.claimedMore", type=got[0]["type"], n=len(got) - 1) if len(got) > 1
+                        else msg("msg.claimed", type=got[0]["type"]))
+        self.advance_route()
         self.update_nearby()
 
     def cats(self):
@@ -450,24 +1275,105 @@ class MainWindow(QMainWindow):
             return
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, cats=self.cats())
         self.nearby = around[:4]
-        self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d} for m, d in self.nearby])
+        self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
+                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby])
+        first = self.nearby[0][0]["id"] if self.nearby else None
+        if first != self.card_id:  # photo + hint of the nearest thing, for the map panel's card
+            self.card_id = first
+            if first:
+                self.info.want(first)
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         rect = self.title and window_rect(self.title)
         in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
         if close and self.opts["explore"] and in_game:
-            self.badge.show_marker(close, self.opts["spot"], rect)
+            if self.badge.show_marker(close, self.opts["spot"], rect) and self.opts["gamePhoto"]:
+                self.info.want(close["id"])
         else:
             self.badge.hide()
         if self.opts["overlay"] and self.worker and in_game:
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m, _ in around]
+            if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
+                r, i = self.route, self.route["next"]
+                items = [({"id": f"route-{i + k}", "type": r["name"], "icon": r["icon"], "route": k + 1}, s["x"] - self.pos[0],
+                          s["y"] - self.pos[1]) for k, s in enumerate(r["stops"][i:i + 3])] + items
             self.overlay.update_view(items, self.scale, close and close["id"], rect)
         else:
             self.overlay.hide()
+
+    # ---------- farming routes ----------
+    def on_route_items(self, map_id, items):
+        if map_id != MAP_ID:
+            return
+        self.route_items = {i["id"]: i for i in items}
+        self.js("setRouteItems", items, self.route_item)
+        if self.route and self.route["id"] in self.route_items:  # language changed: rename the current route
+            self.route["name"] = self.route_items[self.route["id"]]["name"]
+            self.js("setRouteName", self.route["name"])
+
+    def on_route_icons(self, map_id):
+        if map_id != MAP_ID:
+            return
+        self.overlay._icons.clear()
+        if self.route:
+            self.send_route()  # redraw stops with the downloaded icon
+        try:  # item icons that failed to download: the page loads them straight from HoYoLAB
+            self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+    def start_route(self, label_id, x, y):
+        """Plan from where you are (or the map view's centre when not tracking)."""
+        self.route_item, self.route_from = label_id, (x, y)
+        self.settings.setValue("routeItem", label_id)
+        self.routes.load_points(MAP_ID, label_id)
+
+    def on_route_points(self, map_id, label_id, points):
+        if map_id != MAP_ID or label_id != self.route_item:  # an older request
+            return
+        x, y = self.pos or self.route_from
+        stops = plan_route(points, {"x": x, "y": y})
+        if not stops:
+            self.route = None
+            self.js("setRoute", None)
+            self.js("toast", msg("msg.routeNone"))
+            return
+        item = self.route_items.get(label_id, {})
+        self.route = {"id": label_id, "name": item.get("name", ""), "icon": item.get("icon"), "stops": stops, "next": 0}
+        self.send_route(fit=True)
+        self.advance_route()
+        self.update_nearby()
+
+    def send_route(self, fit=False):
+        self.js("setRoute", self.route, fit)
+
+    def advance_route(self):
+        """Next stop reached (within the badge radius): move on to the one after."""
+        r = self.route
+        if not r or not self.pos:
+            return
+        i = r["next"]
+        while i < len(r["stops"]) and ((r["stops"][i]["x"] - self.pos[0]) ** 2
+                                       + (r["stops"][i]["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]:
+            i += 1
+        if i != r["next"]:
+            r["next"] = i
+            self.js("setRouteNext", i)
+            if i == len(r["stops"]):
+                self.js("toast", msg("msg.routeDone", name=r["name"], n=len(r["stops"])))
+
+    def clear_route(self):
+        self.route = None
+        self.js("setRoute", None)
+        self.update_nearby()
 
     def set_option(self, key, value):
         self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
+        if key == "autoCollect":
+            self.auto.reset()
+        if key == "gamePhoto":
+            self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
         if key == "spot":  # flash a sample badge so you can see where the new spot is
             self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
             QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
@@ -482,42 +1388,85 @@ class MainWindow(QMainWindow):
         self.js("setClaimed", marker_id, claimed)
         self.update_nearby()
 
+    def claim_from_panel(self, marker_id):
+        """The Claim button in the Nearby list: same as F8, for when hotkeys can't reach the game."""
+        if not self.db or marker_id in self.db.claimed:
+            return
+        m = next((m for m, _ in self.nearby if m["id"] == marker_id), None)
+        self.set_claimed(marker_id, True)
+        if m:
+            self.js("toastUndo", msg("msg.claimed", type=m["type"]))
+
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
-            self.db.set_claimed(mid, False)
-            self.js("setClaimed", mid, False)
-            self.js("toast", "Claim undone")
+            if isinstance(mid, list):  # a whole region marked explored
+                self.db.claimed -= set(mid)
+                self.db.save()
+                self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+            else:
+                self.db.set_claimed(mid, False)
+                self.js("setClaimed", mid, False)
+            self.js("toast", msg("msg.undone"))
             self.update_nearby()
+
+    def mark_region(self, key, explored):
+        self.mark_regions([key], explored)
+
+    def mark_regions(self, keys, explored):
+        """keys: ["area|region", ...]. Explored claims everything there (one save, one undo step);
+        otherwise unclaims it."""
+        want = {tuple(k.partition("|")[::2]) for k in keys}
+        if not want or not self.db:
+            return
+        ids = {m["id"] for m in self.db.markers if (m.get("area"), m.get("region", "")) in want}
+        area, region = next(iter(want))
+        one = len(want) == 1
+        name = {"name": region or area} if one else {"count": len(want)}
+        if explored:
+            new = ids - self.db.claimed
+            self.db.claimed |= new
+            if new:
+                self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            note = msg("msg.regionExplored" if one else "msg.regionsExplored", n=len(new), **name)
+        else:
+            self.db.claimed -= ids
+            note = msg("msg.regionReset" if one else "msg.regionsReset", **name)
+        self.db.save()
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.js("toast", note)
+        self.update_nearby()
 
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Back up claims", f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("tools.export"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
             shutil.copyfile(self.db.claimed_path, path)
-            self.js("toast", f"Backed up {len(self.db.claimed)} claims")
+            self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
     def import_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Restore claims", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("qt.restoreDialog"), "", "JSON (*.json)")
         if not path:
             return
         try:
             ids = json.loads(Path(path).read_text(encoding="utf-8"))
             assert isinstance(ids, list) and all(isinstance(i, str) for i in ids)
         except (OSError, ValueError, AssertionError):
-            self.js("toast", "That file isn't a claims backup")
+            self.js("toast", msg("msg.badBackup"))
             return
         new = set(ids) - self.db.claimed  # merge: restoring never unclaims anything
         self.db.claimed |= new
         self.db.save()
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
-        self.js("toast", f"Restored {len(new)} claims")
+        self.js("toast", msg("msg.restored", n=len(new)))
         self.update_nearby()
 
     def on_hotkey(self, name):
+        if self.setup_open:  # the wizard is up: F7-F10 shouldn't change things behind it
+            return
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         if name == "claim" and close and self.opts["explore"]:
             self.set_claimed(close["id"], True)
@@ -541,6 +1490,10 @@ def main():
     global DATA
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
+    logfile = applog.setup(Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)) / "logs")
+    log.info("start %s", applog.system_info())
+    sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
+    log.debug("log file %s", logfile)
     if getattr(sys, "frozen", False):  # installed: Program Files is read-only, keep the map in AppData
         DATA = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "data"
     DATA.mkdir(parents=True, exist_ok=True)

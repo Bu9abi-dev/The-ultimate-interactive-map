@@ -1,8 +1,8 @@
 @echo off
-rem Builds dist\UltimateMap\UltimateMap.exe. Runs as admin because Genshin does:
-rem without it, Windows blocks our global hotkeys while the game has focus.
+rem Builds dist\UltimateMap\UltimateMap.exe. It runs as a normal user; for hotkeys while Genshin (which runs
+rem elevated) has focus, the app offers "Restart as administrator" itself.
 pip install -r requirements.txt pyinstaller || exit /b 1
-pyinstaller --noconfirm --windowed --uac-admin --name UltimateMap ^
+pyinstaller --noconfirm --windowed --name UltimateMap ^
   --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py || exit /b 1
 echo.
 echo First launch downloads the map into %%LOCALAPPDATA%%\UltimateMap.

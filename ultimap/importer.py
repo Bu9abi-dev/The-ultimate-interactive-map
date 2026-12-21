@@ -1,34 +1,47 @@
-"""Download the Teyvat map art and pins from the HoYoLAB interactive map into a data folder.
+"""Download a map's art (Teyvat by default, see MAPS) and pins from the HoYoLAB interactive map into a data folder.
 
 The app runs this itself on first launch; tools/import_hoyolab.py is the command-line way.
-Writes map.png, markers.json, icons/, tiles/. Your claims live elsewhere and are never touched.
+Writes map.png, markers.json, icons/, tiles/, floors.json + floors/ (underground layers). Your claims live elsewhere and are never touched.
 The data belongs to HoYoverse: it stays on your PC (data/ is gitignored), don't redistribute it.
 
 Endpoints and tile layout were read from the HoYoLAB map page on 2026-12-21:
 - map info:  {API}/v3/map/info        detail_v2 = {total_size, padding, origin, map_version, original_map_size}
 - labels:    {API}/v2/map/label/tree  top-level categories (13 Chests, 4 Special Items/oculi, 1 Waypoints, ...)
 - pins:      {API}/v3/map/point/list  only accepts top-level label ids; x_pos/y_pos are relative to `origin`
+- floors:    {API}/v2/map/point_group   list of groups, each with floors [{id, floor_name, overlay{url,l_x,l_y,r_x,r_y}, point_ids}]
 - tiles:     {TILES}/{map_id}/{map_version}/{x}_{y}_N{level}.webp, 256 px, N1 = half of total_size (finest level)
 """
 import json
+import time
 import os
+import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
 
+from .log import get as _logger
 from .tiles import make_tiles
+
+log = _logger("importer")
 
 API = "https://sg-public-api-static.hoyolab.com/common/map_user/ys_obc"
 TILES = "https://act-webstatic.hoyoverse.com/map_manage/map"
+# HoYoLAB map ids (from /v1/map/list) -> our names. Each has its own art, labels and pins under the same endpoints.
+MAPS = {2: "Teyvat", 7: "Enkanomiya", 9: "The Chasm: Underground Mines", 34: "Sea of Bygone Eras",
+        36: "Ancient Sacred Mountain", 37: "Temple of Space", 40: "Frost Moon"}
 TILE, LEVEL = 256, 1  # N1 tiles: finest level served
 SCALE = 0.5 ** LEVEL
 EMPTY = (35, 15, 15)
+# act.hoyoverse.com (some icons) refuses bare clients: look like the map page in a browser
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0.0.0 Safari/537.36",
+           "Referer": "https://act.hoyolab.com/", "Origin": "https://act.hoyolab.com"}
 
 
 def get(url: str) -> bytes | None:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(url, headers=HEADERS)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read()
@@ -79,7 +92,215 @@ def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
     return out
 
 
-def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int = 2, progress=None):
+def label_tree(q: dict) -> tuple[dict, dict]:
+    """{label_id: name}, {label_id: icon url} for every label, nested ones included."""
+    names, icons = {}, {}
+    def walk(nodes):
+        for n in nodes:
+            names[n["id"]] = n["name"]
+            icons[n["id"]] = n.get("icon")
+            walk(n.get("children") or [])
+    walk(api("/v2/map/label/tree", **q)["tree"])
+    return names, icons
+
+
+def download_icons(out: str, icons: dict, label_ids) -> int:
+    """Saves icons/<id>.png for each label id; returns how many were written."""
+    os.makedirs(os.path.join(out, "icons"), exist_ok=True)
+    urls_path = os.path.join(out, "icons", "urls.json")
+    try:
+        with open(urls_path, encoding="utf-8") as f:
+            urls = json.load(f)
+    except (OSError, ValueError):
+        urls = {}
+    urls.update({str(lid): icons[lid] for lid in label_ids if icons.get(lid)})
+    _write_json(urls_path, urls)  # the app's page loads these directly if a download below fails
+    n = 0
+    for lid in label_ids:
+        try:
+            data = icons.get(lid) and get(icons[lid])
+        except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
+            log.warning("icon %s skipped: %s", lid, e)
+            continue
+        if data:
+            with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
+                f.write(data)
+            n += 1
+    return n
+
+
+def ensure_icons(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Fetch icons an earlier import couldn't get (e.g. act.hoyoverse.com refused it). Returns count fetched."""
+    with open(os.path.join(out, "markers.json"), encoding="utf-8") as f:
+        wanted = {m["icon"] for m in json.load(f) if m.get("icon")}
+    missing = {int(p[6:-4]) for p in wanted if not os.path.exists(os.path.join(out, p))}
+    if not missing:
+        return 0
+    _, icons = label_tree(dict(map_id=map_id, app_sn="ys_obc", lang=lang))
+    return download_icons(out, icons, missing)
+
+
+UNDERGROUND_NOTE = "underground / other floor"  # pins tagged before floor names were imported
+
+
+def floor_index(q: dict, info: dict) -> tuple[list[dict], dict[int, int]]:
+    """Underground / other-floor layers: [{id, name, short, x0, y0, x1, y1, img, url}], {point id: floor id}.
+    x0..y1 is the overlay image's box in map px (None when HoYoLAB gives no overlay)."""
+    floors, by_point = {}, {}
+    for g in api("/v2/map/point_group", **q)["list"]:
+        for f in g.get("floors") or []:
+            for pid in f.get("point_ids") or []:
+                by_point.setdefault(int(pid), f["id"])
+            if f["id"] in floors:  # a few floors are listed under two groups
+                continue
+            raw = (f.get("floor_name") or "").strip()
+            short = (f.get("floor_name_short") or "").strip()
+            if not short:  # "Abandoned Station_B1" -> B1
+                hit = re.search(r"[_:\s]([BL]\d+)$", raw)
+                short = hit.group(1) if hit else ""
+            o = f.get("overlay") or {}
+            box = (*to_map_px(info, o["l_x"], o["l_y"]), *to_map_px(info, o["r_x"], o["r_y"])) \
+                if all(o.get(k) is not None for k in ("l_x", "l_y", "r_x", "r_y")) else (None,) * 4
+            floors[f["id"]] = {"id": f["id"], "name": raw.replace("_", " · ") or short or "Underground", "short": short,
+                               **{k: v if v is None else round(v, 1) for k, v in zip(("x0", "y0", "x1", "y1"), box)},
+                               "img": f"floors/{f['id']}.png", "url": o.get("url") or ""}
+    return list(floors.values()), by_point
+
+
+def tag_floors(markers: list[dict], floors: list[dict], by_point: dict[int, int]) -> int:
+    """Adds floor, floorId, floorShort to markers on an underground / other floor. Returns how many changed."""
+    by_id, n = {f["id"]: f for f in floors}, 0
+    for m in markers:
+        pid = m["id"].removeprefix("hoyolab-")
+        f = pid.isdigit() and by_id.get(by_point.get(int(pid)))
+        if f and m.get("floorId") != f["id"]:
+            m.update(floor=f["name"], floorId=f["id"], floorShort=f["short"])
+            if m.get("note") == UNDERGROUND_NOTE:  # the floor name says it better
+                del m["note"]
+            n += 1
+    return n
+
+
+def download_floors(out: str, floors: list[dict]) -> int:
+    """Saves floors/<id>.png overlay images not on disk yet; returns how many were written."""
+    os.makedirs(os.path.join(out, "floors"), exist_ok=True)
+    todo = [f for f in floors if f.get("url") and not os.path.exists(os.path.join(out, f["img"]))]
+
+    def one(f):
+        try:
+            data = get(f["url"])
+        except OSError as e:  # nice-to-have: the floor's outline and name still show
+            log.warning("floor %s image skipped: %s", f["id"], e)
+            return 0
+        if data:
+            with open(os.path.join(out, f["img"]), "wb") as fh:
+                fh.write(data)
+        return bool(data)
+
+    with ThreadPoolExecutor(8) as pool:
+        return sum(pool.map(one, todo))
+
+
+def _write_json(path: str, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def ensure_floors(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Underground layers for an install imported before they existed: tags markers.json, writes floors.json,
+    and fetches overlay images still missing (e.g. the host refused them last time). Returns count of changes."""
+    path = os.path.join(out, "floors.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            floors = json.load(f)
+        return download_floors(out, floors)
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    floors, by_point = floor_index(q, api("/v3/map/info", **q)["info"]["detail_v2"])
+    with open(os.path.join(out, "markers.json"), encoding="utf-8") as f:
+        markers = json.load(f)
+    tagged = tag_floors(markers, floors, by_point)
+    if tagged:
+        _write_json(os.path.join(out, "markers.json"), markers)
+    _write_json(path, floors)
+    return tagged + download_floors(out, floors)
+
+
+def point_info(point_id: int, lang: str = "en-us", map_id: int = 2) -> dict:
+    """Where-exactly hint and photo for one pin: {"content": str, "img": url or ""}."""
+    info = api("/v1/map/point/info", map_id=map_id, app_sn="ys_obc", lang=lang, point_id=int(point_id)).get("info") or {}
+    return {"content": (info.get("content") or "").strip(), "img": info.get("img") or ""}
+
+
+PUZZLES = "186"  # HoYoLAB's "Puzzle Chest" group: shrines, seelies, monuments, puzzles
+CHESTS = "13"
+
+
+def point_marker(info: dict, names: dict, p: dict, group: str) -> dict:
+    x, y = to_map_px(info, p["x_pos"], p["y_pos"])
+    m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])),
+         "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
+    if group == PUZZLES:
+        m["cat"] = "puzzles"  # e.g. "Sealed Chest" is a puzzle here, not a plain chest
+    elif group == CHESTS:
+        m["cat"] = "chests"  # by group, not name: in other languages the name has no "chest" (de: "Truhe")
+    return m
+
+
+def ensure_puzzles(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Older imports had no puzzles: add them to markers.json. Returns how many were added."""
+    path = os.path.join(out, "markers.json")
+    with open(path, encoding="utf-8") as f:
+        markers = json.load(f)
+    if any(m.get("cat") == "puzzles" for m in markers):
+        return 0
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    info = api("/v3/map/info", **q)["info"]["detail_v2"]
+    names, _ = label_tree(q)
+    have = {m["id"] for m in markers}
+    new = [m for m in (point_marker(info, names, p, PUZZLES)
+                       for p in api("/v3/map/point/list", **q, label_ids=PUZZLES)["point_list"]) if m["id"] not in have]
+    if not new:
+        return 0
+    _write_json(path, markers + new)
+    stale = os.path.join(out, "floors.json")
+    if os.path.exists(stale):
+        os.remove(stale)  # so ensure_floors re-tags, now including the puzzles (images already on disk stay)
+    return len(new)
+
+
+def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Tag markers with their nation ("area") and in-game region (HoYoLAB map anchor), so a whole
+    region can be marked 100% explored. Writes regions.json. Returns markers tagged (0 if done before)."""
+    path = os.path.join(out, "markers.json")
+    with open(path, encoding="utf-8") as f:
+        markers = json.load(f)
+    if os.path.exists(os.path.join(out, "regions.json")) and all("area" in m for m in markers):
+        return 0
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    info = api("/v3/map/info", **q)["info"]["detail_v2"]
+    areas = {a["id"]: a["name"] for a in api("/v1/map/get_area_pageLabel", **q)["list"]}
+    regions = []
+    for a in api("/v1/map/map_anchor/list", **q)["list"]:
+        (x0, y0), (x1, y1) = to_map_px(info, a["l_x"], a["l_y"]), to_map_px(info, a["r_x"], a["r_y"])
+        regions.append({"name": a["name"].replace("\xa0", " "), "area": areas.get(a.get("area_id"), ""),
+                        "x0": min(x0, x1), "y0": min(y0, y1), "x1": max(x0, x1), "y1": max(y0, y1)})
+    area_of = {}
+    for p in api("/v3/map/point/list", **q, label_ids="13,4,186")["point_list"]:  # top-level groups only
+        area_of[f"hoyolab-{p['id']}"] = areas.get(p.get("area_id"), "")
+    for m in markers:
+        m["area"] = area_of.get(m["id"], "")
+        r = next((r for r in regions if r["x0"] <= m["x"] <= r["x1"] and r["y0"] <= m["y"] <= r["y1"]
+                  and (not m["area"] or not r["area"] or r["area"] == m["area"])), None)
+        m["area"] = m["area"] or (r and r["area"]) or MAPS.get(map_id, "")
+        m["region"] = r["name"] if r else ""
+    _write_json(os.path.join(out, "regions.json"), regions)
+    _write_json(path, markers)
+    return len(markers)
+
+
+def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: int = 2, progress=None):
     """progress(stage: str, fraction: float) for a UI; defaults to printing."""
     say = progress or (lambda stage, frac: print(f"[{frac:4.0%}] {stage}", flush=True))
     os.makedirs(out, exist_ok=True)
@@ -88,36 +309,32 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
     say("Fetching map info from HoYoLAB", 0.01)
     info = api("/v3/map/info", **q)["info"]["detail_v2"]
 
-    names, icons = {}, {}
-    def walk(nodes):
-        for n in nodes:
-            names[n["id"]] = n["name"]
-            icons[n["id"]] = n.get("icon")
-            walk(n.get("children") or [])
-    walk(api("/v2/map/label/tree", **q)["tree"])
+    names, icons = label_tree(q)
 
-    markers = []
+    markers, on_floor = [], {}
     for lid in labels.split(","):
         say(f"Downloading pins: {names.get(int(lid), lid)}", 0.03)
         for p in api("/v3/map/point/list", **q, label_ids=lid.strip())["point_list"]:
             x, y = to_map_px(info, p["x_pos"], p["y_pos"])
-            m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])),
-                 "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
+            m = point_marker(info, names, p, lid.strip())
             if p.get("point_group"):
-                m["note"] = "underground / other floor"
+                m["note"] = UNDERGROUND_NOTE  # replaced by the floor's name below when HoYoLAB has it
+                on_floor[p["id"]] = p["point_group"].get("floor_id")
             markers.append(m)
 
+    say("Downloading underground layers", 0.04)
+    floors = None
+    try:
+        floors, by_point = floor_index(q, info)
+        tag_floors(markers, floors, {**by_point, **{k: v for k, v in on_floor.items() if v}})
+        download_floors(out, floors)
+    except Exception as e:  # optional: ensure_floors retries on the next launch
+        log.warning("underground layers skipped: %s", e)
+        if os.path.exists(os.path.join(out, "floors.json")):
+            os.remove(os.path.join(out, "floors.json"))  # stale: would stop ensure_floors re-tagging
+
     say("Downloading icons", 0.05)
-    os.makedirs(os.path.join(out, "icons"), exist_ok=True)
-    for lid in {int(m["icon"][6:-4]) for m in markers}:
-        try:
-            data = icons.get(lid) and get(icons[lid])
-        except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
-            print(f"  icon {lid} skipped: {e}")
-            continue
-        if data:
-            with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
-                f.write(data)
+    download_icons(out, icons, {int(m["icon"][6:-4]) for m in markers})
 
     base = f"{TILES}/{map_id}/{info['map_version']}"
     img = stitch(info, lambda tx, ty: get(f"{base}/{tx}_{ty}_N{LEVEL}.webp"),
@@ -129,8 +346,76 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
         os.remove(cache)  # map changed: tracker rebuilds its feature index on next start
     say("Cutting map tiles", 0.9)
     make_tiles(os.path.join(out, "map.png"), os.path.join(out, "tiles"))
+    if floors is not None:
+        _write_json(os.path.join(out, "floors.json"), floors)
     # markers.json last: its presence (with tiles/meta.json) means the import finished
     with open(os.path.join(out, "markers.json"), "w", encoding="utf-8") as f:
         json.dump(markers, f, ensure_ascii=False)
+    try:
+        say("Sorting pins into regions", 0.98)
+        ensure_regions(out, lang, map_id)
+    except Exception as e:  # optional: retried on next launch
+        log.warning("regions skipped: %s", e)
     say(f"Map ready: {len(markers):,} markers", 1.0)
     return len(markers)
+
+
+# Farming routes: resources that respawn, so they never go in markers.json / claims.
+ROUTE_GROUPS = {10: "Specialties", 60: "Materials", 11: "Ores", 50: "Enemies"}  # top-level label id -> panel group
+ROUTE_MAX_AGE = 7 * 24 * 3600  # re-download a cached list after a week
+
+
+def _cached(path: str):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if time.time() - data.get("time", 0) < ROUTE_MAX_AGE else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Items you can farm on a route: [{id, name, group, parent, count, icon, url}] (children of ROUTE_GROUPS
+    that have pins on this map). Cached per language in routes/items[.<lang>].json; route_icons() fetches their icons."""
+    path = os.path.join(out, "routes", "items.json" if lang == "en-us" else f"items.{lang}.json")
+    hit = _cached(path)
+    if hit:
+        return hit["items"]
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    items = []
+    for top in api("/v2/map/label/tree", **q)["tree"]:
+        if top["id"] not in ROUTE_GROUPS:
+            continue
+        for c in top.get("children") or []:
+            if c.get("point_count"):
+                items.append({"id": c["id"], "name": c["name"].replace("\xa0", " ").strip(), "group": ROUTE_GROUPS[top["id"]],
+                              "parent": top["id"], "count": c["point_count"], "icon": f"icons/{c['id']}.png",
+                              "url": c.get("icon") or ""})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _write_json(path, {"time": time.time(), "items": items})
+    return items
+
+
+def route_icons(out: str, items: list[dict]) -> int:
+    """icons/<id>.png for route items not on disk yet, like pin icons (failures are fine: urls.json keeps the link)."""
+    return download_icons(out, {i["id"]: i.get("url") for i in items},
+                          [i["id"] for i in items if not os.path.exists(os.path.join(out, i["icon"]))])
+
+
+def route_points(out: str, label_id: int, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Spots of one route item in map px: [{x, y, ug}] (ug: on an underground / other floor).
+    The pin list only answers top-level label ids, so the whole group is fetched and cached in
+    routes/<group>.json, then filtered here."""
+    item = next((i for i in route_items(out, map_id, lang) if i["id"] == int(label_id)), None)
+    if not item:
+        raise KeyError(f"no route item {label_id}")
+    path = os.path.join(out, "routes", f"{item['parent']}.json")
+    hit = _cached(path)
+    if not hit:
+        q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+        info = api("/v3/map/info", **q)["info"]["detail_v2"]
+        pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])), int(bool(p.get("point_group")))]
+               for p in api("/v3/map/point/list", **q, label_ids=item["parent"])["point_list"]]
+        hit = {"time": time.time(), "points": pts}
+        _write_json(path, hit)
+    return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid == int(label_id)]
