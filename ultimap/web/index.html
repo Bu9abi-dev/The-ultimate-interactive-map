@@ -7,80 +7,350 @@
 <link rel="stylesheet" href="vendor/leaflet.css">
 <style>
   :root {
-    --bg: #0F0F23; --card: #1E1C35; --fg: #E2E8F0; --muted: #94A3B8;
-    --primary: #7C3AED; --accent: #F43F5E; --ok: #22C55E;
+    color-scheme: dark;
+    --bg: #07080C; --glass: rgba(16, 18, 26, .72); --glass-hi: rgba(28, 31, 44, .78);
+    --line: rgba(255, 255, 255, .08); --line-hi: rgba(255, 255, 255, .16);
+    --fg: #EEF1F7; --muted: #9AA3B5; --dim: #6B7385;
+    --gold: #F2C46D; --gold-ink: #1A1408; --teal: #4FD1C5; --amber: #F59E0B; --red: #F87171; --green: #34D399;
+    --ease: cubic-bezier(.2, .8, .2, 1);
   }
-  html, body, #map { height: 100%; margin: 0; background: var(--bg); }
-  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--fg); }
-  .player { width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
-            border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(244,63,94,.35); }
-  .pin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #0F0F23; cursor: pointer; }
-  .pin.claimed { opacity: .3; }
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--fg); }
-  .leaflet-popup-content button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px;
-            background: var(--primary); color: #fff; font: inherit; cursor: pointer; }
-  .leaflet-popup-content button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  #status { position: absolute; z-index: 1000; left: 12px; bottom: 12px; padding: 6px 10px;
-            border-radius: 6px; background: rgba(30,28,53,.9); color: var(--muted); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #map { position: absolute; inset: 0; background: var(--bg); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* floating glass panel */
+  .panel { position: absolute; z-index: 1000; top: 16px; left: 16px; bottom: 16px; width: 316px;
+    display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
+    background: var(--glass); backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { flex: none; }
+  .brand h1 { margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
+  .brand small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
+
+  .status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--glass-hi); border: 1px solid var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; transition: background .3s; }
+  .status[data-s=tracking] .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
+  .status[data-s=searching] .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+  .status[data-s=error] .dot { background: var(--red); }
+  .status b { display: block; font-weight: 600; }
+  .status span { color: var(--muted); font-size: 12px; }
+
+  .label { color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  select { flex: 1; min-width: 0; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  select option { background: #151824; }
+  .icon-btn { width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
+    border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
+  .icon-btn:hover, select:hover { background: rgba(255,255,255,.08); border-color: var(--line-hi); }
+  .primary { width: 100%; height: 44px; margin-top: 8px; border: 0; border-radius: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600;
+    background: linear-gradient(135deg, #F7D58B, var(--gold)); color: var(--gold-ink);
+    transition: transform .15s var(--ease), filter .15s; }
+  .primary:hover { filter: brightness(1.06); } .primary:active { transform: scale(.98); }
+  .primary.stop { background: rgba(248,113,113,.14); color: #FECACA; border: 1px solid rgba(248,113,113,.35); }
+  .link { background: none; border: 0; padding: 6px 0 0; color: var(--muted); cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--fg); }
+
+  .preview { position: relative; flex: none; width: 112px; height: 112px; margin: 2px auto 0; border-radius: 50%; overflow: hidden;
+    background: rgba(255,255,255,.04); border: 2px solid var(--line-hi); display: grid; place-items: center; color: var(--dim); font-size: 12px; text-align: center; }
+  .preview img { width: 100%; height: 100%; object-fit: cover; }
+
+  .card { padding: 12px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; min-height: 32px; }
+  .switch input { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.12);
+    position: relative; cursor: pointer; transition: background .2s; flex: none; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; transition: transform .2s var(--ease); }
+  .switch input:checked { background: var(--gold); }
+  .switch input:checked::after { transform: translateX(16px); }
+  .field { margin-top: 10px; }
+  .field label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+
+  .nearby { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .nearby li button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,.03); border: 1px solid transparent; text-align: left; transition: background .15s, border-color .15s; }
+  .nearby li button:hover { background: rgba(255,255,255,.07); border-color: var(--line); }
+  .nearby .ic { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.35); overflow: hidden; }
+  .nearby .ic img { width: 24px; height: 24px; }
+  .nearby .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nearby .d { font-size: 12px; color: var(--muted); }
+  .nearby .d.here { color: var(--gold); font-weight: 600; }
+  .empty { color: var(--dim); font-size: 13px; }
+
+  .foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
+  kbd { display: inline-block; min-width: 26px; padding: 0 6px; border-radius: 6px; text-align: center;
+    background: rgba(255,255,255,.08); border: 1px solid var(--line-hi); border-bottom-width: 2px; font-weight: 600; font-size: 11px; line-height: 18px; color: var(--fg); }
+  .claimed-count { width: 100%; margin-top: 6px; }
+  .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width .4s var(--ease); }
+
+  /* indexing progress */
+  .loader { position: absolute; z-index: 1100; left: calc(50% + 166px); bottom: 28px; transform: translateX(-50%); width: min(440px, 50vw);
+    padding: 16px 18px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px);
+    border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.4); transition: opacity .4s, transform .4s var(--ease); }
+  .loader.done { opacity: 0; transform: translateX(-50%) translateY(16px); pointer-events: none; }
+  .loader .top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+  .loader .top b { font-weight: 600; }
+  .loader .top span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .loader .bar { height: 8px; margin-top: 10px; }
+
+  /* map bits */
+  .fab { position: absolute; z-index: 1000; right: 18px; bottom: 28px; height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--line-hi); transition: opacity .25s, transform .25s var(--ease); }
+  .fab[hidden] { display: flex; opacity: 0; transform: translateY(12px); pointer-events: none; }
+  .player { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff;
+    box-shadow: 0 0 0 0 rgba(242,196,109,.6); animation: ring 1.8s infinite; }
+  .pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(7,8,12,.55); border: 1.5px solid rgba(255,255,255,.35); transition: opacity .3s, filter .3s, transform .2s var(--ease); }
+  .pin img { width: 24px; height: 24px; }
+  .pin .l { font-weight: 700; font-size: 12px; }
+  .pin.claimed { opacity: .35; filter: grayscale(1); }
+  .pin.near { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(242,196,109,.35); transform: scale(1.15); }
+  .leaflet-container { background: var(--bg); font: inherit; }
+  .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: 16px 18px 0 0 !important; }
+  .leaflet-control-zoom a { background: var(--glass) !important; color: var(--fg) !important; border-color: var(--line) !important;
+    width: 36px !important; height: 36px !important; line-height: 36px !important; }
+  .leaflet-control-attribution { display: none; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #141722; color: var(--fg); border: 1px solid var(--line-hi); }
+  .leaflet-popup-content-wrapper { border-radius: 14px; }
+  .leaflet-popup-content { margin: 12px 14px; }
+  .popup b { display: block; margin-bottom: 8px; }
+  .popup button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; background: var(--gold); color: var(--gold-ink); }
+
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes ring { 70% { box-shadow: 0 0 0 14px rgba(242,196,109,0); } 100% { box-shadow: 0 0 0 0 rgba(242,196,109,0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Interactive map"></div>
-<div id="status" role="status" aria-live="polite" hidden></div>
+
+<aside class="panel" aria-label="Controls">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7D58B"/><stop offset="1" stop-color="#4FD1C5"/></linearGradient></defs>
+      <circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
+    <h1>Ultimate Map<small>Genshin minimap sync</small></h1>
+  </div>
+
+  <div class="status" id="status" data-s="idle" role="status" aria-live="polite">
+    <div class="dot" aria-hidden="true"></div>
+    <div><b id="statusTitle">Not tracking</b><span id="statusSub">Pick the game window to start</span></div>
+  </div>
+
+  <section>
+    <p class="label" id="srcLabel">Game window</p>
+    <div class="row">
+      <select id="win" aria-labelledby="srcLabel"></select>
+      <button class="icon-btn" id="refresh" aria-label="Refresh window list" title="Refresh window list">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+    <button class="primary" id="go">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Start tracking</span>
+    </button>
+    <button class="link" id="file">Test with a screenshot or recording</button>
+  </section>
+
+  <div class="preview" id="preview" aria-label="Minimap the app sees">Minimap<br>preview</div>
+
+  <section class="card">
+    <label class="switch"><span>Exploration mode <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch"></label>
+    <div class="field">
+      <label for="radius"><span>Badge shows within</span><span id="radiusVal"></span></label>
+      <input type="range" id="radius" min="10" max="200" step="5">
+    </div>
+    <div class="field">
+      <label for="spot"><span>Badge position</span></label>
+      <select id="spot"></select>
+    </div>
+  </section>
+
+  <section>
+    <p class="label">Nearby</p>
+    <ul class="nearby" id="nearby"><li class="empty">Start tracking to see what's around you.</li></ul>
+  </section>
+
+  <div class="foot">
+    <kbd id="kClaim"></kbd> claim <kbd id="kFollow"></kbd> follow me
+    <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
+  </div>
+</aside>
+
+<div class="loader" id="loader" role="progressbar" aria-label="Preparing map" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="top"><b id="loadStage">Starting…</b><span id="loadPct">0%</span></div>
+  <div class="bar"><i id="loadBar"></i></div>
+</div>
+
+<button class="fab" id="follow" hidden>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Follow me
+</button>
+
 <script src="vendor/leaflet.js"></script>
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <script>
 // Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
-let map, maxZoom, follow = true, player, pins = {}, bridge;
-const TYPE_COLORS = {};
-const PALETTE = ["#F59E0B", "#22D3EE", "#A78BFA", "#34D399", "#F472B6", "#FACC15", "#60A5FA", "#FB923C"];
-const color = t => TYPE_COLORS[t] ??= PALETTE[Object.keys(TYPE_COLORS).length % PALETTE.length];
+let map, cfg, maxZoom, bridge, player, dots, follow = true, firstFix = true, tracking = false;
+let markers = [], byId = new Map(), claimed = new Set(), pins = new Map(), nearIds = new Set();
+const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
+const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
+const CAT = t => /chest/i.test(t) ? "#F2C46D" : /culus/i.test(t) ? "#4FD1C5" : "#A78BFA";
 
-function init(cfg) {  // cfg: {width, height, maxZoom, tileUrl}
-  maxZoom = cfg.maxZoom;
-  map = L.map("map", { crs: L.CRS.Simple, doubleClickZoom: false, minZoom: 0, maxZoom: maxZoom + 2, zoomSnap: 0.5 });
-  const bounds = L.latLngBounds(ll(0, cfg.height), ll(cfg.width, 0));
-  L.tileLayer(cfg.tileUrl, { bounds, maxNativeZoom: maxZoom, noWrap: true }).addTo(map);
+function init(c) {
+  cfg = c; maxZoom = c.maxZoom;
+  map = L.map("map", { crs: L.CRS.Simple, minZoom: 0, maxZoom: maxZoom + 1, zoomSnap: 0.25, doubleClickZoom: false,
+                       zoomControl: false, preferCanvas: true });
+  L.control.zoom({ position: "topright" }).addTo(map);
+  const bounds = L.latLngBounds(ll(0, c.height), ll(c.width, 0));
+  L.tileLayer(c.tileUrl, { bounds, maxNativeZoom: maxZoom, noWrap: true, keepBuffer: 4 }).addTo(map);
   map.fitBounds(bounds);
-  map.on("dragstart", () => { follow = false; setStatus("Free look. Press the follow key or double-click to re-centre."); });
-  map.on("dblclick", recenter);
-  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [18, 18] }),
-                                keyboard: false, interactive: false });
+  map.on("dragstart", () => setFollow(false));
+  map.on("moveend zoomend", drawPins);
+  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [20, 20] }),
+                                keyboard: false, interactive: false, zIndexOffset: 1000 });
+  $("kClaim").textContent = c.keys.claim; $("kExplore").textContent = c.keys.explore; $("kFollow").textContent = c.keys.follow;
+  for (const s of c.spots) $("spot").add(new Option(s, s));
+  setOpts(c.opts);
 }
 
-function setMarkers(list, claimed) {
-  const done = new Set(claimed);
-  for (const m of list) {
-    const html = `<div class="pin${done.has(m.id) ? " claimed" : ""}" style="background:${color(m.type)}"></div>`;
-    pins[m.id] = L.marker(ll(m.x, m.y), { icon: L.divIcon({ className: "", html, iconSize: [14, 14] }), title: m.type })
-      .bindPopup(() => {
-        const div = document.createElement("div");
-        const label = document.createElement("div");
-        label.textContent = m.type + (m.note ? " · " + m.note : "");  // marker text is imported data: never innerHTML it
-        const btn = document.createElement("button");
-        const isDone = pins[m.id].getElement()?.firstChild.classList.contains("claimed");
-        btn.textContent = isDone ? "Mark unclaimed" : "Claim";
-        btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
-        div.append(label, btn);
-        return div;
-      })
-      .addTo(map);
+// ---------- markers: canvas dots zoomed out, real icons (only those in view) zoomed in ----------
+function setMarkers(list, done) {
+  markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
+  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), { radius: 3, stroke: false, fillColor: CAT(m.type),
+                                     fillOpacity: claimed.has(m.id) ? .2 : .9, interactive: false }))).addTo(map);
+  drawPins(); updateCount();
+}
+
+function pinIcon(m) {
+  const el = document.createElement("div");
+  el.className = "pin" + (claimed.has(m.id) ? " claimed" : "") + (nearIds.has(m.id) ? " near" : "");
+  el.style.borderColor = CAT(m.type);
+  const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (m.icon || "");
+  img.onerror = () => { const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s); };
+  el.append(img);
+  return L.divIcon({ className: "", html: el, iconSize: [30, 30] });
+}
+
+function drawPins() {
+  if (!map || !markers.length) return;
+  const showIcons = map.getZoom() >= iconZoom();
+  if (showIcons === map.hasLayer(dots)) showIcons ? map.removeLayer(dots) : map.addLayer(dots);
+  const view = map.getBounds().pad(0.3);
+  for (const m of markers) {
+    const want = showIcons && view.contains(ll(m.x, m.y)), pin = pins.get(m.id);
+    if (want && !pin) {
+      pins.set(m.id, L.marker(ll(m.x, m.y), { icon: pinIcon(m), title: m.type, keyboard: false }).bindPopup(() => popup(m)).addTo(map));
+    } else if (!want && pin) { map.removeLayer(pin); pins.delete(m.id); }
   }
 }
 
-function setClaimed(id, claimed) {
-  pins[id]?.getElement()?.firstChild.classList.toggle("claimed", claimed);
+function popup(m) {
+  const div = document.createElement("div"); div.className = "popup";
+  const b = document.createElement("b"); b.textContent = m.type + (m.note ? " · " + m.note : "");  // imported data: textContent only
+  const btn = document.createElement("button");
+  btn.textContent = claimed.has(m.id) ? "Mark unclaimed" : "Claim";
+  btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
+  div.append(b, btn); return div;
 }
 
+function refreshPin(id) { const p = pins.get(id); if (p) p.setIcon(pinIcon(markers[byId.get(id)])); }
+
+function setClaimed(id, isClaimed) {
+  isClaimed ? claimed.add(id) : claimed.delete(id);
+  if (byId.has(id)) dots.getLayers()[byId.get(id)].setStyle({ fillOpacity: isClaimed ? .2 : .9 });
+  refreshPin(id); updateCount();
+}
+
+function updateCount() {
+  const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
+  $("claimedText").textContent = `${c.toLocaleString()} of ${n.toLocaleString()} claimed`;
+  $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
+}
+
+// ---------- player ----------
 function setPlayer(x, y) {
   if (!map.hasLayer(player)) player.addTo(map);
   player.setLatLng(ll(x, y));
-  if (follow) map.panTo(ll(x, y), { animate: true, duration: 0.25 });
+  if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
+  else if (follow) centerOn(ll(x, y), map.getZoom(), { animate: true, pan: { duration: 0.12, easeLinearity: 1 } });
+}
+// The panel floats over the left of the map, so "centre" means the middle of the visible part.
+function centerOn(latlng, zoom, opts) {
+  const off = (document.querySelector(".panel").offsetWidth + 16) / 2;
+  map.setView(map.unproject(map.project(latlng, zoom).subtract([off, 0]), zoom), zoom, opts);
+}
+function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
+function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
+
+function setNearby(list) {
+  const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
+  for (const id of new Set([...old, ...nearIds])) refreshPin(id);
+  const ul = $("nearby"); ul.replaceChildren();
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "Nothing unclaimed nearby."; ul.append(li); return; }
+  for (const n of list) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const ic = document.createElement("span"); ic.className = "ic";
+    if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => im.remove(); ic.append(im); }
+    const t = document.createElement("span"); t.className = "t"; t.textContent = n.type;
+    const d = document.createElement("span"); d.className = "d";
+    const r = cfg.opts.radius; d.textContent = n.d <= r ? "Right here" : n.d <= 3 * r ? "Close" : "Nearby";
+    if (n.d <= r) d.classList.add("here");
+    b.append(ic, t, d);
+    const m = markers[byId.get(n.id)];
+    b.addEventListener("click", () => { setFollow(false); centerOn(ll(m.x, m.y), Math.max(map.getZoom(), iconZoom())); });
+    li.append(b); ul.append(li);
+  }
 }
 
-function recenter() { follow = true; setStatus(""); }
-function setStatus(t) { const el = document.getElementById("status"); el.textContent = t; el.hidden = !t; }
+// ---------- panel ----------
+function setStatus(state, sub) {
+  tracking = state === "tracking" || state === "searching";
+  $("status").dataset.s = state;
+  $("statusTitle").textContent = { idle: "Not tracking", searching: "Searching", tracking: "Tracking you", error: "Something went wrong" }[state];
+  $("statusSub").textContent = sub;
+  const go = $("go"); go.classList.toggle("stop", tracking); go.querySelector("span").textContent = tracking ? "Stop tracking" : "Start tracking";
+  if (state === "idle") firstFix = true;
+  setFollow(follow);
+}
+function setPreview(url) {
+  const p = $("preview"); let img = p.querySelector("img");
+  if (!img) { p.textContent = ""; img = new Image(); img.alt = "Minimap the app sees"; p.append(img); }
+  img.src = url;
+}
+function setWindows(titles, pick) {
+  const s = $("win"), keep = s.value; s.replaceChildren();
+  if (!titles.length) s.add(new Option("No windows found (Windows only)", ""));
+  for (const t of titles) s.add(new Option(t, t));
+  s.value = pick || keep || titles[0] || "";
+}
+function setOpts(o) {
+  cfg.opts = o; $("explore").checked = o.explore; $("radius").value = o.radius;
+  $("radiusVal").textContent = o.radius + " px"; $("spot").value = o.spot;
+}
+function setProgress(stage, frac) {
+  const pct = Math.round(frac * 100);
+  $("loadStage").textContent = stage; $("loadPct").textContent = pct + "%"; $("loadBar").style.width = pct + "%";
+  $("loader").setAttribute("aria-valuenow", pct);
+  $("loader").classList.toggle("done", false);
+  if (frac >= 1) setTimeout(() => $("loader").classList.add("done"), 700);
+}
+
+$("go").addEventListener("click", () => tracking ? bridge.stop() : $("win").value && bridge.startWindow($("win").value));
+$("refresh").addEventListener("click", () => bridge.refreshWindows());
+$("file").addEventListener("click", () => bridge.startFile());
+$("follow").addEventListener("click", recenter);
+$("explore").addEventListener("change", e => { cfg.opts.explore = e.target.checked; bridge.setOption("explore", String(e.target.checked)); });
+$("radius").addEventListener("input", e => { $("radiusVal").textContent = e.target.value + " px"; });
+$("radius").addEventListener("change", e => { cfg.opts.radius = +e.target.value; bridge.setOption("radius", e.target.value); });
+$("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; bridge.setOption("spot", e.target.value); });
 
 new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
 </script>

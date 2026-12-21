@@ -1,12 +1,12 @@
 # The Ultimate Interactive Map
 
-A Genshin Impact map that follows you. The app watches the game's minimap, works out where you are on the world map, and keeps the interactive map centred on you. In exploration mode, walking near an unclaimed chest or oculus pops up a small prompt over the game; press **F8** to claim it without alt-tabbing.
+A Genshin Impact map that follows you. The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In exploration mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** to claim it without alt-tabbing.
 
 It only looks at the game's picture (like OBS does). It never reads or changes game memory.
 
 ## Status
 
-Prototype. Tracking, map view, claims and hotkeys work end to end on demo data. Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
+Prototype. Tracking works on real game screenshots (8/8 found). Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
 
 ## Quick start (Windows)
 
@@ -18,7 +18,7 @@ python tools\make_demo.py      :: fake map + markers + demo video, so you can tr
 python run.py
 ```
 
-Click **Test with file…** and pick `data\demo.mp4` to watch tracking and the claim popup work without the game.
+Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch tracking work without the game.
 
 ### With the game
 
@@ -52,7 +52,7 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 
 - `map.png`: the world map image. It must be the same art style as the minimap (the in-game map art), since tracking matches the two.
 - `markers.json`: `[{"id": "...", "type": "Common Chest", "x": 1234.5, "y": 678.9, "note": "optional"}]`, with x/y in `map.png` pixels.
-- `claimed.json`: ids you claimed. Kept separate so re-importing markers keeps your progress.
+- Your claims are saved on your PC in `%APPDATA%\UltimateMap\claimed.json`, so re-cloning or re-importing never loses them.
 - `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
 
 ## How tracking works

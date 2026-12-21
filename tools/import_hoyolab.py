@@ -96,10 +96,11 @@ def main():
     info = api("/v3/map/info", map_id=a.map_id, app_sn="ys_obc", lang=a.lang)["info"]["detail_v2"]
     print(f"map version {info['map_version']}, content {content_box(info)[2:]} px at N{LEVEL}")
 
-    names = {}
+    names, icons = {}, {}
     def walk(nodes):
         for n in nodes:
             names[n["id"]] = n["name"]
+            icons[n["id"]] = n.get("icon")
             walk(n.get("children") or [])
     walk(api("/v2/map/label/tree", map_id=a.map_id, app_sn="ys_obc", lang=a.lang)["tree"])
 
@@ -109,12 +110,24 @@ def main():
         print(f"label {lid} ({names.get(int(lid), '?')}): {len(pts)} pins")
         for p in pts:
             x, y = to_map_px(info, p["x_pos"], p["y_pos"])
-            m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])), "x": round(x, 1), "y": round(y, 1)}
+            m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])),
+                 "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
             if p.get("point_group"):
                 m["note"] = "underground / other floor"
             markers.append(m)
     with open(os.path.join(a.out, "markers.json"), "w", encoding="utf-8") as f:
         json.dump(markers, f, ensure_ascii=False)
+
+    os.makedirs(os.path.join(a.out, "icons"), exist_ok=True)
+    for lid in {int(m["icon"][6:-4]) for m in markers}:
+        try:
+            data = icons.get(lid) and get(icons[lid])
+        except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
+            print(f"  icon {lid} skipped: {e}")
+            continue
+        if data:
+            with open(os.path.join(a.out, "icons", f"{lid}.png"), "wb") as f:
+                f.write(data)
 
     print("downloading map tiles…")
     base = f"{TILES}/{a.map_id}/{info['map_version']}"

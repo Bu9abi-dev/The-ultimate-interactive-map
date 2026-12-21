@@ -22,17 +22,18 @@ class MarkerDB:
             with open(claimed_path, encoding="utf-8") as f:
                 self.claimed = set(json.load(f))
 
-    def nearest_unclaimed(self, x: float, y: float, radius: float, types: set[str] | None = None):
+    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5) -> list[tuple[dict, float]]:
+        """Up to n unclaimed markers within radius, nearest first, with their distance."""
         if not len(self._xy):
-            return None
+            return []
         d = np.hypot(self._xy[:, 0] - x, self._xy[:, 1] - y)
+        out = []
         for i in np.argsort(d):
-            if d[i] > radius:
-                return None
-            m = self.markers[i]
-            if m["id"] not in self.claimed and (not types or m["type"] in types):
-                return m
-        return None
+            if d[i] > radius or len(out) == n:
+                break
+            if self.markers[i]["id"] not in self.claimed:
+                out.append((self.markers[i], float(d[i])))
+        return out
 
     def set_claimed(self, marker_id: str, claimed: bool = True):
         (self.claimed.add if claimed else self.claimed.discard)(marker_id)

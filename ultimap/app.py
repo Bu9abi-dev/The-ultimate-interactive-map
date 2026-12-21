@@ -1,39 +1,67 @@
-"""Desktop app: capture the game, track the minimap, follow you on the map, quick-claim nearby chests."""
+"""Desktop app: capture the game, track the minimap, follow you on the map, quick-claim nearby chests.
+
+The whole UI is the web page in ultimap/web/index.html; this file wires it to capture, tracking and claims.
+"""
 from __future__ import annotations
 
+import base64
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QObject, QSettings, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QGuiApplication, QImage, QPixmap
+from PySide6.QtCore import QObject, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMainWindow,
-                               QPushButton, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
-from .capture import GAME_TITLES, FileSource, WindowSource, list_windows
+from .capture import GAME_TITLES, FileSource, WindowSource, list_windows, window_rect
 from .markers import MarkerDB
 from .tracker import MinimapTracker, crop_minimap
 
 HERE = Path(__file__).resolve().parent
 DATA = (Path(sys.executable).parent if getattr(sys, "frozen", False) else HERE.parent) / "data"
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>"}
+KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
+
+
+def claims_path() -> Path:
+    """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
+    d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    d.mkdir(parents=True, exist_ok=True)
+    old = DATA / "claimed.json"  # where the first prototype kept them
+    if old.exists() and not (d / "claimed.json").exists():
+        shutil.move(old, d / "claimed.json")
+    return d / "claimed.json"
+
+
+class IndexWorker(QThread):
+    """Builds/loads the map feature index off the UI thread and reports progress."""
+    progress = Signal(str, float)
+    done = Signal(object)
+
+    def run(self):
+        self.progress.emit("Loading map image", 0.02)
+        img = cv2.imread(str(DATA / "map.png"))
+        t = MinimapTracker(img, str(DATA / "map_features.npz"), progress=lambda s, f: self.progress.emit(s, f))
+        self.done.emit(t)
 
 
 class TrackWorker(QThread):
     fix = Signal(float, float, int, bool)  # x, y, inliers, is_global
     lost = Signal()
-    preview = Signal(QImage)
+    preview = Signal(str)  # minimap crop as a JPEG data URL
 
     def __init__(self, source, tracker: MinimapTracker):
         super().__init__()
         self.source, self.tracker, self.running = source, tracker, True
 
     def run(self):
+        n = 0
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             frame = self.source.read()
@@ -44,45 +72,109 @@ class TrackWorker(QThread):
                     self.fix.emit(f.x, f.y, f.inliers, f.is_global)
                 else:
                     self.lost.emit()
-                rgb = cv2.cvtColor(mm, cv2.COLOR_BGR2RGB)
-                self.preview.emit(QImage(rgb.data, rgb.shape[1], rgb.shape[0], rgb.strides[0], QImage.Format_RGB888).copy())
+                n += 1
+                if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
+                    jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+                    self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
             time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
         self.source.stop()
 
 
 class Bridge(QObject):
-    """Called from the map page (JS) through QWebChannel."""
-    claimToggled = Signal(str)
-    pageReady = Signal()
+    """Slots the page calls through QWebChannel. Thin: everything goes to MainWindow."""
 
-    @Slot(str)
-    def toggleClaim(self, marker_id):
-        self.claimToggled.emit(marker_id)
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.w = win
 
     @Slot()
-    def ready(self):
-        self.pageReady.emit()
+    def ready(self): self.w.on_page_ready()
+
+    @Slot(str)
+    def toggleClaim(self, marker_id): self.w.set_claimed(marker_id, marker_id not in self.w.db.claimed)
+
+    @Slot()
+    def refreshWindows(self): self.w.send_windows()
+
+    @Slot(str)
+    def startWindow(self, title): self.w.start_window(title)
+
+    @Slot()
+    def startFile(self): self.w.pick_file()
+
+    @Slot()
+    def stop(self): self.w.stop()
+
+    @Slot(str, str)
+    def setOption(self, key, value): self.w.set_option(key, value)
 
 
-class ClaimPopup(QWidget):
-    """Small always-on-top toast over the game. Never takes focus, so the game keeps your input."""
+# Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
+# the x is measured from, so the spot stays put on ultrawide screens.
+BADGE_SPOTS = {
+    "Right of minimap": ("left", 318, 124),
+    "Below minimap": ("left", 168, 290),
+    "Top centre": ("center", 960, 70),
+    "Above health bar": ("center", 960, 940),
+    "Right side": ("right", 1840, 640),
+}
+
+
+class ClaimBadge(QWidget):
+    """Small round icon over the game when a claimable marker is near. Never takes focus or clicks."""
+    SIZE = 64
 
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                          | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.label = QLabel(self)
-        self.label.setStyleSheet("background: rgba(30,28,53,235); color: #E2E8F0; border: 2px solid #7C3AED;"
-                                 "border-radius: 10px; padding: 12px 18px; font: 600 16px 'Segoe UI';")
-        QVBoxLayout(self).addWidget(self.label)
-        self.layout().setContentsMargins(0, 0, 0, 0)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        self.icon = QLabel()
+        self.icon.setFixedSize(self.SIZE, self.SIZE)
+        self.icon.setAlignment(Qt.AlignCenter)
+        self.key = QLabel(KEY["claim"])
+        self.key.setAlignment(Qt.AlignCenter)
+        self.key.setStyleSheet("background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
+                               "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
+        lay.addWidget(self.icon, 0, Qt.AlignHCenter)
+        lay.addWidget(self.key, 0, Qt.AlignHCenter)
+        self._icons: dict[str, QPixmap] = {}
 
-    def show_text(self, text: str):
-        self.label.setText(text)
+    def _style(self, border: str):
+        self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
+                                f"border-radius: {self.SIZE // 2}px;")
+
+    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False):
+        path = marker.get("icon")
+        if path not in self._icons:
+            pm = QPixmap(str(DATA / path)) if path else QPixmap()
+            self._icons[path] = pm.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
+        pm = self._icons[path]
+        if pm.isNull():
+            self.icon.setText(marker["type"][:1])  # no icon downloaded: first letter of the type
+        else:
+            self.icon.setPixmap(pm)
+        self._style("#22C55E" if claimed else "#F59E0B")
+        self.key.setText("✓" if claimed else KEY["claim"])
         self.adjustSize()
-        g = QGuiApplication.primaryScreen().geometry()
-        self.move(g.center().x() - self.width() // 2, int(g.height() * 0.72))
+        self.move(*self._pos(spot, game_rect))
         self.show()
+
+    def _pos(self, spot, game_rect):
+        screen = QGuiApplication.primaryScreen()
+        dpr = screen.devicePixelRatio()
+        if game_rect:  # physical px from Windows -> Qt logical px
+            gx, gy, gw, gh = (v / dpr for v in game_rect)
+        else:
+            g = screen.geometry()
+            gx, gy, gw, gh = g.x(), g.y(), g.width(), g.height()
+        anchor, x, y = BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
+        s = gh / 1080
+        cx = {"left": x * s, "center": gw / 2 + (x - 960) * s, "right": gw - (1920 - x) * s}[anchor]
+        return int(gx + cx - self.width() / 2), int(gy + y * s - self.SIZE / 2)
 
 
 class HotkeyRelay(QObject):
@@ -103,196 +195,159 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Ultimate Interactive Map")
-        self.resize(1400, 860)
+        self.resize(1440, 900)
         self.settings = QSettings("ultimap", "ultimap")
+        self.opts = {"explore": self.settings.value("explore", "true") == "true",
+                     "radius": int(self.settings.value("radius", 40)),
+                     "spot": self.settings.value("spot", next(iter(BADGE_SPOTS)))}
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
+        self.pending_source = None
+        self.title: str | None = None
         self.pos: tuple[float, float] | None = None
-        self.nearby: dict | None = None
-        self.db = MarkerDB(str(DATA / "markers.json"), str(DATA / "claimed.json"))
-        self.popup = ClaimPopup()
+        self.nearby: list[tuple[dict, float]] = []
+        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
+        self.badge = ClaimBadge()
 
-        # --- sidebar ---
-        side = QVBoxLayout()
-        side.addWidget(QLabel("<b>Game window</b>"))
-        self.win_box = QComboBox()
-        self.win_box.setAccessibleName("Game window")
-        side.addWidget(self.win_box)
-        row = QHBoxLayout()
-        refresh = QPushButton("Refresh")
-        refresh.clicked.connect(self.refresh_windows)
-        test = QPushButton("Test with file…")
-        test.setToolTip("Use a screenshot or recording of the game instead of the live window")
-        test.clicked.connect(self.pick_file)
-        row.addWidget(refresh)
-        row.addWidget(test)
-        side.addLayout(row)
-        self.start_btn = QPushButton("Start tracking")
-        self.start_btn.setMinimumHeight(40)
-        self.start_btn.clicked.connect(self.toggle_tracking)
-        side.addWidget(self.start_btn)
-        side.addWidget(QLabel("<b>Minimap the app sees</b>"))
-        self.preview = QLabel("—")
-        self.preview.setFixedSize(220, 220)
-        self.preview.setAlignment(Qt.AlignCenter)
-        self.preview.setStyleSheet("background:#1E1C35; border-radius:8px;")
-        side.addWidget(self.preview)
-        self.status = QLabel("Not tracking")
-        self.status.setWordWrap(True)
-        side.addWidget(self.status)
-        self.explore = QCheckBox(f"Exploration mode ({HOTKEYS['explore'].strip('<>').upper()})")
-        self.explore.setChecked(self.settings.value("explore", True, bool))
-        self.explore.toggled.connect(lambda _: self.update_nearby())
-        side.addWidget(self.explore)
-        r = QHBoxLayout()
-        r.addWidget(QLabel("Popup radius (map px)"))
-        self.radius = QSpinBox()
-        self.radius.setRange(5, 500)
-        self.radius.setValue(int(self.settings.value("radius", 40)))
-        self.radius.setAccessibleName("Popup radius in map pixels")
-        r.addWidget(self.radius)
-        side.addLayout(r)
-        self.hk_label = QLabel()
-        self.hk_label.setWordWrap(True)
-        side.addWidget(self.hk_label)
-        side.addStretch()
-        sidebar = QWidget()
-        sidebar.setLayout(side)
-        sidebar.setFixedWidth(260)
-
-        # --- map ---
         self.view = QWebEngineView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
-        self.bridge = Bridge()
-        self.bridge.pageReady.connect(self.on_page_ready)
-        self.bridge.claimToggled.connect(lambda i: self.set_claimed(i, i not in self.db.claimed))
+        self.view.page().setBackgroundColor(Qt.black)
+        self.bridge = Bridge(self)
         ch = QWebChannel(self.view.page())
         ch.registerObject("bridge", self.bridge)
         self.view.page().setWebChannel(ch)
         self.view.load(QUrl.fromLocalFile(str(HERE / "web" / "index.html")))
-
-        body = QWidget()
-        lay = QHBoxLayout(body)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(sidebar)
-        lay.addWidget(self.view, 1)
-        self.setCentralWidget(body)
-        self.setStyleSheet("QMainWindow, QWidget { background:#0F0F23; color:#E2E8F0; font: 14px 'Segoe UI'; }"
-                           "QPushButton { background:#7C3AED; border:0; border-radius:6px; padding:8px; min-height:24px; }"
-                           "QPushButton:hover { background:#6D28D9; } QPushButton:focus { outline: 2px solid #fff; }"
-                           "QComboBox, QSpinBox { background:#1E1C35; border:1px solid #4C1D95; border-radius:6px; padding:6px; }")
+        self.setCentralWidget(self.view)
 
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
-        ok = self.hotkeys.start()
-        self.hk_label.setText(
-            f"Hotkeys: {HOTKEYS['claim'].strip('<>').upper()} claim nearby · {HOTKEYS['follow'].strip('<>').upper()} re-centre"
-            if ok else "Global hotkeys unavailable (install pynput).")
-        self.refresh_windows()
+        self.hotkeys_ok = self.hotkeys.start()
 
-    # ---------- setup ----------
-    def js(self, code: str):
-        self.view.page().runJavaScript(code)
+    def js(self, fn: str, *args):
+        self.view.page().runJavaScript(f"{fn}({', '.join(json.dumps(a) for a in args)})")
 
+    # ---------- page setup ----------
     def on_page_ready(self):
         meta = json.loads((DATA / "tiles" / "meta.json").read_text())
         meta["tileUrl"] = QUrl.fromLocalFile(str(DATA / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
-        self.js(f"init({json.dumps(meta)}); setMarkers({json.dumps(self.db.markers)}, {json.dumps(sorted(self.db.claimed))});")
+        meta["dataUrl"] = QUrl.fromLocalFile(str(DATA)).toString() + "/"
+        meta["keys"] = KEY
+        meta["spots"] = list(BADGE_SPOTS)
+        meta["opts"] = self.opts
+        meta["hotkeysOk"] = self.hotkeys_ok
+        self.js("init", meta)
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_windows()
+        self.start_index()
 
-    def refresh_windows(self):
-        self.win_box.clear()
+    def send_windows(self):
         titles = list_windows()
-        self.win_box.addItems(titles)
-        for i, t in enumerate(titles):
-            if t in GAME_TITLES:
-                self.win_box.setCurrentIndex(i)
+        self.js("setWindows", titles, next((t for t in titles if t in GAME_TITLES), None))
 
-    def get_tracker(self) -> MinimapTracker:
-        if self.tracker is None:
-            self.status.setText("Indexing map (first run can take a minute)…")
-            QApplication.processEvents()
-            self.tracker = MinimapTracker(cv2.imread(str(DATA / "map.png")), str(DATA / "map_features.npz"))
-        return self.tracker
+    def start_index(self):
+        self.index_worker = IndexWorker()
+        self.index_worker.progress.connect(lambda s, f: self.js("setProgress", s, f))
+        self.index_worker.done.connect(self.on_indexed)
+        self.index_worker.start()
+
+    def on_indexed(self, tracker):
+        self.tracker = tracker
+        self.js("setProgress", "Ready", 1.0)
+        if self.pending_source:
+            src, self.pending_source = self.pending_source, None
+            self.start(src)
 
     # ---------- tracking ----------
     def pick_file(self):
         path, _ = QFileDialog.getOpenFileName(self, "Game screenshot or recording", "", "Media (*.png *.jpg *.mp4 *.mkv *.avi)")
         if path:
+            self.title = None
             self.start(FileSource(path))
 
-    def toggle_tracking(self):
-        if self.worker:
-            self.stop()
-            return
-        title = self.win_box.currentText()
-        if not title:
-            self.status.setText("Pick the game window first (Genshin must be running, borderless fullscreen).")
-            return
+    def start_window(self, title):
         try:
-            self.start(WindowSource(title))
+            src = WindowSource(title)
         except Exception as e:  # capture can fail if the window closed or WGC is unsupported
-            self.status.setText(f"Could not capture '{title}': {e}")
+            self.js("setStatus", "error", f"Can't capture “{title}”: {e}")
+            return
+        self.title = title
+        self.start(src)
 
     def start(self, source):
         self.stop()
-        tracker = self.get_tracker()
-        tracker.reset()
-        self.worker = TrackWorker(source, tracker)
+        if self.tracker is None:  # still indexing: start as soon as it's done
+            self.pending_source = source
+            self.js("setStatus", "searching", "Waiting for the map index…")
+            return
+        self.tracker.reset()
+        self.worker = TrackWorker(source, self.tracker)
         self.worker.fix.connect(self.on_fix)
-        self.worker.lost.connect(lambda: self.status.setText("Searching… (open world only, minimap set to Lock Direction)"))
-        self.worker.preview.connect(lambda img: self.preview.setPixmap(QPixmap.fromImage(img).scaled(220, 220, Qt.KeepAspectRatio)))
+        self.worker.lost.connect(lambda: self.js("setStatus", "searching", "Looking for you on the map…"))
+        self.worker.preview.connect(lambda url: self.js("setPreview", url))
         self.worker.start()
-        self.start_btn.setText("Stop tracking")
-        self.status.setText("Searching…")
+        self.js("setStatus", "searching", "Looking for you on the map…")
 
     def stop(self):
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
             self.worker = None
-        self.start_btn.setText("Start tracking")
-        self.popup.hide()
+        self.pending_source = None
+        self.badge.hide()
+        self.js("setStatus", "idle", "Not tracking")
 
     def on_fix(self, x, y, inliers, is_global):
         self.pos = (x, y)
-        self.status.setText(f"Tracking  x={x:.0f}  y={y:.0f}  ({inliers} matches{', relocated' if is_global else ''})")
-        self.js(f"setPlayer({x}, {y})")
+        self.js("setPlayer", x, y)
+        self.js("setStatus", "tracking", f"{inliers} matches" + (" · relocated" if is_global else ""))
         self.update_nearby()
 
     def update_nearby(self):
-        self.nearby = self.db.nearest_unclaimed(*self.pos, self.radius.value()) if self.explore.isChecked() and self.pos else None
-        if self.nearby:
-            self.popup.show_text(f"{self.nearby['type']} nearby — press {HOTKEYS['claim'].strip('<>').upper()} to claim")
+        self.nearby = self.db.nearby_unclaimed(*self.pos, 600, n=4) if self.pos else []
+        self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d} for m, d in self.nearby])
+        close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
+        if close and self.opts["explore"]:
+            self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title))
         else:
-            self.popup.hide()
+            self.badge.hide()
+
+    def set_option(self, key, value):
+        self.opts[key] = {"explore": lambda v: v == "true", "radius": int}.get(key, str)(value)
+        self.settings.setValue(key, value)
+        if key == "spot":  # flash a sample badge so you can see where the new spot is
+            self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
+            QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
+        elif self.pos:
+            self.update_nearby()
 
     # ---------- claims / hotkeys ----------
     def set_claimed(self, marker_id, claimed):
         self.db.set_claimed(marker_id, claimed)
-        self.js(f"setClaimed({json.dumps(marker_id)}, {'true' if claimed else 'false'})")
+        self.js("setClaimed", marker_id, claimed, len(self.db.claimed))
 
     def on_hotkey(self, name):
-        if name == "claim" and self.nearby:
-            self.set_claimed(self.nearby["id"], True)
-            self.popup.show_text(f"✓ {self.nearby['type']} claimed")
-            QTimer.singleShot(900, self.update_nearby)
+        close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
+        if name == "claim" and close and self.opts["explore"]:
+            self.set_claimed(close["id"], True)
+            self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title), claimed=True)
+            QTimer.singleShot(800, self.update_nearby)
         elif name == "explore":
-            self.explore.toggle()
+            self.set_option("explore", "false" if self.opts["explore"] else "true")
+            self.js("setOpts", self.opts)
         elif name == "follow":
-            self.js("recenter()")
+            self.js("recenter")
 
     def closeEvent(self, e):
-        self.settings.setValue("explore", self.explore.isChecked())
-        self.settings.setValue("radius", self.radius.value())
         self.stop()
-        self.popup.close()
+        self.badge.close()
         super().closeEvent(e)
 
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName("UltimateMap")
     if not (DATA / "tiles" / "meta.json").exists():
-        sys.exit(f"No map data in {DATA}. Run: python tools/make_demo.py  (or add map.png + markers.json, then tools/make_tiles.py)")
+        sys.exit(f"No map data in {DATA}. Run: python tools/import_hoyolab.py  (or tools/make_demo.py for fake data)")
     w = MainWindow()
     w.show()
     sys.exit(app.exec())
