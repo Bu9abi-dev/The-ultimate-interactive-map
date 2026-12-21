@@ -6,7 +6,7 @@ It only looks at the game's picture (like OBS does). It never reads or changes g
 
 ## Status
 
-Prototype. Tracking, map view, claims and hotkeys work end to end on demo data. Real Teyvat map art and chest data are not bundled yet (see *Map data*).
+Prototype. Tracking, map view, claims and hotkeys work end to end on demo data. Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
 
 ## Quick start (Windows)
 
@@ -37,6 +37,16 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 | F6 | Re-centre the map on you (dragging the map turns follow off) |
 
 ## Map data
+
+Get the real Teyvat map and pins from HoYoLAB (public data, no login needed; about 1,700 tiles, a few minutes):
+
+```bat
+python tools\import_hoyolab.py              :: chests (13) + oculi and other special items (4)
+python tools\import_hoyolab.py --labels 13,4,1   :: also waypoints
+```
+
+This data belongs to HoYoverse. It stays in your `data/` folder; don't redistribute it.
+
 
 `data/` holds everything game-specific and is not committed:
 
