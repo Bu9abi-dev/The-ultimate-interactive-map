@@ -26,6 +26,7 @@ from . import importer
 
 from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
 from .markers import AutoCollect, MarkerDB, category
+from .routes import plan_route
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
@@ -196,6 +197,35 @@ class PointInfo(QObject):
             self.busy.discard(marker_id)
 
 
+class RouteData(QObject):
+    """Farming-route items and spots from HoYoLAB, fetched off the UI thread (cached in <map dir>/routes)."""
+    items = Signal(int, list)  # map id, [{id, name, group, count, icon}]
+    icons = Signal(int)  # map id: item icons downloaded (or their links saved)
+    points = Signal(int, int, list)  # map id, label id, [{x, y, ug}]
+    failed = Signal(str)
+
+    def load_items(self, map_id):
+        threading.Thread(target=self._items, args=(map_id,), daemon=True).start()
+
+    def _items(self, map_id):
+        items = self._run(self.items, map_id, importer.route_items, ())
+        if items:  # the list shows first; icons trickle in after
+            importer.route_icons(str(map_dir(map_id)), items)
+            self.icons.emit(map_id)
+
+    def load_points(self, map_id, label_id):
+        threading.Thread(target=self._run, args=(self.points, map_id, importer.route_points, (label_id,)), daemon=True).start()
+
+    def _run(self, signal, map_id, fn, args):
+        try:
+            out = fn(str(map_dir(map_id)), *args, map_id=map_id)
+            signal.emit(map_id, *args, out)
+            return out
+        except Exception as e:  # offline, API changed...: the rest of the app keeps working
+            print("route data failed:", e)
+            self.failed.emit(str(e))
+
+
 class TrackWorker(QThread):
     fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
     lost = Signal()
@@ -310,6 +340,11 @@ class Bridge(QObject):
 
     @Slot()
     def setupDone(self): self.w.setup_done()
+    @Slot(int, float, float)
+    def showRoute(self, label_id, x, y): self.w.start_route(label_id, x, y)
+
+    @Slot()
+    def clearRoute(self): self.w.clear_route()
 
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
@@ -429,6 +464,7 @@ class ClaimBadge(QWidget):
 
 
 CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA")}
+ROUTE_COLOR = QColor("#2DD4BF")  # farming route stops (teal), apart from the gold nearest-target line
 
 
 def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
@@ -483,13 +519,14 @@ class MinimapOverlay(QWidget):
             # map px -> minimap physical px -> our logical px
             px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
             dist = (px * px + py * py) ** 0.5
-            col = CAT_COLORS[category(m)]
+            stop = m.get("route")  # farming route: 1 = next stop, 2, 3 = the ones after
+            col = ROUTE_COLOR if stop else CAT_COLORS[category(m)]
             if dist <= r - ico / 2:
                 p.save()
                 p.setClipPath(clip)
                 pt = c + QPointF(px, py)
-                ring = ico / 2 + (4 if m["id"] == self.near_id else 2)
-                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2))
+                ring = ico / 2 + (4 if m["id"] == self.near_id or stop == 1 else 2)
+                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2.5 if stop == 1 else 2))
                 p.setBrush(QColor(7, 8, 12, 150))
                 p.drawEllipse(pt, ring, ring)
                 pm = icon_pixmap(self._icons, m.get("icon"), ico)
@@ -501,8 +538,8 @@ class MinimapOverlay(QWidget):
                     p.setBrush(QColor("#F2C46D"))
                     p.drawPolygon(QPolygonF([t + QPointF(-k, -k * 0.6), t + QPointF(k, -k * 0.6), t + QPointF(0, k * 0.8)]))
                 p.restore()
-            elif arrows < 3 and dist > 0:  # off the minimap: small arrow on the rim pointing at it
-                arrows += 1
+            elif (stop == 1 or not stop and arrows < 3) and dist > 0:  # route: arrow to the next stop only  # off the minimap: small arrow on the rim pointing at it
+                arrows += not stop
                 ux, uy = px / dist, py / dist
                 tip = c + QPointF(ux * (r - 2), uy * (r - 2))
                 back = c + QPointF(ux * (r - 13), uy * (r - 13))
@@ -567,6 +604,15 @@ class MainWindow(QMainWindow):
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
         self.info = PointInfo()
+        self.routes = RouteData()
+        self.routes.items.connect(self.on_route_items)
+        self.routes.points.connect(self.on_route_points)
+        self.routes.icons.connect(self.on_route_icons)
+        self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
+        self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
+        self.route: dict | None = None  # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}
+        self.route_from: tuple[float, float] | None = None  # where to plan from when not tracking
+        self.route_items: dict[int, dict] = {}
         self.info.ready.connect(self.on_point_info)
 
         self.view = QWebEngineView()
@@ -610,6 +656,7 @@ class MainWindow(QMainWindow):
         MAP_ID = map_id
         self.settings.setValue("mapId", map_id)
         self.resume_title, self.pos, self.card_id = resume_title, None, None
+        self.route = None  # spots are per map
         self.badge._icons.clear()
         self.overlay._icons.clear()
         if map_ready():
@@ -735,6 +782,9 @@ class MainWindow(QMainWindow):
         self.icon_worker.done.connect(self.on_icons)
         self.icon_worker.start()
         self.maybe_setup(wait=True)
+        self.routes.load_items(MAP_ID)
+        if self.route:  # page reloaded (e.g. same map re-imported): draw it again
+            self.send_route()
 
     def on_icons(self, fetched):
         try:  # icons that failed to download: the page can still load them straight from HoYoLAB
@@ -866,6 +916,7 @@ class MainWindow(QMainWindow):
                 for m in got:
                     self.js("setClaimed", m["id"], True)
                 self.js("toastUndo", f"Claimed {got[0]['type']}" + (f" +{len(got) - 1}" if len(got) > 1 else ""))
+        self.advance_route()
         self.update_nearby()
 
     def cats(self):
@@ -893,9 +944,76 @@ class MainWindow(QMainWindow):
             self.badge.hide()
         if self.opts["overlay"] and self.worker and in_game:
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m, _ in around]
+            if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
+                r, i = self.route, self.route["next"]
+                items = [({"id": f"route-{i + k}", "type": r["name"], "icon": r["icon"], "route": k + 1}, s["x"] - self.pos[0],
+                          s["y"] - self.pos[1]) for k, s in enumerate(r["stops"][i:i + 3])] + items
             self.overlay.update_view(items, self.scale, close and close["id"], rect)
         else:
             self.overlay.hide()
+
+    # ---------- farming routes ----------
+    def on_route_items(self, map_id, items):
+        if map_id != MAP_ID:
+            return
+        self.route_items = {i["id"]: i for i in items}
+        self.js("setRouteItems", items, self.route_item)
+
+    def on_route_icons(self, map_id):
+        if map_id != MAP_ID:
+            return
+        self.overlay._icons.clear()
+        if self.route:
+            self.send_route()  # redraw stops with the downloaded icon
+        try:  # item icons that failed to download: the page loads them straight from HoYoLAB
+            self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+    def start_route(self, label_id, x, y):
+        """Plan from where you are (or the map view's centre when not tracking)."""
+        self.route_item, self.route_from = label_id, (x, y)
+        self.settings.setValue("routeItem", label_id)
+        self.routes.load_points(MAP_ID, label_id)
+
+    def on_route_points(self, map_id, label_id, points):
+        if map_id != MAP_ID or label_id != self.route_item:  # an older request
+            return
+        x, y = self.pos or self.route_from
+        stops = plan_route(points, {"x": x, "y": y})
+        if not stops:
+            self.route = None
+            self.js("setRoute", None)
+            self.js("toast", "None of those within reach: move closer or pan the map there")
+            return
+        item = self.route_items.get(label_id, {})
+        self.route = {"id": label_id, "name": item.get("name", ""), "icon": item.get("icon"), "stops": stops, "next": 0}
+        self.send_route(fit=True)
+        self.advance_route()
+        self.update_nearby()
+
+    def send_route(self, fit=False):
+        self.js("setRoute", self.route, fit)
+
+    def advance_route(self):
+        """Next stop reached (within the badge radius): move on to the one after."""
+        r = self.route
+        if not r or not self.pos:
+            return
+        i = r["next"]
+        while i < len(r["stops"]) and ((r["stops"][i]["x"] - self.pos[0]) ** 2
+                                       + (r["stops"][i]["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]:
+            i += 1
+        if i != r["next"]:
+            r["next"] = i
+            self.js("setRouteNext", i)
+            if i == len(r["stops"]):
+                self.js("toast", f"{r['name']} route done · {len(r['stops'])} stops")
+
+    def clear_route(self):
+        self.route = None
+        self.js("setRoute", None)
+        self.update_nearby()
 
     def set_option(self, key, value):
         self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
