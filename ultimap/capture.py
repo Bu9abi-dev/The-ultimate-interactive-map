@@ -41,7 +41,7 @@ def window_rect(title: str) -> tuple[int, int, int, int] | None:
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
-    hwnd = user32.FindWindowW(None, title)
+    hwnd = find_window(title)
     if not hwnd:
         return None
     r, pt = wintypes.RECT(), wintypes.POINT(0, 0)
@@ -57,7 +57,16 @@ def is_foreground(title: str) -> bool:
     import ctypes
 
     user32 = ctypes.windll.user32
-    return user32.GetForegroundWindow() == user32.FindWindowW(None, title)
+    return user32.GetForegroundWindow() == find_window(title)
+
+
+def find_window(title: str) -> int:
+    """HWND of the game. Prefer Genshin's Unity window class so a browser tab or Discord
+    window with the same title can't be picked by mistake."""
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    return user32.FindWindowW("UnityWndClass", title) or user32.FindWindowW(None, title)
 
 
 class WindowSource:
@@ -70,7 +79,10 @@ class WindowSource:
         self._latest: np.ndarray | None = None
         self._lock = threading.Lock()
         self.closed = False
-        cap = WindowsCapture(cursor_capture=False, draw_border=False, window_name=window_title,
+        hwnd = find_window(window_title)
+        if not hwnd:
+            raise RuntimeError("Game window not found. Open the game, then press Start.")
+        cap = WindowsCapture(cursor_capture=False, draw_border=False, window_hwnd=hwnd,
                              minimum_update_interval=1000 // fps)
 
         @cap.event
@@ -90,6 +102,56 @@ class WindowSource:
 
     def stop(self):
         self._control.stop()
+
+
+class ScreenSource:
+    """Fallback when Windows refuses Graphics Capture: copy the game's area off the screen
+    with plain GDI. The game must stay visible on screen (no alt-tab) while tracking."""
+
+    def __init__(self, window_title: str):
+        import ctypes
+        from ctypes import c_void_p, c_int
+
+        self.title, self.closed = window_title, False
+        self.u, self.g = ctypes.windll.user32, ctypes.windll.gdi32
+        for f in ("GetDC",):
+            getattr(self.u, f).restype = c_void_p
+        self.u.GetDC.argtypes = [c_void_p]
+        self.u.ReleaseDC.argtypes = [c_void_p, c_void_p]
+        for f in ("CreateCompatibleDC", "CreateCompatibleBitmap", "SelectObject"):
+            getattr(self.g, f).restype = c_void_p
+        self.g.CreateCompatibleDC.argtypes = [c_void_p]
+        self.g.CreateCompatibleBitmap.argtypes = [c_void_p, c_int, c_int]
+        self.g.SelectObject.argtypes = [c_void_p, c_void_p]
+        self.g.BitBlt.argtypes = [c_void_p, c_int, c_int, c_int, c_int, c_void_p, c_int, c_int, ctypes.c_uint32]
+        self.g.GetDIBits.argtypes = [c_void_p, c_void_p, ctypes.c_uint, ctypes.c_uint, c_void_p, c_void_p, ctypes.c_uint]
+        self.g.DeleteObject.argtypes = [c_void_p]
+        self.g.DeleteDC.argtypes = [c_void_p]
+
+    def read(self) -> np.ndarray | None:
+        import ctypes
+
+        r = window_rect(self.title)
+        if not r or r[2] <= 0 or r[3] <= 0:
+            return None
+        x, y, w, h = r
+        u, g = self.u, self.g
+        screen = u.GetDC(None)
+        mem = g.CreateCompatibleDC(screen)
+        bmp = g.CreateCompatibleBitmap(screen, w, h)
+        old = g.SelectObject(mem, bmp)
+        g.BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020)  # SRCCOPY
+        g.SelectObject(mem, old)  # GetDIBits needs the bitmap deselected
+        bmi = (ctypes.c_int32 * 11)(40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0, 0)  # BITMAPINFO, top-down 32bpp
+        buf = np.empty((h, w, 4), np.uint8)
+        g.GetDIBits(mem, bmp, 0, h, buf.ctypes.data, bmi, 0)
+        g.DeleteObject(bmp)
+        g.DeleteDC(mem)
+        u.ReleaseDC(None, screen)
+        return np.ascontiguousarray(buf[:, :, :3])
+
+    def stop(self):
+        pass
 
 
 class FileSource:

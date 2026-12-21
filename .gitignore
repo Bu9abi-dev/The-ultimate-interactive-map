@@ -6,3 +6,4 @@ dist/
 *.spec
 # generated or personal data (map art, tiles, feature cache, your claims)
 /data
+/out

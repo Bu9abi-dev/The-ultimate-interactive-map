@@ -100,6 +100,8 @@
   .loader .top b { font-weight: 600; }
   .loader .top span { color: var(--muted); font-variant-numeric: tabular-nums; }
   .loader .bar { height: 8px; margin-top: 10px; }
+  .loader .primary { margin-top: 12px; }
+  .loader [hidden] { display: none; }
 
   /* map bits */
   .fab { position: absolute; z-index: 1000; right: 18px; bottom: 28px; height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
@@ -213,13 +215,14 @@
   <div class="foot">
     <kbd id="kClaim"></kbd> claim <kbd id="kUndo"></kbd> undo <kbd id="kFollow"></kbd> follow me
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo">Undo last claim</button><button class="link" id="export">Back up claims</button><button class="link" id="import">Restore</button></div>
+    <div class="tools"><button class="link" id="undo">Undo last claim</button><button class="link" id="export">Back up claims</button><button class="link" id="import">Restore</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB">Update map</button></div>
   </div>
 </aside>
 
 <div class="loader" id="loader" role="progressbar" aria-label="Preparing map" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="top"><b id="loadStage">Starting…</b><span id="loadPct">0%</span></div>
   <div class="bar"><i id="loadBar"></i></div>
+  <button class="primary" id="retry" hidden>Try again</button>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -237,6 +240,7 @@ let markers = [], byId = new Map(), claimed = new Set(), pins = new Map(), nearI
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
+const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = t => /chest/i.test(t) ? "chests" : /culus/i.test(t) ? "oculi" : "other";  // same rule as markers.category
 const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", other: "#A78BFA" };
 const CAT = t => COLORS[catOf(t)];
@@ -254,12 +258,12 @@ function init(c) {
   map.on("moveend zoomend", drawPins);
   player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [20, 20] }),
                                 keyboard: false, interactive: false, zIndexOffset: 1000 });
-  for (const [k, v] of Object.entries(c.keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
+  setKeys(c.keys);
   for (const s of c.spots) $("spot").add(new Option(s, s));
   setOpts(c.opts);
 }
 
-// ---------- markers: canvas dots zoomed out, real icons (only those in view) zoomed in ----------
+// ---------- markers: none on the world view, canvas dots per area, real icons (only those in view) zoomed in ----------
 function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   if (dots) map.removeLayer(dots);
@@ -284,8 +288,8 @@ function pinIcon(m) {
 
 function drawPins() {
   if (!map || !markers.length) return;
-  const showIcons = map.getZoom() >= iconZoom();
-  if (showIcons === map.hasLayer(dots)) showIcons ? map.removeLayer(dots) : map.addLayer(dots);
+  const z = map.getZoom(), showIcons = z >= iconZoom(), showDots = !showIcons && z >= dotZoom();
+  if (showDots !== map.hasLayer(dots)) showDots ? map.addLayer(dots) : map.removeLayer(dots);
   const view = map.getBounds().pad(0.3);
   for (const m of markers) {
     const want = showIcons && shown(m) && view.contains(ll(m.x, m.y)), pin = pins.get(m.id);
@@ -381,12 +385,20 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   if (refilter) { styleDots(); drawPins(); }
 }
+function setKeys(keys) {
+  for (const [k, v] of Object.entries(keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
+}
+function importFailed(msg) {
+  $("loadStage").textContent = "Couldn't download the map. Check your internet connection.";
+  $("loadPct").textContent = ""; $("loader").title = msg; $("retry").hidden = false;
+}
 let toastTimer;
 function toast(text) {
   const t = $("toast"); t.textContent = text; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
 }
 function setProgress(stage, frac) {
+  $("retry").hidden = true;
   const pct = Math.round(frac * 100);
   $("loadStage").textContent = stage; $("loadPct").textContent = pct + "%"; $("loadBar").style.width = pct + "%";
   $("loader").setAttribute("aria-valuenow", pct);
@@ -403,6 +415,8 @@ for (const el of document.querySelectorAll("[data-opt]"))
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
 $("undo").addEventListener("click", () => bridge.undo());
+$("retry").addEventListener("click", () => bridge.updateMap());
+$("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());
 $("import").addEventListener("click", () => bridge.importClaims());
 $("radius").addEventListener("input", e => { $("radiusVal").textContent = e.target.value + " px"; });

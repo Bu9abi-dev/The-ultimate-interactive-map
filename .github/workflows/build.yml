@@ -1,0 +1,51 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller pytest
+      - name: Test
+        run: python -m pytest -q
+      - name: Build exe
+        run: pyinstaller --noconfirm --windowed --uac-admin --name UltimateMap --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path dist\UltimateMap -DestinationPath out\UltimateMap-portable.zip
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.${{ github.run_number }} installer\UltimateMap.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UltimateMap
+          path: out\*
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Ultimate Map 0.1.${{ github.run_number }}
+          make_latest: true
+          body: |
+            **Install:** download `UltimateMap-Setup.exe` and run it. Windows SmartScreen may warn (unsigned app): More info, Run anyway.
+            **Portable:** unzip `UltimateMap-portable.zip`, run `UltimateMap.exe`.
+            First launch downloads the map (~a few minutes). Claims live in `%APPDATA%\UltimateMap`.
+          files: out/*

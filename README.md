@@ -19,7 +19,15 @@ It only looks at the game's picture (like OBS does) and draws in its own separat
 
 Prototype. Tracking works on real game screenshots (8/8 found). Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
 
-## Quick start (Windows)
+## Install (Windows)
+
+1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
+2. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*.
+3. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
+
+The map data goes to `%LOCALAPPDATA%\UltimateMap\data`; your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
+
+## Run from source
 
 ```bat
 py -3.11 -m venv .venv
@@ -79,11 +87,7 @@ RANSAC fits a similarity transform; the minimap centre mapped through it is your
 
 ## Build the .exe
 
-```bat
-build_exe.bat
-```
-
-Output: `dist\UltimateMap\UltimateMap.exe`. Copy your `data` folder next to it.
+GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`.
 
 ## Tests
 

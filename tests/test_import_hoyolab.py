@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from tools.import_hoyolab import content_box, stitch, to_map_px
+from ultimap.importer import content_box, stitch, to_map_px
 
 # Shaped like the real detail_v2 (smaller numbers): full-res sizes, tiles served at half scale.
 INFO = {"total_size": [4096, 4096], "padding": [700, 300], "origin": [2000, 1500], "original_map_size": [2000, 1600]}
