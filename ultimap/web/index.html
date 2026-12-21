@@ -24,7 +24,7 @@
   /* floating glass panel */
   .panel { position: absolute; z-index: 1000; top: 16px; left: 16px; bottom: 16px; width: 316px;
     display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
-    background: var(--glass); backdrop-filter: blur(18px) saturate(140%);
+    background: rgba(14, 16, 24, .94); transform: translateZ(0);  /* no live blur: it flickered while the map follows you */
     border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand svg { flex: none; }
@@ -108,6 +108,12 @@
     display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--glass); backdrop-filter: blur(14px);
     border: 1px solid var(--line-hi); transition: opacity .25s, transform .25s var(--ease); }
   .fab[hidden] { display: flex; opacity: 0; transform: translateY(12px); pointer-events: none; }
+  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+  .pwrap .cone { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px;
+    border: 9px solid transparent; border-bottom: 16px solid rgba(242,196,109,.9); border-top: 0; opacity: 0; transition: opacity .3s; }
+  .pwrap.dir .cone { opacity: 1; }
+  .route { animation: dash 1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
   .player { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff;
     box-shadow: 0 0 0 0 rgba(242,196,109,.6); animation: ring 1.8s infinite; }
   .pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
@@ -256,7 +262,7 @@ function init(c) {
   map.fitBounds(bounds);
   map.on("dragstart", () => setFollow(false));
   map.on("moveend zoomend", drawPins);
-  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [20, 20] }),
+  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="pwrap"><div class="cone"></div><div class="player"></div></div>', iconSize: [44, 44] }),
                                 keyboard: false, interactive: false, zIndexOffset: 1000 });
   setKeys(c.keys);
   for (const s of c.spots) $("spot").add(new Option(s, s));
@@ -322,9 +328,16 @@ function updateCount() {
 }
 
 // ---------- player ----------
-function setPlayer(x, y) {
+let route, target, heading = null;
+function setPlayer(x, y, hd) {
   if (!map.hasLayer(player)) player.addTo(map);
   player.setLatLng(ll(x, y));
+  const w = player.getElement() && player.getElement().querySelector(".pwrap");
+  if (w && hd >= 0) {  // smooth the arrow: shortest turn, half-way each fix
+    heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
+    w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
+  }
+  drawRoute();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
   else if (follow) centerOn(ll(x, y), map.getZoom(), { animate: true, pan: { duration: 0.12, easeLinearity: 1 } });
 }
@@ -336,7 +349,17 @@ function centerOn(latlng, zoom, opts) {
 function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
 
+// dashed line from you to the nearest unclaimed thing
+function drawRoute() {
+  const m = target && markers[byId.get(target)];
+  if (!m || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
+  const pts = [player.getLatLng(), ll(m.x, m.y)];
+  if (route) route.setLatLngs(pts);
+  else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
+}
+
 function setNearby(list) {
+  target = list.length ? list[0].id : null; drawRoute();
   const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
   for (const id of new Set([...old, ...nearIds])) refreshPin(id);
   const ul = $("nearby"); ul.replaceChildren();

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QV
 
 from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
 from .markers import MarkerDB, category
-from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
@@ -70,7 +70,7 @@ class IndexWorker(QThread):
 
 
 class TrackWorker(QThread):
-    fix = Signal(float, float, float, int, bool)  # x, y, scale, inliers, is_global
+    fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
     lost = Signal()
     preview = Signal(str)  # minimap crop as a JPEG data URL
 
@@ -87,7 +87,8 @@ class TrackWorker(QThread):
                 mm = crop_minimap(frame)
                 f = self.tracker.locate(mm)
                 if f:
-                    self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global)
+                    hd = heading(mm)
+                    self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
                 else:
                     self.lost.emit()
                 n += 1
@@ -436,9 +437,9 @@ class MainWindow(QMainWindow):
         self.overlay.hide()
         self.js("setStatus", "idle", "Not tracking")
 
-    def on_fix(self, x, y, scale, inliers, is_global):
+    def on_fix(self, x, y, scale, inliers, is_global, hd):
         self.pos, self.scale = (x, y), scale
-        self.js("setPlayer", x, y)
+        self.js("setPlayer", x, y, hd)
         self.js("setStatus", "tracking", f"{inliers} matches" + (" · relocated" if is_global else ""))
         self.update_nearby()
 

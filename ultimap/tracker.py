@@ -143,6 +143,34 @@ def _ratio_matches(knn, ratio=0.75):
     return [p[0] for p in knn if len(p) == 2 and p[0].distance < ratio * p[1].distance]
 
 
+def heading(minimap_bgr: np.ndarray) -> float | None:
+    """Direction the player arrow points, degrees clockwise from north (map up), or None.
+
+    The arrow is the cyan paper-plane in the minimap centre: its back has a notch, so the
+    deepest convexity defect is the back and the contour point farthest from it is the tip."""
+    h = minimap_bgr.shape[0]
+    c, r = h // 2, max(8, int(h * 0.12))
+    roi = minimap_bgr[c - r:c + r, c - r:c + r]
+    m = cv2.inRange(cv2.cvtColor(roi, cv2.COLOR_BGR2HSV), (85, 120, 170), (105, 255, 255))
+    n, lab, st, cen = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    # the arrow: big blob nearest the centre (waypoint icons are cyan too)
+    i = 1 + int(np.argmin(np.hypot(*(cen[1:] - r).T) - np.sqrt(st[1:, cv2.CC_STAT_AREA])))
+    if st[i, cv2.CC_STAT_AREA] < 30 * (h / 218) ** 2:
+        return None
+    cnt = max(cv2.findContours((lab == i).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0],
+              key=cv2.contourArea)
+    d = cv2.convexityDefects(cnt, cv2.convexHull(cnt, returnPoints=False)) if len(cnt) > 3 else None
+    if d is None:
+        return None
+    d = d.reshape(-1, 4)
+    notch = cnt[d[np.argmax(d[:, 3]), 2], 0].astype(float)
+    pts = cnt[:, 0].astype(float)
+    v = pts[np.argmax(np.hypot(*(pts - notch).T))] - notch
+    return float(np.degrees(np.arctan2(v[0], -v[1])) % 360)
+
+
 MINIMAP_RECT_1080P = (59, 15, 218, 218)
 
 
