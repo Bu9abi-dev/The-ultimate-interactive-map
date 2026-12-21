@@ -25,10 +25,14 @@ TILES = "https://act-webstatic.hoyoverse.com/map_manage/map"
 TILE, LEVEL = 256, 1  # N1 tiles: finest level served
 SCALE = 0.5 ** LEVEL
 EMPTY = (35, 15, 15)
+# act.hoyoverse.com (some icons) refuses bare clients: look like the map page in a browser
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0.0.0 Safari/537.36",
+           "Referer": "https://act.hoyolab.com/", "Origin": "https://act.hoyolab.com"}
 
 
 def get(url: str) -> bytes | None:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(url, headers=HEADERS)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read()
@@ -79,6 +83,52 @@ def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
     return out
 
 
+def label_tree(q: dict) -> tuple[dict, dict]:
+    """{label_id: name}, {label_id: icon url} for every label, nested ones included."""
+    names, icons = {}, {}
+    def walk(nodes):
+        for n in nodes:
+            names[n["id"]] = n["name"]
+            icons[n["id"]] = n.get("icon")
+            walk(n.get("children") or [])
+    walk(api("/v2/map/label/tree", **q)["tree"])
+    return names, icons
+
+
+def download_icons(out: str, icons: dict, label_ids) -> int:
+    """Saves icons/<id>.png for each label id; returns how many were written."""
+    os.makedirs(os.path.join(out, "icons"), exist_ok=True)
+    n = 0
+    for lid in label_ids:
+        try:
+            data = icons.get(lid) and get(icons[lid])
+        except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
+            print(f"  icon {lid} skipped: {e}")
+            continue
+        if data:
+            with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
+                f.write(data)
+            n += 1
+    return n
+
+
+def ensure_icons(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Fetch icons an earlier import couldn't get (e.g. act.hoyoverse.com refused it). Returns count fetched."""
+    with open(os.path.join(out, "markers.json"), encoding="utf-8") as f:
+        wanted = {m["icon"] for m in json.load(f) if m.get("icon")}
+    missing = {int(p[6:-4]) for p in wanted if not os.path.exists(os.path.join(out, p))}
+    if not missing:
+        return 0
+    _, icons = label_tree(dict(map_id=map_id, app_sn="ys_obc", lang=lang))
+    return download_icons(out, icons, missing)
+
+
+def point_info(point_id: int, lang: str = "en-us", map_id: int = 2) -> dict:
+    """Where-exactly hint and photo for one pin: {"content": str, "img": url or ""}."""
+    info = api("/v1/map/point/info", map_id=map_id, app_sn="ys_obc", lang=lang, point_id=int(point_id)).get("info") or {}
+    return {"content": (info.get("content") or "").strip(), "img": info.get("img") or ""}
+
+
 def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int = 2, progress=None):
     """progress(stage: str, fraction: float) for a UI; defaults to printing."""
     say = progress or (lambda stage, frac: print(f"[{frac:4.0%}] {stage}", flush=True))
@@ -88,13 +138,7 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
     say("Fetching map info from HoYoLAB", 0.01)
     info = api("/v3/map/info", **q)["info"]["detail_v2"]
 
-    names, icons = {}, {}
-    def walk(nodes):
-        for n in nodes:
-            names[n["id"]] = n["name"]
-            icons[n["id"]] = n.get("icon")
-            walk(n.get("children") or [])
-    walk(api("/v2/map/label/tree", **q)["tree"])
+    names, icons = label_tree(q)
 
     markers = []
     for lid in labels.split(","):
@@ -108,16 +152,7 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
             markers.append(m)
 
     say("Downloading icons", 0.05)
-    os.makedirs(os.path.join(out, "icons"), exist_ok=True)
-    for lid in {int(m["icon"][6:-4]) for m in markers}:
-        try:
-            data = icons.get(lid) and get(icons[lid])
-        except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
-            print(f"  icon {lid} skipped: {e}")
-            continue
-        if data:
-            with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
-                f.write(data)
+    download_icons(out, icons, {int(m["icon"][6:-4]) for m in markers})
 
     base = f"{TILES}/{map_id}/{info['map_version']}"
     img = stitch(info, lambda tx, ty: get(f"{base}/{tx}_{ty}_N{LEVEL}.webp"),

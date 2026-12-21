@@ -26,3 +26,42 @@ def test_stitch_places_tiles_and_pins_line_up():
 
     # a pin at api (0,0) is the origin -> N1 pixel (1000, 750) -> cropped (650, 600)
     assert to_map_px(INFO, 0, 0) == (1000 - x0, 750 - y0) == (650, 600)
+
+
+def test_point_info_parses_hint_and_photo(monkeypatch):
+    import json
+    from ultimap import importer
+    seen = []
+
+    def fake_get(url):
+        seen.append(url)
+        img = "" if "point_id=2" in url else "https://act-upload.hoyoverse.com/x.png"
+        return json.dumps({"retcode": 0, "data": {"info": {"content": " above the door\n", "img": img, "id": 1}}}).encode()
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    assert importer.point_info(1) == {"content": "above the door", "img": "https://act-upload.hoyoverse.com/x.png"}
+    assert importer.point_info("2") == {"content": "above the door", "img": ""}
+    assert "/v1/map/point/info?" in seen[0] and "point_id=1" in seen[0] and "lang=en-us" in seen[0]
+
+
+def test_ensure_icons_fetches_only_missing(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    (tmp_path / "icons").mkdir()
+    (tmp_path / "icons" / "17.png").write_bytes(b"have")
+    (tmp_path / "markers.json").write_text(json.dumps([{"icon": "icons/17.png"}, {"icon": "icons/4.png"}, {"icon": "icons/9.png"}]))
+    tree = {"tree": [{"id": 17, "name": "Chest", "icon": "u17", "children": [{"id": 4, "name": "Oculus", "icon": "u4"}]},
+                     {"id": 9, "name": "Seal", "icon": "u9"}]}
+
+    def fake_get(url):
+        if "label/tree" in url:
+            return json.dumps({"retcode": 0, "data": tree}).encode()
+        if url == "u9":
+            raise OSError("refused")  # one host down: skipped, the rest still land
+        return b"png:" + url.encode()
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    assert importer.ensure_icons(str(tmp_path)) == 1
+    assert (tmp_path / "icons" / "4.png").read_bytes() == b"png:u4"
+    assert (tmp_path / "icons" / "17.png").read_bytes() == b"have"
+    assert not (tmp_path / "icons" / "9.png").exists()

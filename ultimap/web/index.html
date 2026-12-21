@@ -125,6 +125,10 @@
   .leaflet-popup-content-wrapper { border-radius: 14px; }
   .leaflet-popup-content { margin: 12px 14px; }
   .popup b { display: block; margin-bottom: 8px; }
+  .popup .info:empty { display: none; }
+  .popup .info { margin-bottom: 10px; max-width: 260px; }
+  .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
+  .popup .info p { margin: 0; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .popup button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; background: var(--gold); color: var(--gold-ink); }
 
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -302,10 +306,31 @@ function drawPins() {
 function popup(m) {
   const div = document.createElement("div"); div.className = "popup";
   const b = document.createElement("b"); b.textContent = m.type + (m.note ? " · " + m.note : "");  // imported data: textContent only
+  const info = document.createElement("div"); info.className = "info";  // photo + hint arrive via setPointInfo
   const btn = document.createElement("button");
   btn.textContent = claimed.has(m.id) ? "Mark unclaimed" : "Claim";
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
-  div.append(b, btn); return div;
+  div.dataset.id = m.id; div.append(b, info, btn);
+  bridge.pointInfo(m.id);
+  return div;
+}
+
+// Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
+function setPointInfo(id, info) {
+  for (const div of document.querySelectorAll(".popup")) {
+    if (div.dataset.id !== id) continue;
+    const box = div.querySelector(".info"), pop = pins.get(id) && pins.get(id).getPopup();
+    // re-fit the open popup; pop.update() would rebuild it via popup(m) and ask for the info again
+    const fit = () => { if (pop && pop.isOpen()) { pop._updateLayout(); pop._updatePosition(); pop._adjustPan(); } };
+    box.replaceChildren();
+    if (info.img) {
+      const img = new Image(); img.alt = "Where it is"; img.src = info.img;
+      img.onload = fit; img.onerror = () => { img.remove(); fit(); };
+      box.append(img);
+    }
+    if (info.content) { const p = document.createElement("p"); p.textContent = info.content; box.append(p); }
+    fit();
+  }
 }
 
 function refreshPin(id) { const p = pins.get(id); if (p) p.setIcon(pinIcon(markers[byId.get(id)])); }
