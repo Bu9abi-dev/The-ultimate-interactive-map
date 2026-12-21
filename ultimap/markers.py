@@ -7,6 +7,12 @@ import os
 import numpy as np
 
 
+def category(marker_type: str) -> str:
+    """Coarse group used by the filters: chests, oculi, or everything else."""
+    t = marker_type.lower()
+    return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
+
+
 class MarkerDB:
     """markers.json: [{"id": "...", "type": "Common Chest", "x": 123.0, "y": 456.0, "note": "..."}]
     x/y are pixel coords on data/map.png. Claimed ids live in a separate file so
@@ -22,8 +28,8 @@ class MarkerDB:
             with open(claimed_path, encoding="utf-8") as f:
                 self.claimed = set(json.load(f))
 
-    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5) -> list[tuple[dict, float]]:
-        """Up to n unclaimed markers within radius, nearest first, with their distance."""
+    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, cats=None) -> list[tuple[dict, float]]:
+        """Up to n unclaimed markers within radius, nearest first, with their distance. cats: allowed categories."""
         if not len(self._xy):
             return []
         d = np.hypot(self._xy[:, 0] - x, self._xy[:, 1] - y)
@@ -31,12 +37,16 @@ class MarkerDB:
         for i in np.argsort(d):
             if d[i] > radius or len(out) == n:
                 break
-            if self.markers[i]["id"] not in self.claimed:
-                out.append((self.markers[i], float(d[i])))
+            m = self.markers[i]
+            if m["id"] not in self.claimed and (cats is None or category(m["type"]) in cats):
+                out.append((m, float(d[i])))
         return out
 
     def set_claimed(self, marker_id: str, claimed: bool = True):
         (self.claimed.add if claimed else self.claimed.discard)(marker_id)
+        self.save()
+
+    def save(self):
         tmp = self.claimed_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(sorted(self.claimed), f)

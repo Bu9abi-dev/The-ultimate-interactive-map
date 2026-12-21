@@ -2,7 +2,18 @@
 
 A Genshin Impact map that follows you. The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In exploration mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** to claim it without alt-tabbing.
 
-It only looks at the game's picture (like OBS does). It never reads or changes game memory.
+It only looks at the game's picture (like OBS does) and draws in its own separate, click-through windows. It never reads or writes game memory, injects into the game, or sends input to it. That is the same approach other screen-reading tools use. Using any third-party tool is still at your own risk under HoYoverse's terms.
+
+### Features
+
+- **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
+- **Icons on the in-game minimap** (F10): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
+- **Exploration badge** (F7): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
+- **Undo** (F9): unclaim the last thing you claimed.
+- **Nearby list**: the 4 closest unclaimed things. Click one to jump to it.
+- **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
+- **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- Overlays hide automatically when you alt-tab away from the game.
 
 ## Status
 
@@ -33,8 +44,10 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 | Key | Action |
 |---|---|
 | F8 | Claim the nearby marker shown in the popup |
-| F7 | Toggle exploration mode |
+| F7 | Toggle the exploration badge |
 | F6 | Re-centre the map on you (dragging the map turns follow off) |
+| F9 | Undo the last claim |
+| F10 | Toggle icons on the in-game minimap |
 
 ## Map data
 

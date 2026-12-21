@@ -50,6 +50,16 @@ def window_rect(title: str) -> tuple[int, int, int, int] | None:
     return pt.x, pt.y, r.right, r.bottom
 
 
+def is_foreground(title: str) -> bool:
+    """True when the game is the active window (overlays hide while you're in another app)."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    return user32.GetForegroundWindow() == user32.FindWindowW(None, title)
+
+
 class WindowSource:
     """Windows Graphics Capture keeps delivering frames even when the game is behind
     other windows (not when minimised), which is what lets you alt-tab to the map."""
