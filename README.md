@@ -19,6 +19,7 @@ It only looks at the game's picture (like OBS does) and draws in its own separat
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - Overlays hide automatically when you alt-tab away from the game.
+- **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
 ## Status
 

@@ -231,6 +231,7 @@ def point_info(point_id: int, lang: str = "en-us", map_id: int = 2) -> dict:
 
 
 PUZZLES = "186"  # HoYoLAB's "Puzzle Chest" group: shrines, seelies, monuments, puzzles
+CHESTS = "13"
 
 
 def point_marker(info: dict, names: dict, p: dict, group: str) -> dict:
@@ -239,6 +240,8 @@ def point_marker(info: dict, names: dict, p: dict, group: str) -> dict:
          "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
     if group == PUZZLES:
         m["cat"] = "puzzles"  # e.g. "Sealed Chest" is a puzzle here, not a plain chest
+    elif group == CHESTS:
+        m["cat"] = "chests"  # by group, not name: in other languages the name has no "chest" (de: "Truhe")
     return m
 
 
@@ -370,8 +373,8 @@ def _cached(path: str):
 
 def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
     """Items you can farm on a route: [{id, name, group, parent, count, icon, url}] (children of ROUTE_GROUPS
-    that have pins on this map). Cached in routes/items.json; route_icons() fetches their icons."""
-    path = os.path.join(out, "routes", "items.json")
+    that have pins on this map). Cached per language in routes/items[.<lang>].json; route_icons() fetches their icons."""
+    path = os.path.join(out, "routes", "items.json" if lang == "en-us" else f"items.{lang}.json")
     hit = _cached(path)
     if hit:
         return hit["items"]
