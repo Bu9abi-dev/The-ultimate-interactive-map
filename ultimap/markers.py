@@ -74,3 +74,35 @@ def _write(path: str, data):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
     os.replace(tmp, path)  # atomic: a crash mid-write can't lose progress
+
+
+class AutoCollect:
+    """Decides when you've picked something up, for the optional auto-collect mode.
+
+    Conservative on purpose: a marker counts only after `hits` fixes in a row within range (one jittery
+    fix never claims), and then only once you walk away again or have stood there `dwell` seconds.
+    Underground markers (floorId) are never auto-claimed: the minimap can't tell surface from below."""
+
+    def __init__(self, hits: int = 2, dwell: float = 2.0):
+        self.hits, self.dwell = hits, dwell
+        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first]
+
+    def reset(self):
+        self.seen.clear()
+
+    def update(self, near: list[tuple[dict, float]], radius: float, now: float) -> list[dict]:
+        """near: unclaimed (marker, distance) pairs around this fix. Returns the markers to claim now."""
+        inside = {m["id"]: m for m, d in near if d <= radius and not m.get("floorId")}
+        out = []
+        for mid, (m, n, _) in list(self.seen.items()):
+            if mid not in inside:  # walked away (or it got claimed): counts if you were there long enough
+                del self.seen[mid]
+                if n >= self.hits:
+                    out.append(m)
+        for mid, m in inside.items():
+            s = self.seen.setdefault(mid, [m, 0, now])
+            s[1] += 1
+            if s[1] >= self.hits and now - s[2] >= self.dwell:  # stood at it: you're opening it
+                del self.seen[mid]
+                out.append(m)
+        return out

@@ -37,3 +37,22 @@ def test_backup_mirror_and_restore(tmp_path):
     assert db2.claimed == {"a"} and db2.restored == 1 and local.exists()
     db3 = MarkerDB(str(mk), str(tmp_path / "other.json"), None)  # no backup set
     assert db3.claimed == set()
+
+
+def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
+    from ultimap.markers import AutoCollect
+
+    a, b, ug = {"id": "a", "type": "Chest"}, {"id": "b", "type": "Chest"}, {"id": "u", "type": "Chest", "floorId": 3}
+    ac = AutoCollect(hits=2, dwell=2.0)
+    assert ac.update([(a, 5)], 20, 0.0) == []        # one fix in range: not yet
+    assert ac.update([(a, 50)], 20, 0.1) == []       # a single jittery fix never claims
+    assert ac.update([(a, 5)], 20, 0.2) == []
+    assert ac.update([(a, 6)], 20, 0.3) == []        # two in a row, still standing there
+    assert ac.update([(a, 40)], 20, 0.4) == [a]      # ...then walked away: claimed
+    assert ac.update([], 20, 0.5) == []              # only once
+    assert ac.update([(b, 3)], 20, 1.0) == []
+    assert ac.update([(b, 3)], 20, 2.0) == []
+    assert ac.update([(b, 3)], 20, 3.1) == [b]       # stood there 2 s: claimed without leaving
+    for t in range(10):                              # underground: never, however long
+        assert ac.update([(ug, 1)], 20, 10.0 + t) == []
+    assert ac.update([], 20, 30.0) == []

@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, Q
 from . import importer
 
 from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
-from .markers import MarkerDB, category
+from .markers import AutoCollect, MarkerDB, category
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
@@ -299,6 +299,18 @@ class Bridge(QObject):
     @Slot(str)
     def setMap(self, map_id): self.w.switch_map(int(map_id))
 
+    @Slot(str)
+    def markRegions(self, keys_json): self.w.mark_regions(json.loads(keys_json), True)
+
+    @Slot(str)
+    def renameProfile(self, name): self.w.rename_profile(name)
+
+    @Slot()
+    def runSetup(self): self.w.maybe_setup(force=True)
+
+    @Slot()
+    def setupDone(self): self.w.setup_done()
+
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
 # the x is measured from, so the spot stays put on ultrawide screens.
@@ -531,6 +543,7 @@ class MainWindow(QMainWindow):
         self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
+                     "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{c: flag(c) for c in CATS}}
@@ -542,6 +555,8 @@ class MainWindow(QMainWindow):
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
         self.nearby: list[tuple[dict, float]] = []
+        self.auto = AutoCollect()
+        self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
         self.profile: str = self.settings.value("profile", "Main")
         if self.profile not in self.profiles:
@@ -638,6 +653,38 @@ class MainWindow(QMainWindow):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
         self.send_profiles()
         self.update_nearby()
+        self.maybe_setup()
+
+    def rename_profile(self, name):
+        """Setup wizard: give the current profile a name. Its claims file (and backup copy) moves along."""
+        name, old = name.strip()[:40], self.profile
+        if not name or name == old or not self.db:
+            return
+        src, dst = claims_dir() / profile_file(old), claims_dir() / profile_file(name)
+        if name in self.profiles or dst.exists():
+            self.js("toast", f"There's already a profile called {name}")
+            self.send_profiles()
+            return
+        if src.exists():
+            os.replace(src, dst)
+        if self.backup_dir:
+            b = Path(self.backup_dir)
+            try:
+                if (b / profile_file(old)).exists() and not (b / profile_file(name)).exists():
+                    os.replace(b / profile_file(old), b / profile_file(name))
+            except OSError as e:  # backup folder offline: open_db writes a fresh copy there
+                print("backup rename skipped:", e)
+        self.profiles[self.profiles.index(old)] = name
+        self.profile = name
+        self.settings.setValue("profiles", self.profiles)
+        self.settings.setValue("profile", name)
+        done = self.settings.value(self.setup_key(old))
+        self.settings.remove(self.setup_key(old))
+        if done:
+            self.settings.setValue(self.setup_key(), done)
+        self.open_db()
+        self.db.save()
+        self.send_profiles()
 
     def new_profile(self):
         name, ok = QInputDialog.getText(self, "New profile", "Profile name (e.g. your nickname or Genshin UID):")
@@ -687,6 +734,7 @@ class MainWindow(QMainWindow):
         self.icon_worker = IconWorker()
         self.icon_worker.done.connect(self.on_icons)
         self.icon_worker.start()
+        self.maybe_setup(wait=True)
 
     def on_icons(self, fetched):
         try:  # icons that failed to download: the page can still load them straight from HoYoLAB
@@ -699,6 +747,23 @@ class MainWindow(QMainWindow):
             self.open_db()  # puzzles/floor tags were added to markers.json on disk
             self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
             self.send_floors()
+        self.maybe_setup()  # regions are tagged now (or never will be this launch)
+
+    def setup_key(self, profile=None):
+        return "setupDone/" + profile_file(profile or self.profile)  # file slug: safe as a settings key
+
+    def maybe_setup(self, wait=False, force=False):
+        """First-run wizard, once per profile. wait: hold off until markers carry their region tags."""
+        if not self.db or self.setup_open or (not force and self.settings.value(self.setup_key()) == "true"):
+            return
+        if wait and not any("area" in m for m in self.db.markers):
+            return  # IconWorker adds the regions; on_icons calls us again
+        self.setup_open = True
+        self.js("showSetup", {"profile": self.profile, "onedrive": onedrive_dir()})
+
+    def setup_done(self):
+        self.setup_open = False
+        self.settings.setValue(self.setup_key(), "true")
 
     def send_floors(self):
         """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
@@ -775,6 +840,7 @@ class MainWindow(QMainWindow):
         self.js("setStatus", "searching", "Looking for you on the map…")
 
     def stop(self):
+        self.auto.reset()
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
@@ -788,6 +854,18 @@ class MainWindow(QMainWindow):
         self.pos, self.scale = (x, y), scale
         self.js("setPlayer", x, y, hd)
         self.js("setStatus", "tracking", f"{inliers} matches" + (" · relocated" if is_global else ""))
+        if self.opts["autoCollect"] and self.db and not self.setup_open:
+            r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
+            near = self.db.nearby_unclaimed(x, y, r, n=8, cats=self.cats())
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            if got:  # one save, one undo step, one toast, however many were picked up together
+                self.db.claimed |= {m["id"] for m in got}
+                self.db.save()
+                step = got[0]["id"] if len(got) == 1 else [m["id"] for m in got]
+                self.undo_stack = (self.undo_stack + [step])[-50:]
+                for m in got:
+                    self.js("setClaimed", m["id"], True)
+                self.js("toastUndo", f"Claimed {got[0]['type']}" + (f" +{len(got) - 1}" if len(got) > 1 else ""))
         self.update_nearby()
 
     def cats(self):
@@ -823,6 +901,8 @@ class MainWindow(QMainWindow):
         self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
+        if key == "autoCollect":
+            self.auto.reset()
         if key == "gamePhoto":
             self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
         if key == "spot":  # flash a sample badge so you can see where the new spot is
@@ -853,17 +933,26 @@ class MainWindow(QMainWindow):
             self.update_nearby()
 
     def mark_region(self, key, explored):
-        """key: "area|region". Explored claims everything there (one undo step); otherwise unclaims it."""
-        area, _, region = key.partition("|")
-        ids = {m["id"] for m in self.db.markers if m.get("area") == area and m.get("region", "") == region}
+        self.mark_regions([key], explored)
+
+    def mark_regions(self, keys, explored):
+        """keys: ["area|region", ...]. Explored claims everything there (one save, one undo step);
+        otherwise unclaims it."""
+        want = {tuple(k.partition("|")[::2]) for k in keys}
+        if not want or not self.db:
+            return
+        ids = {m["id"] for m in self.db.markers if (m.get("area"), m.get("region", "")) in want}
+        area, region = next(iter(want))
+        name = region or area if len(want) == 1 else f"{len(want)} regions"
         if explored:
             new = ids - self.db.claimed
             self.db.claimed |= new
-            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
-            msg = f"{region or area}: marked 100% explored ({len(new)} claimed)"
+            if new:
+                self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            msg = f"{name}: marked 100% explored ({len(new)} claimed)"
         else:
             self.db.claimed -= ids
-            msg = f"{region or area}: reset"
+            msg = f"{name}: reset"
         self.db.save()
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
         self.js("toast", msg)
@@ -897,6 +986,8 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def on_hotkey(self, name):
+        if self.setup_open:  # the wizard is up: F7-F10 shouldn't change things behind it
+            return
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         if name == "claim" and close and self.opts["explore"]:
             self.set_claimed(close["id"], True)
