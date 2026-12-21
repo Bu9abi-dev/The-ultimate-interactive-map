@@ -12,20 +12,21 @@ import time
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QObject, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QGuiApplication, QPixmap
+from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
-from .capture import GAME_TITLES, FileSource, WindowSource, list_windows, window_rect
-from .markers import MarkerDB
-from .tracker import MinimapTracker, crop_minimap
+from .capture import GAME_TITLES, FileSource, WindowSource, is_foreground, list_windows, window_rect
+from .markers import MarkerDB, category
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap
 
 HERE = Path(__file__).resolve().parent
 DATA = (Path(sys.executable).parent if getattr(sys, "frozen", False) else HERE.parent) / "data"
-HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>"}
+HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
+CATS = ("chests", "oculi", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
 
 
@@ -52,7 +53,7 @@ class IndexWorker(QThread):
 
 
 class TrackWorker(QThread):
-    fix = Signal(float, float, int, bool)  # x, y, inliers, is_global
+    fix = Signal(float, float, float, int, bool)  # x, y, scale, inliers, is_global
     lost = Signal()
     preview = Signal(str)  # minimap crop as a JPEG data URL
 
@@ -69,7 +70,7 @@ class TrackWorker(QThread):
                 mm = crop_minimap(frame)
                 f = self.tracker.locate(mm)
                 if f:
-                    self.fix.emit(f.x, f.y, f.inliers, f.is_global)
+                    self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global)
                 else:
                     self.lost.emit()
                 n += 1
@@ -107,6 +108,15 @@ class Bridge(QObject):
 
     @Slot(str, str)
     def setOption(self, key, value): self.w.set_option(key, value)
+
+    @Slot()
+    def undo(self): self.w.undo_claim()
+
+    @Slot()
+    def exportClaims(self): self.w.export_claims()
+
+    @Slot()
+    def importClaims(self): self.w.import_claims()
 
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
@@ -177,6 +187,86 @@ class ClaimBadge(QWidget):
         return int(gx + cx - self.width() / 2), int(gy + y * s - self.SIZE / 2)
 
 
+CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "other": QColor("#A78BFA")}
+
+
+def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
+    key = (path, size)
+    if key not in cache:
+        pm = QPixmap(str(DATA / path)) if path else QPixmap()
+        cache[key] = pm.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
+    return cache[key]
+
+
+class MinimapOverlay(QWidget):
+    """Draws marker icons on top of the game's own minimap, plus rim arrows toward things just off it.
+
+    It is a separate transparent window that ignores the mouse: nothing touches the game process."""
+
+    def __init__(self):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+                         | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.items: list[tuple[dict, float, float]] = []  # marker, dx, dy in map px from the player
+        self.scale = 0.83  # map px per minimap screen px (physical); updated from every fix
+        self.near_id = None
+        self._icons = {}
+
+    def update_view(self, items, scale, near_id, game_rect):
+        screen = QGuiApplication.primaryScreen()
+        self.dpr = screen.devicePixelRatio()
+        if game_rect:
+            gx, gy, gw, gh = game_rect
+        else:  # testing from a file: pretend the game fills the primary screen
+            g = screen.geometry()
+            gx, gy, gw, gh = 0, 0, g.width() * self.dpr, g.height() * self.dpr
+        s = gh / 1080
+        x, y, w, h = MINIMAP_RECT_1080P
+        self.setGeometry(*(int(v / self.dpr) for v in (gx + x * s, gy + y * s, w * s, h * s)))
+        self.items, self.scale, self.near_id = items, scale, near_id
+        self.show()
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        size = self.width()
+        c = QPointF(size / 2, size / 2)
+        r = size * 0.46  # visible map circle inside the minimap frame
+        clip = QPainterPath()
+        clip.addEllipse(c, r, r)
+        ico = max(14, int(size * 0.09))
+        arrows = 0
+        for m, dx, dy in self.items:  # nearest first
+            # map px -> minimap physical px -> our logical px
+            px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
+            dist = (px * px + py * py) ** 0.5
+            col = CAT_COLORS[category(m["type"])]
+            if dist <= r - ico / 2:
+                p.save()
+                p.setClipPath(clip)
+                pt = c + QPointF(px, py)
+                ring = ico / 2 + (4 if m["id"] == self.near_id else 2)
+                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2))
+                p.setBrush(QColor(7, 8, 12, 150))
+                p.drawEllipse(pt, ring, ring)
+                pm = icon_pixmap(self._icons, m.get("icon"), ico)
+                if not pm.isNull():
+                    p.drawPixmap(int(pt.x() - pm.width() / 2), int(pt.y() - pm.height() / 2), pm)
+                p.restore()
+            elif arrows < 3 and dist > 0:  # off the minimap: small arrow on the rim pointing at it
+                arrows += 1
+                ux, uy = px / dist, py / dist
+                tip = c + QPointF(ux * (r - 2), uy * (r - 2))
+                back = c + QPointF(ux * (r - 13), uy * (r - 13))
+                side = QPointF(-uy * 6, ux * 6)
+                p.setPen(QPen(QColor(7, 8, 12, 200), 1.5))
+                p.setBrush(col)
+                p.drawPolygon(QPolygonF([tip, back + side, back - side]))
+        p.end()
+
+
 class HotkeyRelay(QObject):
     pressed = Signal(str)
 
@@ -197,9 +287,13 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Ultimate Interactive Map")
         self.resize(1440, 900)
         self.settings = QSettings("ultimap", "ultimap")
-        self.opts = {"explore": self.settings.value("explore", "true") == "true",
+        flag = lambda k, d="true": self.settings.value(k, d) == "true"
+        self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "radius": int(self.settings.value("radius", 40)),
-                     "spot": self.settings.value("spot", next(iter(BADGE_SPOTS)))}
+                     "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
+                     **{c: flag(c) for c in CATS}}
+        self.scale = 0.83
+        self.undo_stack: list[str] = []
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -208,6 +302,7 @@ class MainWindow(QMainWindow):
         self.nearby: list[tuple[dict, float]] = []
         self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
         self.badge = ClaimBadge()
+        self.overlay = MinimapOverlay()
 
         self.view = QWebEngineView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
@@ -294,36 +389,85 @@ class MainWindow(QMainWindow):
             self.worker = None
         self.pending_source = None
         self.badge.hide()
+        self.overlay.hide()
         self.js("setStatus", "idle", "Not tracking")
 
-    def on_fix(self, x, y, inliers, is_global):
-        self.pos = (x, y)
+    def on_fix(self, x, y, scale, inliers, is_global):
+        self.pos, self.scale = (x, y), scale
         self.js("setPlayer", x, y)
         self.js("setStatus", "tracking", f"{inliers} matches" + (" · relocated" if is_global else ""))
         self.update_nearby()
 
+    def cats(self):
+        return {c for c in CATS if self.opts[c]}
+
     def update_nearby(self):
-        self.nearby = self.db.nearby_unclaimed(*self.pos, 600, n=4) if self.pos else []
+        if not self.pos:
+            return
+        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, cats=self.cats())
+        self.nearby = around[:4]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d} for m, d in self.nearby])
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
-        if close and self.opts["explore"]:
-            self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title))
+        rect = self.title and window_rect(self.title)
+        in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
+        if close and self.opts["explore"] and in_game:
+            self.badge.show_marker(close, self.opts["spot"], rect)
         else:
             self.badge.hide()
+        if self.opts["overlay"] and self.worker and in_game:
+            items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m, _ in around]
+            self.overlay.update_view(items, self.scale, close and close["id"], rect)
+        else:
+            self.overlay.hide()
 
     def set_option(self, key, value):
-        self.opts[key] = {"explore": lambda v: v == "true", "radius": int}.get(key, str)(value)
+        self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
         self.settings.setValue(key, value)
+        self.js("setOpts", self.opts)
         if key == "spot":  # flash a sample badge so you can see where the new spot is
             self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
             QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
-        elif self.pos:
+        else:
             self.update_nearby()
 
     # ---------- claims / hotkeys ----------
     def set_claimed(self, marker_id, claimed):
         self.db.set_claimed(marker_id, claimed)
-        self.js("setClaimed", marker_id, claimed, len(self.db.claimed))
+        if claimed:
+            self.undo_stack = (self.undo_stack + [marker_id])[-50:]
+        self.js("setClaimed", marker_id, claimed)
+        self.update_nearby()
+
+    def undo_claim(self):
+        if self.undo_stack:
+            mid = self.undo_stack.pop()
+            self.db.set_claimed(mid, False)
+            self.js("setClaimed", mid, False)
+            self.js("toast", "Claim undone")
+            self.update_nearby()
+
+    def export_claims(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Back up claims", f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        if path:
+            shutil.copyfile(self.db.claimed_path, path)
+            self.js("toast", f"Backed up {len(self.db.claimed)} claims")
+
+    def import_claims(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Restore claims", "", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            ids = json.loads(Path(path).read_text(encoding="utf-8"))
+            assert isinstance(ids, list) and all(isinstance(i, str) for i in ids)
+        except (OSError, ValueError, AssertionError):
+            self.js("toast", "That file isn't a claims backup")
+            return
+        new = set(ids) - self.db.claimed  # merge: restoring never unclaims anything
+        self.db.claimed |= new
+        self.db.save()
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.js("toast", f"Restored {len(new)} claims")
+        self.update_nearby()
 
     def on_hotkey(self, name):
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
@@ -331,15 +475,17 @@ class MainWindow(QMainWindow):
             self.set_claimed(close["id"], True)
             self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title), claimed=True)
             QTimer.singleShot(800, self.update_nearby)
-        elif name == "explore":
-            self.set_option("explore", "false" if self.opts["explore"] else "true")
-            self.js("setOpts", self.opts)
+        elif name in ("explore", "overlay"):
+            self.set_option(name, "false" if self.opts[name] else "true")
+        elif name == "undo":
+            self.undo_claim()
         elif name == "follow":
             self.js("recenter")
 
     def closeEvent(self, e):
         self.stop()
         self.badge.close()
+        self.overlay.close()
         super().closeEvent(e)
 
 

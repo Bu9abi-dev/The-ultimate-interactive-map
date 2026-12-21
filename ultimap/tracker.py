@@ -143,7 +143,10 @@ def _ratio_matches(knn, ratio=0.75):
     return [p[0] for p in knn if len(p) == 2 and p[0].distance < ratio * p[1].distance]
 
 
-def crop_minimap(frame_bgr: np.ndarray, rect_1080p=(59, 15, 218, 218)) -> np.ndarray:
+MINIMAP_RECT_1080P = (59, 15, 218, 218)
+
+
+def crop_minimap(frame_bgr: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray:
     """Crop the minimap from a game frame. Rect is in 1920x1080 client coords, scaled by height.
 
     Default rect is the keyboard/mouse UI layout (same numbers cvAutoTrack uses)."""

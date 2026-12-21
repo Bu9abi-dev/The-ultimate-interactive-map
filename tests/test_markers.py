@@ -1,6 +1,6 @@
 import json
 
-from ultimap.markers import MarkerDB
+from ultimap.markers import MarkerDB, category
 
 
 def test_nearest_unclaimed_and_persistence(tmp_path):
@@ -15,4 +15,6 @@ def test_nearest_unclaimed_and_persistence(tmp_path):
     db.set_claimed("a")
     assert [m["id"] for m, _ in db.nearby_unclaimed(12, 10, 50)] == ["b"]
     assert db.nearby_unclaimed(12, 10, 5) == []
+    assert db.nearby_unclaimed(12, 10, 50, cats={"chests"}) == []
+    assert category("Anemoculus") == "oculi" and category("Precious Chest") == "chests" and category("Shrine") == "other"
     assert MarkerDB(str(mp), str(cp)).claimed == {"a"}
