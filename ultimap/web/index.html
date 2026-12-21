@@ -116,11 +116,18 @@
   @keyframes dash { to { stroke-dashoffset: -16; } }
   .player { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff;
     box-shadow: 0 0 0 0 rgba(242,196,109,.6); animation: ring 1.8s infinite; }
-  .pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  .pin { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(7,8,12,.55); border: 1.5px solid rgba(255,255,255,.35); transition: opacity .3s, filter .3s, transform .2s var(--ease); }
   .pin img { width: 24px; height: 24px; }
   .pin .l { font-weight: 700; font-size: 12px; }
   .pin.claimed { opacity: .35; filter: grayscale(1); }
+  /* underground / other floor: little chip on the pin's corner, in the nearby list and popup */
+  .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
+    background: #07080C; border: 1px solid var(--gold); color: var(--gold); font: 700 9px/12px "Segoe UI", sans-serif; }
+  .nearby .ug { position: static; flex: none; font-size: 10px; line-height: 14px; padding: 0 4px; }
+  .popup .floor { display: block; margin: -4px 0 8px; color: var(--gold); font-size: 12px; }
+  .floor-label { width: max-content !important; height: auto !important; padding: 2px 8px; border-radius: 8px; white-space: nowrap;
+    background: rgba(7,8,12,.85); border: 1px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 600; pointer-events: none; }
   .pin.near { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(242,196,109,.35); transform: scale(1.15); }
   .leaflet-container { background: var(--bg); font: inherit; }
   .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: 16px 18px 0 0 !important; }
@@ -234,6 +241,7 @@
       <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i>Other</button>
     </div>
     <label class="switch" style="margin-top:8px"><span>Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
+    <label class="switch"><span>Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
   </section>
 
   <section>
@@ -286,6 +294,10 @@ function init(c) {
   map.fitBounds(bounds);
   map.on("dragstart", () => setFollow(false));
   map.on("moveend zoomend", drawPins);
+  map.on("moveend zoomend", drawFloors);
+  map.createPane("floorDim").style.zIndex = 380;  // under the canvas dots (overlayPane 400) and pins
+  map.createPane("floorImg").style.zIndex = 390;
+  map.on("popupclose", () => { popupFloor = null; drawFloors(); });
   player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="pwrap"><div class="cone"></div><div class="player"></div></div>', iconSize: [44, 44] }),
                                 keyboard: false, interactive: false, zIndexOffset: 1000 });
   setKeys(c.keys);
@@ -297,13 +309,15 @@ function init(c) {
 function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   if (dots) map.removeLayer(dots);
-  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), { radius: 3, stroke: false, fillColor: CAT(m.type), interactive: false })));
+  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), m.floorId  // underground: hollow ring
+    ? { radius: 3, weight: 1.5, color: CAT(m.type), fillColor: "#07080C", interactive: false }
+    : { radius: 3, stroke: false, fillColor: CAT(m.type), interactive: false })));
   for (const p of pins.values()) map.removeLayer(p);
   pins.clear(); styleDots(); drawPins(); updateCount();
 }
 
 function styleDots() {
-  dots.getLayers().forEach((d, i) => { const m = markers[i]; d.setStyle({ fillOpacity: shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0 }); });
+  dots.getLayers().forEach((d, i) => { const m = markers[i], o = shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0; d.setStyle({ fillOpacity: o, opacity: o }); });
 }
 
 function pinIcon(m) {
@@ -313,6 +327,7 @@ function pinIcon(m) {
   const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (m.icon || "");
   img.onerror = () => { const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s); };
   el.append(img);
+  if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); el.append(u); }
   return L.divIcon({ className: "", html: el, iconSize: [30, 30] });
 }
 
@@ -336,7 +351,10 @@ function popup(m) {
   const btn = document.createElement("button");
   btn.textContent = claimed.has(m.id) ? "Mark unclaimed" : "Claim";
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
-  div.dataset.id = m.id; div.append(b, info, btn);
+  div.dataset.id = m.id; div.append(b);
+  if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = "▼ Underground · " + m.floor; div.append(f); }
+  div.append(info, btn);
+  popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
   bridge.pointInfo(m.id);
   return div;
 }
@@ -362,6 +380,41 @@ function setPointInfo(id, info) {
     }
     if (info.content) { const p = document.createElement("p"); p.textContent = info.content; box.append(p); }
     fit();
+  }
+}
+
+// ---------- underground / other floors: overlay image + dimmed surface, for the popup's or nearest marker, or all in view ----------
+let floors = new Map(), floorLayers = new Map(), popupFloor = null;
+const floorOf = id => { const m = id && markers[byId.get(id)]; return m && m.floorId || null; };
+function setFloors(list) {
+  floors = new Map(list.map(f => [f.id, f]));
+  for (const g of floorLayers.values()) map.removeLayer(g);
+  floorLayers.clear(); drawFloors();
+}
+function floorLayer(f) {
+  const b = L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1));
+  const g = L.layerGroup();
+  g.rect = L.rectangle(b, { pane: "floorDim", renderer: L.svg({ pane: "floorDim" }), interactive: false,
+    stroke: !f.has, color: "#F2C46D", weight: 1, dashArray: "4 6", fillColor: "#07080C", fillOpacity: .2 }).addTo(g);
+  if (f.has) g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
+  const label = document.createElement("div"); label.className = "floor-label";
+  label.textContent = "▼ " + f.name;  // imported data: textContent only
+  g.addLayer(L.marker(ll(Math.min(f.x0, f.x1), Math.min(f.y0, f.y1)),
+    { icon: L.divIcon({ className: "", html: label, iconSize: null, iconAnchor: [0, 24] }), interactive: false, keyboard: false }));
+  return g;
+}
+function drawFloors() {
+  if (!map || !cfg) return;
+  const focus = new Set([popupFloor, floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
+  if (cfg.opts.floors && map.getZoom() >= iconZoom()) {
+    const view = map.getBounds();
+    for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
+  }
+  for (const [id, g] of floorLayers) if (!want.has(id)) { map.removeLayer(g); floorLayers.delete(id); }
+  for (const id of want) if (!floorLayers.has(id)) floorLayers.set(id, floorLayer(floors.get(id)).addTo(map));
+  for (const [id, g] of floorLayers) {  // the floor you're looking at: darker surface, its map on top of overlapping floors
+    g.rect.setStyle({ fillOpacity: focus.has(id) ? .55 : .2 });
+    if (focus.has(id) && g.img) g.img.bringToFront();
   }
 }
 
@@ -412,7 +465,8 @@ function drawRoute() {
 function setNearby(list) {
   const t = list.length ? list[0].id : null;
   if (t !== target) $("spotCard").hidden = true;  // new nearest: wait for its photo
-  target = t; drawRoute();
+  if (t !== target) { target = t; drawFloors(); }
+  drawRoute();
   const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
   for (const id of new Set([...old, ...nearIds])) refreshPin(id);
   const ul = $("nearby"); ul.replaceChildren();
@@ -425,7 +479,9 @@ function setNearby(list) {
     const d = document.createElement("span"); d.className = "d";
     const r = cfg.opts.radius; d.textContent = n.d <= r ? "Right here" : n.d <= 3 * r ? "Close" : "Nearby";
     if (n.d <= r) d.classList.add("here");
-    b.append(ic, t, d);
+    b.append(ic, t);
+    if (n.floor) { const u = document.createElement("span"); u.className = "ug"; u.textContent = n.floor === "▼" ? "▼" : "▼ " + n.floor; u.title = "Underground"; b.append(u); }
+    b.append(d);
     const m = markers[byId.get(n.id)];
     b.addEventListener("click", () => { setFollow(false); centerOn(ll(m.x, m.y), Math.max(map.getZoom(), iconZoom())); });
     li.append(b); ul.append(li);
@@ -455,11 +511,13 @@ function setWindows(titles, pick) {
 }
 function setOpts(o) {
   const refilter = cfg.opts && markers.length && ["chests", "oculi", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
+  const refloor = cfg.opts && cfg.opts.floors !== o.floors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = o.radius + " px"; $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   if (refilter) { styleDots(); drawPins(); }
+  if (refloor) drawFloors();
 }
 function setProfiles(p) {
   const sel = $("profile"); sel.replaceChildren(...p.list.map(n => new Option(n, n))); sel.value = p.current;

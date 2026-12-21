@@ -87,14 +87,21 @@ class IndexWorker(QThread):
 
 
 class IconWorker(QThread):
-    """Fetches pin icons an earlier import missed, so pins stop showing letters. Silent on failure."""
+    """Fetches pin icons an earlier import missed, so pins stop showing letters, and underground layers
+    (floor tags, overlay images) an older import never had. Silent on failure."""
     done = Signal(int)
 
     def run(self):
+        n = 0
         try:
-            self.done.emit(importer.ensure_icons(str(DATA)))
+            n += importer.ensure_icons(str(DATA))
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
             print("icon refresh failed:", e)
+        try:
+            n += importer.ensure_floors(str(DATA))
+        except Exception as e:
+            print("underground layers refresh failed:", e)
+        self.done.emit(n)
 
 
 class PointInfo(QObject):
@@ -257,7 +264,7 @@ class ClaimBadge(QWidget):
         self.icon = QLabel()
         self.icon.setFixedSize(self.SIZE, self.SIZE)
         self.icon.setAlignment(Qt.AlignCenter)
-        self.key = QLabel(KEY["claim"])
+        self.key = QLabel(KEY["claim"])  # plus "▼ B1" when the marker is underground
         self.key.setAlignment(Qt.AlignCenter)
         self.key.setStyleSheet(self.BOX + "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
         self.photo = QLabel()
@@ -320,7 +327,8 @@ class ClaimBadge(QWidget):
         else:
             self.icon.setPixmap(pm)
         self._style("#22C55E" if claimed else "#F59E0B")
-        self.key.setText("✓" if claimed else KEY["claim"])
+        self.key.setText(("✓" if claimed else KEY["claim"]) + (f"  ▼ {marker.get('floorShort') or 'Underground'}"
+                                                              if marker.get("floorId") else ""))
         self.adjustSize()
         self.move(*self._pos(spot, game_rect))
         self.show()
@@ -410,6 +418,11 @@ class MinimapOverlay(QWidget):
                 pm = icon_pixmap(self._icons, m.get("icon"), ico)
                 if not pm.isNull():
                     p.drawPixmap(int(pt.x() - pm.width() / 2), int(pt.y() - pm.height() / 2), pm)
+                if m.get("floorId"):  # underground: small gold ▼ at the lower right, "go down to reach it"
+                    t, k = pt + QPointF(ring * 0.75, ring * 0.75), max(4.0, ico * 0.28)
+                    p.setPen(QPen(QColor(7, 8, 12, 230), 1.5))
+                    p.setBrush(QColor("#F2C46D"))
+                    p.drawPolygon(QPolygonF([t + QPointF(-k, -k * 0.6), t + QPointF(k, -k * 0.6), t + QPointF(0, k * 0.8)]))
                 p.restore()
             elif arrows < 3 and dist > 0:  # off the minimap: small arrow on the rim pointing at it
                 arrows += 1
@@ -446,6 +459,7 @@ class MainWindow(QMainWindow):
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
+                     "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{c: flag(c) for c in CATS}}
@@ -560,6 +574,7 @@ class MainWindow(QMainWindow):
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_floors()
         self.send_profiles()
         self.send_windows()
         self.start_index()
@@ -571,7 +586,31 @@ class MainWindow(QMainWindow):
         if fetched and self.db:
             self.badge._icons.clear()
             self.overlay._icons.clear()
+            self.reload_floor_tags()
             self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+            self.send_floors()
+
+    def reload_floor_tags(self):
+        """ensure_floors may have tagged markers.json on disk: copy the tags onto the loaded markers."""
+        try:
+            disk = {m["id"]: m for m in json.loads((DATA / "markers.json").read_text(encoding="utf-8"))}
+        except (OSError, ValueError):
+            return
+        for m in self.db.markers:
+            d = disk.get(m["id"])
+            if d and d.get("floorId"):
+                m.update(floor=d["floor"], floorId=d["floorId"], floorShort=d.get("floorShort", ""))
+                if "note" not in d:
+                    m.pop("note", None)
+
+    def send_floors(self):
+        """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
+        try:
+            floors = json.loads((DATA / "floors.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            floors = []
+        self.js("setFloors", [{k: f.get(k) for k in ("id", "name", "short", "x0", "y0", "x1", "y1", "img")}
+                              | {"has": (DATA / f["img"]).exists()} for f in floors if f.get("x0") is not None])
 
     def on_point_info(self, marker_id, info):
         if self.badge.marker_id == marker_id and self.opts["gamePhoto"]:  # still the marker it was fetched for
@@ -654,7 +693,8 @@ class MainWindow(QMainWindow):
             return
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, cats=self.cats())
         self.nearby = around[:4]
-        self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d} for m, d in self.nearby])
+        self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
+                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby])
         first = self.nearby[0][0]["id"] if self.nearby else None
         if first != self.card_id:  # photo + hint of the nearest thing, for the map panel's card
             self.card_id = first

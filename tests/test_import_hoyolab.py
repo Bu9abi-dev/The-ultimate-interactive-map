@@ -65,3 +65,50 @@ def test_ensure_icons_fetches_only_missing(monkeypatch, tmp_path):
     assert (tmp_path / "icons" / "4.png").read_bytes() == b"png:u4"
     assert (tmp_path / "icons" / "17.png").read_bytes() == b"have"
     assert not (tmp_path / "icons" / "9.png").exists()
+
+
+def test_ensure_floors_tags_markers_and_writes_floors(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    note = importer.UNDERGROUND_NOTE
+    (tmp_path / "markers.json").write_text(json.dumps([
+        {"id": "hoyolab-10", "type": "Chest", "x": 1, "y": 1, "note": note},
+        {"id": "hoyolab-11", "type": "Chest", "x": 2, "y": 2},
+        {"id": "custom-1", "type": "Chest", "x": 3, "y": 3}]))
+    groups = {"list": [
+        {"id": 1, "floors": [
+            {"id": 372, "floor_name": "Abandoned Station_B1", "floor_name_short": "", "point_ids": [10],
+             "overlay": {"url": "https://x/372.png", "l_x": 0, "l_y": 0, "r_x": 200, "r_y": 100}},
+            {"id": 373, "floor_name": "Abandoned Station_B2", "floor_name_short": "B2", "point_ids": [],
+             "overlay": {"url": "https://x/373.png", "l_x": 0, "l_y": 0, "r_x": 2, "r_y": 2}}]},
+        {"id": 2, "floors": [{"id": 372, "floor_name": "dup", "point_ids": [], "overlay": {}}]}]}
+    seen = []
+
+    def fake_get(url):
+        seen.append(url)
+        if "point_group" in url:
+            return json.dumps({"retcode": 0, "data": groups}).encode()
+        if "map/info" in url:
+            return json.dumps({"retcode": 0, "data": {"info": {"detail_v2": INFO}}}).encode()
+        if url.endswith("373.png"):
+            raise OSError("proxy refused")  # image host down: floor still listed, retried next time
+        return b"png"
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    assert importer.ensure_floors(str(tmp_path)) == 2  # 1 marker tagged + 1 image
+    ms = json.loads((tmp_path / "markers.json").read_text())
+    assert ms[0] == {"id": "hoyolab-10", "type": "Chest", "x": 1, "y": 1,
+                     "floor": "Abandoned Station · B1", "floorId": 372, "floorShort": "B1"}
+    assert "floor" not in ms[1] and "floor" not in ms[2]
+    floors = json.loads((tmp_path / "floors.json").read_text())
+    assert [f["id"] for f in floors] == [372, 373]
+    x0, y0 = to_map_px(INFO, 0, 0)
+    assert (floors[0]["x0"], floors[0]["y0"], floors[0]["x1"], floors[0]["y1"]) == (x0, y0, x0 + 100, y0 + 50)
+    assert floors[0]["img"] == "floors/372.png" and floors[1]["short"] == "B2"
+    assert (tmp_path / "floors" / "372.png").read_bytes() == b"png"
+    assert not (tmp_path / "floors" / "373.png").exists()
+
+    # next launch: floors.json exists, so only the missing image is tried again
+    seen.clear()
+    assert importer.ensure_floors(str(tmp_path)) == 0
+    assert seen == ["https://x/373.png"]
