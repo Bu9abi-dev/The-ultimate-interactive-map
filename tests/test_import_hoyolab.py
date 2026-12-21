@@ -96,11 +96,11 @@ def test_ensure_floors_tags_markers_and_writes_floors(monkeypatch, tmp_path):
 
     monkeypatch.setattr(importer, "get", fake_get)
     assert importer.ensure_floors(str(tmp_path)) == 2  # 1 marker tagged + 1 image
-    ms = json.loads((tmp_path / "markers.json").read_text())
+    ms = json.loads((tmp_path / "markers.json").read_text(encoding="utf-8"))
     assert ms[0] == {"id": "hoyolab-10", "type": "Chest", "x": 1, "y": 1,
                      "floor": "Abandoned Station · B1", "floorId": 372, "floorShort": "B1"}
     assert "floor" not in ms[1] and "floor" not in ms[2]
-    floors = json.loads((tmp_path / "floors.json").read_text())
+    floors = json.loads((tmp_path / "floors.json").read_text(encoding="utf-8"))
     assert [f["id"] for f in floors] == [372, 373]
     x0, y0 = to_map_px(INFO, 0, 0)
     assert (floors[0]["x0"], floors[0]["y0"], floors[0]["x1"], floors[0]["y1"]) == (x0, y0, x0 + 100, y0 + 50)

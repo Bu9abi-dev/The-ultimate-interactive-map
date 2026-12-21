@@ -31,7 +31,7 @@ def test_backup_mirror_and_restore(tmp_path):
     local, backup = tmp_path / "claimed.json", tmp_path / "OneDrive" / "UltimateMap" / "claimed.json"
     db = MarkerDB(str(mk), str(local), str(backup))
     db.set_claimed("a")
-    assert json.loads(backup.read_text()) == ["a"]  # mirrored, folder created
+    assert json.loads(backup.read_text(encoding="utf-8")) == ["a"]  # mirrored, folder created
     local.unlink()  # PC lost / reinstalled
     db2 = MarkerDB(str(mk), str(local), str(backup))
     assert db2.claimed == {"a"} and db2.restored == 1 and local.exists()

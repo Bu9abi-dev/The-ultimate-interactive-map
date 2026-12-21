@@ -824,7 +824,7 @@ class MainWindow(QMainWindow):
 
     def load_map(self):
         self.open_db()
-        meta = json.loads((map_dir() / "tiles" / "meta.json").read_text())
+        meta = json.loads((map_dir() / "tiles" / "meta.json").read_text(encoding="utf-8"))
         meta["tileUrl"] = QUrl.fromLocalFile(str(map_dir() / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
         try:
             meta["iconUrls"] = json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8"))
