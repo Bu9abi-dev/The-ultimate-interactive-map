@@ -403,7 +403,8 @@ class MainWindow(QMainWindow):
         try:
             src = WindowSource(title)
         except Exception as e:  # capture can fail if the window closed or WGC is unsupported
-            self.js("setStatus", "error", f"Can't capture “{title}”: {e}")
+            hint = "Open the game window (it can't be minimised), then press Start." if "GraphicsCaptureItem" in str(e) else str(e)
+            self.js("setStatus", "error", f"Can't capture “{title}”. {hint}")
             return
         self.title = title
         self.start(src)
