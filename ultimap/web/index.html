@@ -131,6 +131,12 @@
   .leaflet-popup-content-wrapper { border-radius: 14px; }
   .leaflet-popup-content { margin: 12px 14px; }
   .popup b { display: block; margin-bottom: 8px; }
+  .spot { margin: 0 0 10px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--glass-hi); }
+  .spot[hidden] { display: none; }
+  .spot img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .spot img[hidden] { display: none; }
+  .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
+  .spot figcaption:empty { display: none; }
   .popup .info:empty { display: none; }
   .popup .info { margin-bottom: 10px; max-width: 260px; }
   .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
@@ -193,6 +199,7 @@
 
   <section class="card">
     <label class="switch"><span>Exploration badge <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch"><span>Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
     <label class="switch"><span>Icons on in-game minimap <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
     <details>
       <summary>Badge settings</summary>
@@ -219,6 +226,7 @@
 
   <section>
     <p class="label">Nearby</p>
+    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is"><figcaption id="spotHint"></figcaption></figure>
     <ul class="nearby" id="nearby"><li class="empty">Start tracking to see what's around you.</li></ul>
   </section>
 
@@ -323,6 +331,12 @@ function popup(m) {
 
 // Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
 function setPointInfo(id, info) {
+  if (id === target) {  // panel card: where the nearest thing is
+    const img = $("spotImg"); img.hidden = !info.img;
+    if (info.img) { img.src = info.img; img.onerror = () => { img.hidden = true; }; }
+    $("spotHint").textContent = info.content || "";
+    $("spotCard").hidden = !info.img && !info.content;
+  }
   for (const div of document.querySelectorAll(".popup")) {
     if (div.dataset.id !== id) continue;
     const box = div.querySelector(".info"), pop = pins.get(id) && pins.get(id).getPopup();
@@ -384,7 +398,9 @@ function drawRoute() {
 }
 
 function setNearby(list) {
-  target = list.length ? list[0].id : null; drawRoute();
+  const t = list.length ? list[0].id : null;
+  if (t !== target) $("spotCard").hidden = true;  // new nearest: wait for its photo
+  target = t; drawRoute();
   const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
   for (const id of new Set([...old, ...nearIds])) refreshPin(id);
   const ul = $("nearby"); ul.replaceChildren();

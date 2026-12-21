@@ -422,6 +422,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("ultimap", "ultimap")
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+                     "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{c: flag(c) for c in CATS}}
@@ -433,6 +434,7 @@ class MainWindow(QMainWindow):
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
         self.nearby: list[tuple[dict, float]] = []
+        self.card_id: str | None = None  # nearest marker shown on the panel's photo card
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
@@ -500,7 +502,7 @@ class MainWindow(QMainWindow):
             self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
 
     def on_point_info(self, marker_id, info):
-        if self.badge.marker_id == marker_id:  # still the marker it was fetched for
+        if self.badge.marker_id == marker_id and self.opts["gamePhoto"]:  # still the marker it was fetched for
             self.badge.set_info(info)
         img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
         self.js("setPointInfo", marker_id, {"content": info["content"], "img": img})
@@ -581,11 +583,16 @@ class MainWindow(QMainWindow):
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, cats=self.cats())
         self.nearby = around[:4]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d} for m, d in self.nearby])
+        first = self.nearby[0][0]["id"] if self.nearby else None
+        if first != self.card_id:  # photo + hint of the nearest thing, for the map panel's card
+            self.card_id = first
+            if first:
+                self.info.want(first)
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         rect = self.title and window_rect(self.title)
         in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
         if close and self.opts["explore"] and in_game:
-            if self.badge.show_marker(close, self.opts["spot"], rect):
+            if self.badge.show_marker(close, self.opts["spot"], rect) and self.opts["gamePhoto"]:
                 self.info.want(close["id"])
         else:
             self.badge.hide()
@@ -599,6 +606,8 @@ class MainWindow(QMainWindow):
         self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
+        if key == "gamePhoto":
+            self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
         if key == "spot":  # flash a sample badge so you can see where the new spot is
             self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
             QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
