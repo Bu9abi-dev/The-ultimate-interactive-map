@@ -33,6 +33,23 @@ def list_windows() -> list[str]:
     return sorted(set(titles))
 
 
+def window_rect(title: str) -> tuple[int, int, int, int] | None:
+    """Game client area on screen in physical pixels (x, y, w, h), or None if not found / not Windows."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    hwnd = user32.FindWindowW(None, title)
+    if not hwnd:
+        return None
+    r, pt = wintypes.RECT(), wintypes.POINT(0, 0)
+    user32.GetClientRect(hwnd, ctypes.byref(r))
+    user32.ClientToScreen(hwnd, ctypes.byref(pt))
+    return pt.x, pt.y, r.right, r.bottom
+
+
 class WindowSource:
     """Windows Graphics Capture keeps delivering frames even when the game is behind
     other windows (not when minimised), which is what lets you alt-tab to the map."""

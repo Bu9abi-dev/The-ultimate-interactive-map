@@ -44,34 +44,40 @@ def minimap_mask(size: int) -> np.ndarray:
 
 
 class MinimapTracker:
-    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0):
+    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0, progress=None):
+        """progress(stage: str, fraction: float) is called while building, for a UI progress bar."""
+        self._progress = progress or (lambda stage, frac: None)
         # global_scale 1.0: at 0.5 the real map lost too many features (2/8 real screenshots found vs 8/8)
         self.map_gray = prep(map_bgr)
         self.sift = cv2.SIFT_create()
         self.global_scale = global_scale
         self.last: Fix | None = None
         self._kp_xy, self._desc = self._load_or_build_global(cache_path)
+        self._progress("Building search index", 0.97)
         self._flann = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=64))
         self._flann.add([self._desc])
         self._flann.train()
+        self._progress("Ready", 1.0)
 
     # ---------- global features (cached, they take a while on the real map) ----------
     def _load_or_build_global(self, cache_path):
         if cache_path and os.path.exists(cache_path):
+            self._progress("Loading cached map index", 0.5)
             d = np.load(cache_path)
             if d["shape"].tolist() == list(self.map_gray.shape) and float(d["gscale"]) == self.global_scale and "clahe" in d:
                 return d["xy"], d["desc"]
         small = self.map_gray if self.global_scale == 1 else cv2.resize(
             self.map_gray, None, fx=self.global_scale, fy=self.global_scale, interpolation=cv2.INTER_AREA)
         xy_all, desc_all = [], []
-        tile = 2048  # SIFT on tiles keeps memory sane on a 20k px map
-        for y0 in range(0, small.shape[0], tile):
-            for x0 in range(0, small.shape[1], tile):
-                kp, desc = self.sift.detectAndCompute(small[y0:y0 + tile + 32, x0:x0 + tile + 32], None)
-                if not kp:  # flat ocean tiles have no features
-                    continue
-                xy_all.append(np.array([(k.pt[0] + x0, k.pt[1] + y0) for k in kp], np.float32))
-                desc_all.append(desc)
+        tile = 1024  # SIFT on tiles keeps memory sane and gives the UI fine-grained progress
+        starts = [(x0, y0) for y0 in range(0, small.shape[0], tile) for x0 in range(0, small.shape[1], tile)]
+        for i, (x0, y0) in enumerate(starts):
+            self._progress(f"Indexing map features · tile {i + 1} of {len(starts)}", 0.95 * i / len(starts))
+            kp, desc = self.sift.detectAndCompute(small[y0:y0 + tile + 32, x0:x0 + tile + 32], None)
+            if not kp:  # flat ocean tiles have no features
+                continue
+            xy_all.append(np.array([(k.pt[0] + x0, k.pt[1] + y0) for k in kp], np.float32))
+            desc_all.append(desc)
         xy = np.concatenate(xy_all) / self.global_scale
         desc = np.concatenate(desc_all)
         if cache_path:

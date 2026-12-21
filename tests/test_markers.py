@@ -11,8 +11,8 @@ def test_nearest_unclaimed_and_persistence(tmp_path):
         {"id": "c", "type": "Common Chest", "x": 500, "y": 500},
     ]))
     db = MarkerDB(str(mp), str(cp))
-    assert db.nearest_unclaimed(12, 10, 50)["id"] == "a"
+    assert [m["id"] for m, _ in db.nearby_unclaimed(12, 10, 50)] == ["a", "b"]
     db.set_claimed("a")
-    assert db.nearest_unclaimed(12, 10, 50)["id"] == "b"
-    assert db.nearest_unclaimed(12, 10, 50, types={"Common Chest"}) is None
+    assert [m["id"] for m, _ in db.nearby_unclaimed(12, 10, 50)] == ["b"]
+    assert db.nearby_unclaimed(12, 10, 5) == []
     assert MarkerDB(str(mp), str(cp)).claimed == {"a"}
