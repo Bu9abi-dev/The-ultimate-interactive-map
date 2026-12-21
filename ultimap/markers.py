@@ -18,15 +18,26 @@ class MarkerDB:
     x/y are pixel coords on data/map.png. Claimed ids live in a separate file so
     re-importing markers never wipes progress."""
 
-    def __init__(self, markers_path: str, claimed_path: str):
-        self.claimed_path = claimed_path
+    def __init__(self, markers_path: str, claimed_path: str, backup_path: str | None = None):
+        """backup_path: optional mirror (e.g. in a OneDrive folder). Every save also writes it, and
+        on load its claims are merged in, so a lost or reinstalled PC gets its progress back."""
+        self.claimed_path, self.backup_path = claimed_path, backup_path
         with open(markers_path, encoding="utf-8") as f:
             self.markers: list[dict] = json.load(f)
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed: set[str] = set()
-        if os.path.exists(claimed_path):
-            with open(claimed_path, encoding="utf-8") as f:
-                self.claimed = set(json.load(f))
+        self.restored = 0  # claims that only the backup had
+        for path in (claimed_path, backup_path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    ids = set(json.load(f))
+            except (TypeError, OSError, ValueError):  # no backup set, file missing or unreadable
+                continue
+            if path == backup_path:
+                self.restored = len(ids - self.claimed)
+            self.claimed |= ids
+        if self.restored:
+            self.save()
 
     def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, cats=None) -> list[tuple[dict, float]]:
         """Up to n unclaimed markers within radius, nearest first, with their distance. cats: allowed categories."""
@@ -47,7 +58,17 @@ class MarkerDB:
         self.save()
 
     def save(self):
-        tmp = self.claimed_path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(sorted(self.claimed), f)
-        os.replace(tmp, self.claimed_path)  # atomic: a crash mid-write can't lose progress
+        _write(self.claimed_path, sorted(self.claimed))
+        if self.backup_path:
+            try:
+                os.makedirs(os.path.dirname(self.backup_path), exist_ok=True)
+                _write(self.backup_path, sorted(self.claimed))
+            except OSError as e:  # backup drive/OneDrive unavailable: local copy is already safe
+                print("backup skipped:", e)
+
+
+def _write(path: str, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)  # atomic: a crash mid-write can't lose progress

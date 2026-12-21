@@ -13,6 +13,10 @@ It only looks at the game's picture (like OBS does) and draws in its own separat
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it.
 - **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
+- **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
+- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
+- **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
 - Overlays hide automatically when you alt-tab away from the game.
 
 ## Status

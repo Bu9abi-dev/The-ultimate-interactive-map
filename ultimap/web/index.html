@@ -137,6 +137,7 @@
   .spot img[hidden] { display: none; }
   .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .spot figcaption:empty { display: none; }
+  .link.warn { color: var(--gold); }
   .popup .info:empty { display: none; }
   .popup .info { margin-bottom: 10px; max-width: 260px; }
   .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
@@ -212,6 +213,17 @@
         <select id="spot"></select>
       </div>
     </details>
+  </section>
+
+  <section>
+    <p class="label" id="profLabel">Profile</p>
+    <div class="row">
+      <select id="profile" aria-labelledby="profLabel"></select>
+      <button class="icon-btn" id="newProfile" aria-label="New profile" title="New profile">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <button class="link" id="backup"></button>
   </section>
 
   <section>
@@ -449,6 +461,13 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   if (refilter) { styleDots(); drawPins(); }
 }
+function setProfiles(p) {
+  const sel = $("profile"); sel.replaceChildren(...p.list.map(n => new Option(n, n))); sel.value = p.current;
+  const b = $("backup"), short = p.backup.split(/[\\/]/).slice(-2).join("\\");
+  b.textContent = p.backup ? `Backed up to …\\${short} · change` : "Backup: off · pick a folder (OneDrive recommended)";
+  b.title = p.backup || "Claims are copied there on every change, and recovered from it on a new PC";
+  b.classList.toggle("warn", !p.backup);
+}
 function setKeys(keys) {
   for (const [k, v] of Object.entries(keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
 }
@@ -482,6 +501,9 @@ $("undo").addEventListener("click", () => bridge.undo());
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());
+$("profile").addEventListener("change", e => bridge.setProfile(e.target.value));
+$("newProfile").addEventListener("click", () => bridge.newProfile());
+$("backup").addEventListener("click", () => bridge.chooseBackup());
 $("import").addEventListener("click", () => bridge.importClaims());
 $("radius").addEventListener("input", e => { $("radiusVal").textContent = e.target.value + " px"; });
 $("radius").addEventListener("change", e => { cfg.opts.radius = +e.target.value; bridge.setOption("radius", e.target.value); });

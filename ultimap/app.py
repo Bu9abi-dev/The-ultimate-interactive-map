@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import re
 import shutil
 import sys
 import threading
@@ -18,7 +20,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen,
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from . import importer
 
@@ -33,14 +35,26 @@ CATS = ("chests", "oculi", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
 
 
-def claims_path() -> Path:
+def claims_dir() -> Path:
     """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
     d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
     d.mkdir(parents=True, exist_ok=True)
     old = DATA / "claimed.json"  # where the first prototype kept them
     if old.exists() and not (d / "claimed.json").exists():
         shutil.move(old, d / "claimed.json")
-    return d / "claimed.json"
+    return d
+
+
+def profile_file(name: str) -> str:
+    """Claims file of a local profile. "Main" keeps the original name so old claims carry over."""
+    slug = re.sub(r"[^\w-]+", "-", name).strip("-")[:40] or "profile"
+    return "claimed.json" if name == "Main" else f"claimed-{slug}.json"
+
+
+def onedrive_dir() -> str:
+    """Suggested backup folder: OneDrive syncs it to the cloud, so a dead PC loses nothing."""
+    od = os.environ.get("OneDrive") or os.environ.get("OneDriveConsumer")
+    return str(Path(od) / "UltimateMap") if od else ""
 
 
 def map_ready() -> bool:
@@ -200,6 +214,15 @@ class Bridge(QObject):
 
     @Slot()
     def importClaims(self): self.w.import_claims()
+
+    @Slot(str)
+    def setProfile(self, name): self.w.switch_profile(name)
+
+    @Slot()
+    def newProfile(self): self.w.new_profile()
+
+    @Slot()
+    def chooseBackup(self): self.w.choose_backup()
 
     @Slot(str)
     def pointInfo(self, marker_id): self.w.info.want(marker_id)
@@ -434,6 +457,11 @@ class MainWindow(QMainWindow):
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
         self.nearby: list[tuple[dict, float]] = []
+        self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
+        self.profile: str = self.settings.value("profile", "Main")
+        if self.profile not in self.profiles:
+            self.profile = self.profiles[0]
+        self.backup_dir: str = self.settings.value("backupDir", "")
         self.card_id: str | None = None  # nearest marker shown on the panel's photo card
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
@@ -478,8 +506,51 @@ class MainWindow(QMainWindow):
         self.tracker = None  # map changed: re-index
         self.view.reload()  # page calls ready() again, which loads the new map
 
+    def open_db(self):
+        backup = str(Path(self.backup_dir) / profile_file(self.profile)) if self.backup_dir else None
+        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
+        self.undo_stack.clear()
+        if self.db.restored:
+            self.js("toast", f"Recovered {self.db.restored} claims from your backup folder")
+
+    def send_profiles(self):
+        self.js("setProfiles", {"list": self.profiles, "current": self.profile, "backup": self.backup_dir})
+
+    def switch_profile(self, name):
+        if name not in self.profiles or name == self.profile:
+            return
+        self.profile = name
+        self.settings.setValue("profile", name)
+        self.open_db()
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_profiles()
+        self.update_nearby()
+
+    def new_profile(self):
+        name, ok = QInputDialog.getText(self, "New profile", "Profile name (e.g. your nickname or Genshin UID):")
+        name = name.strip()[:40]
+        if ok and name and name not in self.profiles:
+            self.profiles.append(name)
+            self.settings.setValue("profiles", self.profiles)
+            self.switch_profile(name)
+
+    def choose_backup(self):
+        start = self.backup_dir or onedrive_dir()
+        if start:
+            Path(start).mkdir(parents=True, exist_ok=True)
+        path = QFileDialog.getExistingDirectory(self, "Backup folder (a OneDrive folder is best)", start)
+        if not path or not self.db:
+            return
+        self.backup_dir = path
+        self.settings.setValue("backupDir", path)
+        self.open_db()  # merges anything already in that folder
+        self.db.save()  # and writes this profile's claims there now
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_profiles()
+        self.js("toast", "Claims are now backed up to that folder on every change")
+
     def load_map(self):
-        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
+        self.open_db()
         meta = json.loads((DATA / "tiles" / "meta.json").read_text())
         meta["tileUrl"] = QUrl.fromLocalFile(str(DATA / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
         meta["dataUrl"] = QUrl.fromLocalFile(str(DATA)).toString() + "/"
@@ -489,6 +560,7 @@ class MainWindow(QMainWindow):
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_profiles()
         self.send_windows()
         self.start_index()
         self.icon_worker = IconWorker()
