@@ -100,6 +100,12 @@ class MinimapTracker:
     def reset(self):
         self.last = None
 
+    def relocate(self, x: float, y: float, scale: float | None = None):
+        """Search around (x, y) next frame, e.g. a spot the user clicked on the map. Falls back to the
+        whole map by itself when nothing matches there."""
+        s = scale or (self.last.scale if self.last else 0.83)  # 0.83: usual map px per 1080p minimap px
+        self.last = Fix(float(x), float(y), s, 0, False)
+
     def _solve(self, src_pts, dst_pts, mm_size) -> tuple[float, float, float, int] | None:
         if len(src_pts) < MIN_INLIERS:
             return None

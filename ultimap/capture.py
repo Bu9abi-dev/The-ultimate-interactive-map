@@ -7,6 +7,10 @@ import threading
 import cv2
 import numpy as np
 
+from .log import get as _logger
+
+log = _logger("capture")
+
 GAME_TITLES = ("Genshin Impact", "原神", "원신")
 
 
@@ -50,6 +54,19 @@ def window_rect(title: str) -> tuple[int, int, int, int] | None:
     return pt.x, pt.y, r.right, r.bottom
 
 
+def window_dpi(title: str) -> int | None:
+    """DPI Windows uses for the game window (96 = 100% scaling), or None."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        hwnd = find_window(title)
+        return int(ctypes.windll.user32.GetDpiForWindow(hwnd)) if hwnd else None
+    except (OSError, AttributeError):  # GetDpiForWindow needs Windows 10 1607+
+        return None
+
+
 def is_foreground(title: str) -> bool:
     """True when the game is the active window (overlays hide while you're in another app)."""
     if sys.platform != "win32":
@@ -72,6 +89,7 @@ def find_window(title: str) -> int:
 class WindowSource:
     """Windows Graphics Capture keeps delivering frames even when the game is behind
     other windows (not when minimised), which is what lets you alt-tab to the map."""
+    mode = "window"
 
     def __init__(self, window_title: str, fps: int = 10):
         from windows_capture import WindowsCapture
@@ -92,21 +110,27 @@ class WindowSource:
 
         @cap.event
         def on_closed():
+            log.info("Graphics Capture session closed (game closed or minimised?)")
             self.closed = True
 
         self._control = cap.start_free_threaded()
+        log.info("Graphics Capture started: hwnd=%s rect=%s dpi=%s", hwnd, window_rect(window_title), window_dpi(window_title))
 
     def read(self) -> np.ndarray | None:
         with self._lock:
             return self._latest
 
     def stop(self):
-        self._control.stop()
+        try:
+            self._control.stop()
+        except Exception:  # already closed by Windows
+            log.debug("capture stop", exc_info=True)
 
 
 class ScreenSource:
     """Fallback when Windows refuses Graphics Capture: copy the game's area off the screen
     with plain GDI. The game must stay visible on screen (no alt-tab) while tracking."""
+    mode = "screen"
 
     def __init__(self, window_title: str):
         import ctypes
@@ -127,6 +151,7 @@ class ScreenSource:
         self.g.GetDIBits.argtypes = [c_void_p, c_void_p, ctypes.c_uint, ctypes.c_uint, c_void_p, c_void_p, ctypes.c_uint]
         self.g.DeleteObject.argtypes = [c_void_p]
         self.g.DeleteDC.argtypes = [c_void_p]
+        log.info("Screen copy started: rect=%s dpi=%s", window_rect(window_title), window_dpi(window_title))
 
     def read(self) -> np.ndarray | None:
         import ctypes
@@ -156,11 +181,13 @@ class ScreenSource:
 
 class FileSource:
     """A screenshot (.png/.jpg) or recording (.mp4) of the game, looped. For testing without the game."""
+    mode = "file"
 
     def __init__(self, path: str):
         self._img = cv2.imread(path)
         self._vid = None if self._img is not None else cv2.VideoCapture(path)
         self.closed = False
+        log.info("Test file opened: %s", "image" if self._img is not None else "video")
 
     def read(self) -> np.ndarray | None:
         if self._img is not None:

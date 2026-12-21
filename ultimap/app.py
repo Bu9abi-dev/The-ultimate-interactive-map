@@ -12,6 +12,7 @@ import shutil
 import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 import cv2
@@ -23,9 +24,12 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from . import i18n, importer
+from . import log as applog
 from .i18n import msg, tr
 
-from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
+from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
+                      window_dpi, window_rect)
+from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category
 from .routes import plan_route
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
@@ -36,6 +40,7 @@ MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from set
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
 CATS = ("chests", "oculi", "puzzles", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
+log = applog.get("app")
 
 
 def claims_dir() -> Path:
@@ -110,6 +115,7 @@ class ImportWorker(QThread):
             run_import(str(map_dir(self.map_id)), map_id=self.map_id, lang=self.lang, progress=lambda s, f: self.progress.emit(s, f))
             self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
+            log.exception("map download failed")
             self.failed.emit(str(e))
 
 
@@ -140,19 +146,19 @@ class IconWorker(QThread):
         try:
             n += importer.ensure_puzzles(str(map_dir()), lang=lang, map_id=MAP_ID)
         except Exception as e:
-            print("puzzle download failed:", e)
+            log.warning("puzzle download failed: %s", e)
         try:
             n += importer.ensure_icons(str(map_dir()), lang=lang, map_id=MAP_ID)
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
-            print("icon refresh failed:", e)
+            log.warning("icon refresh failed: %s", e)
         try:
             n += importer.ensure_floors(str(map_dir()), lang=lang, map_id=MAP_ID)
         except Exception as e:
-            print("underground layers refresh failed:", e)
+            log.warning("underground layers refresh failed: %s", e)
         try:
             n += importer.ensure_regions(str(map_dir()), lang=lang, map_id=MAP_ID)
         except Exception as e:
-            print("region refresh failed:", e)
+            log.warning("region refresh failed: %s", e)
         self.done.emit(n)
 
 
@@ -198,13 +204,13 @@ class PointInfo(QObject):
                         if data:
                             path.write_bytes(data)
                     except OSError as e:  # photo host unreachable: hint text alone still helps
-                        print(f"photo {pid} skipped: {e}")
+                        log.info("photo %s skipped: %s", pid, e)
                 img = str(path) if path.exists() else ""
             out = {"content": info.get("content") or "", "img": img}
             self.cache[key] = out
             self.ready.emit(marker_id, out)
         except Exception as e:  # nice-to-have: never break tracking over it
-            print(f"point info {pid} failed: {e}")
+            log.warning("point info %s failed: %s", pid, e)
         finally:
             self.busy.discard(key)
 
@@ -235,53 +241,129 @@ class RouteData(QObject):
             signal.emit(map_id, *args, out)
             return out
         except Exception as e:  # offline, API changed...: the rest of the app keeps working
-            print("route data failed:", e)
+            log.warning("route data failed: %s", e)
             self.failed.emit(str(e))
 
 
 class TrackWorker(QThread):
     fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
-    lost = Signal()
+    lost = Signal(bool)  # True: a far-away match is waiting to repeat before we believe it
+    paused = Signal()  # a menu or the big map covers the minimap
     preview = Signal(str)  # minimap crop as a JPEG data URL
     elsewhere = Signal(int)  # the minimap matches another downloaded map: switch to it
+    stats = Signal(object)  # about once a second: {fps, ms, w, h, armed, ...} for the capture screen
+    failed = Signal(str)  # reading or matching a frame raised: the error text
+    ended = Signal()  # the source closed by itself (game closed or minimised)
+
+    STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
         self.source, self.tracker, self.running = source, tracker, True
         self.others = list(others)  # other downloaded map ids to try once we've been lost a while
+        self.gate, self.guard = MinimapGate(), TeleportGuard()
+        self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
+        self.latest = (None, None)  # last minimap crop and frame, for diagnostics
+
+    def step(self, mm):
+        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
+        vis = self.gate.visible(mm)
+        prev = self.tracker.last
+        f = self.tracker.locate(mm)
+        if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
+            self.tracker.last = prev  # keep the last good position while the menu is up
+            self.guard.pending.clear()
+            return "paused", None
+        if f and self.guard.accept(f.x, f.y, f.is_global, f.scale):
+            if not f.is_global and f.inliers >= 20:
+                self.gate.learn(mm)
+            return "fix", f
+        if f:
+            self.tracker.last = prev  # unconfirmed jump: keep searching from where we were
+        return "lost", f
 
     def run(self):
         n, lost_since, probe, hits = 0, None, 0, {}
+        win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
+        logged, errors = time.perf_counter(), 0
+        size = None
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
-            frame = self.source.read()
-            if frame is not None:
-                mm = crop_minimap(frame)
-                f = self.tracker.locate(mm)
-                if f:
-                    lost_since = None
-                    hd = heading(mm)
-                    self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
-                else:
-                    self.lost.emit()
-                    lost_since = lost_since or t0
-                    if self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
-                        mid = self.others[probe % len(self.others)]
-                        probe += 1
-                        t = peek_tracker(mid)
-                        g = t and (t.reset() or t.locate(mm))
-                        prev = hits.get(mid)
-                        # two fixes in a row at the same spot: a single match could be chance
-                        if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
-                            self.elsewhere.emit(mid)
-                            self.running = False
-                        hits[mid] = g
-                n += 1
-                if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
-                    jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
-                    self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
+            cmd, self.cmd = self.cmd, None
+            if cmd and cmd[0] == "find":
+                self.tracker.reset()
+                self.guard.reset()
+                log.info("Find me: whole-map search")
+            elif cmd and cmd[0] == "relocate":
+                self.tracker.relocate(cmd[1], cmd[2])
+                self.guard.reset(cmd[1], cmd[2])
+                log.info("Relocate: searching around %.0f, %.0f", cmd[1], cmd[2])
+            try:
+                frame = self.source.read()
+                if frame is not None:
+                    size = (frame.shape[1], frame.shape[0])
+                    mm = crop_minimap(frame)
+                    self.latest = (mm, frame)
+                    what, f = self.step(mm)
+                    win["frames"] += 1
+                    if what == "fix":
+                        lost_since = None
+                        hd = heading(mm)
+                        win["fix"] += 1
+                        win["global"] += f.is_global
+                        win["inl"] += f.inliers
+                        self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
+                    elif what == "paused":
+                        win["paused"] += 1
+                        self.paused.emit()
+                    else:
+                        self.lost.emit(f is not None)
+                        lost_since = lost_since or t0
+                        if f is None and self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
+                            mid = self.others[probe % len(self.others)]
+                            probe += 1
+                            t = peek_tracker(mid)
+                            g = t and (t.reset() or t.locate(mm))
+                            prev = hits.get(mid)
+                            # two fixes in a row at the same spot: a single match could be chance
+                            if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
+                                log.info("Minimap matches map %s: switching", mid)
+                                self.elsewhere.emit(mid)
+                                self.running = False
+                            hits[mid] = g
+                    n += 1
+                    if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
+                        jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+                        self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
+                errors = 0
+            except Exception as e:  # never let the thread die silently: log it, show it, keep trying
+                errors += 1
+                win["errors"] += 1
+                if errors in (1, 10) or errors % 100 == 0:
+                    log.exception("frame failed (%s in a row)", errors)
+                    self.failed.emit(f"{type(e).__name__}: {e}")
+                if errors >= 300:  # ~30 s of nothing but errors: give up, the status says why
+                    break
+            win["ms"] += (time.perf_counter() - t0) * 1000
+            now = time.perf_counter()
+            if now - win["t"] >= 1.0:
+                dt = now - win["t"]
+                st = {"fps": round(win["frames"] / dt, 1), "ms": round(win["ms"] / max(win["frames"] + win["errors"], 1)),
+                      "size": size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
+                      "inliers": round(win["inl"] / max(win["fix"], 1)), "armed": self.gate.armed, "errors": win["errors"]}
+                self.stats.emit(st)
+                if now - logged >= 10:  # low rate: enough to see what tracking was like before a problem
+                    log.info("tracking: %s", st)
+                    logged = now
+                win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
             time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
-        self.source.stop()
+        if self.running:  # the source ended by itself
+            log.warning("capture ended: source closed=%s", self.source.closed)
+            self.ended.emit()
+        try:
+            self.source.stop()
+        except Exception:
+            log.exception("stopping capture failed")
 
 
 class Bridge(QObject):
@@ -361,6 +443,18 @@ class Bridge(QObject):
 
     @Slot(str)
     def setLang(self, code): self.w.set_lang(code)
+
+    @Slot()
+    def findMe(self): self.w.find_me()
+
+    @Slot(float, float)
+    def relocate(self, x, y): self.w.relocate(x, y)
+
+    @Slot()
+    def captureInfo(self): self.w.send_cap()
+
+    @Slot(bool)
+    def saveDiagnostics(self, with_frame): self.w.save_diagnostics(with_frame)
 
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
@@ -609,6 +703,9 @@ class MainWindow(QMainWindow):
         self.pending_source = None
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
+        # capture screen: mode (window / screen / file / None), last error, when we last matched
+        self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
+        self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
@@ -693,6 +790,7 @@ class MainWindow(QMainWindow):
 
     # ---------- page setup ----------
     def on_page_ready(self):
+        self.cap.pop("shown", None)  # fresh page: send the status again
         self.js("setKeys", KEY)
         self.send_maps()
         if map_ready():
@@ -786,7 +884,7 @@ class MainWindow(QMainWindow):
                 if (b / profile_file(old)).exists() and not (b / profile_file(name)).exists():
                     os.replace(b / profile_file(old), b / profile_file(name))
             except OSError as e:  # backup folder offline: open_db writes a fresh copy there
-                print("backup rename skipped:", e)
+                log.warning("backup rename skipped: %s", e)
         self.profiles[self.profiles.index(old)] = name
         self.profile = name
         self.settings.setValue("profiles", self.profiles)
@@ -923,17 +1021,29 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, tr("qt.mediaDialog"), "", tr("qt.mediaFilter") + " (*.png *.jpg *.mp4 *.mkv *.avi)")
         if path:
             self.title = None
+            self.cap["error"] = ""
             self.start(FileSource(path))
 
     def start_window(self, title):
         if not find_window(title):
-            self.js("setStatus", "error", msg("status.cantFind", title=title))
+            log.warning("game window not found: %r", title)
+            self.set_state("error", msg("status.cantFind", title=title))
             return
+        self.cap["error"] = ""
+        log.info("start: window %r rect=%s dpi=%s", title, window_rect(title), window_dpi(title))
         try:
             src = WindowSource(title)
         except Exception as e:  # Windows can refuse Graphics Capture; copy the screen instead
-            print("Graphics Capture failed, using screen copy:", e)
-            src = ScreenSource(title)
+            log.exception("Graphics Capture failed, using screen copy")
+            self.cap["error"] = f"Graphics Capture: {type(e).__name__}: {e}"
+            try:
+                src = ScreenSource(title)
+            except Exception as e2:
+                log.exception("screen copy failed too")
+                self.cap["error"] += f" | Screen copy: {type(e2).__name__}: {e2}"
+                self.set_state("error", msg("status.captureError", error=str(e2)))
+                self.send_cap()
+                return
             self.js("toast", msg("msg.screenCopy"))
         self.title = title
         self.start(src)
@@ -942,34 +1052,145 @@ class MainWindow(QMainWindow):
         self.stop()
         if self.tracker is None:  # still indexing: start as soon as it's done
             self.pending_source = source
-            self.js("setStatus", "searching", msg("status.waitIndex"))
+            self.set_state("searching", msg("status.waitIndex"))
             return
         self.tracker.reset()
         # auto-switch only follows a game window: a test file stays on the map you picked
         others = [m for m in importer.MAPS if m != MAP_ID and map_ready(m)] if self.title else []
+        self.cap.update(mode=getattr(source, "mode", "file"), fixAt=None, stats={})
+        log.info("tracking started: mode=%s map=%s", self.cap["mode"], MAP_ID)
         self.worker = TrackWorker(source, self.tracker, others)
         self.worker.elsewhere.connect(self.on_elsewhere)
         self.worker.fix.connect(self.on_fix)
-        self.worker.lost.connect(lambda: self.js("setStatus", "searching", msg("status.looking")))
+        self.worker.lost.connect(self.on_lost)
+        self.worker.paused.connect(self.on_paused)
+        self.worker.stats.connect(self.on_stats)
+        self.worker.failed.connect(self.on_capture_failed)
+        self.worker.ended.connect(self.on_capture_ended)
         self.worker.preview.connect(lambda url: self.js("setPreview", url))
         self.worker.start()
-        self.js("setStatus", "searching", msg("status.looking"))
+        self.set_state("searching", msg("status.looking"))
 
     def stop(self):
         self.auto.reset()
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
+            self.snap = self.worker.latest
             self.worker = None
+            log.info("tracking stopped")
         self.pending_source = None
         self.badge.hide()
         self.overlay.hide()
-        self.js("setStatus", "idle", msg("status.idle"))
+        self.cap["mode"] = None
+        self.set_state("idle", msg("status.idle"))
+
+    # ---------- capture status ----------
+    def set_state(self, state, sub):
+        """Status card, sent only when it changes (fix/lost/paused arrive ~10 times a second)."""
+        key = (state, json.dumps(sub, sort_keys=True))
+        if key != self.cap.get("shown"):
+            self.cap["shown"], self.cap["state"] = key, state
+            self.js("setStatus", state, sub)
+
+    def on_lost(self, checking):
+        self.set_state("searching", msg("status.checking" if checking else "status.looking"))
+
+    def on_paused(self):
+        if self.cap["state"] != "paused":
+            log.info("paused: minimap hidden (menu or map open)")
+        self.auto.reset()  # don't count the menu time as walking away from a chest
+        self.badge.hide()
+        self.overlay.hide()
+        self.set_state("paused", msg("status.menuOpen"))
+
+    def on_stats(self, st):
+        self.cap["stats"] = st
+        self.send_cap()
+
+    def on_capture_failed(self, err):
+        self.cap["error"] = err
+        self.send_cap()
+
+    def on_capture_ended(self):
+        mode = self.cap["mode"]
+        self.stop()
+        self.cap["error"] = self.cap["error"] or "capture ended"
+        self.set_state("error", msg("status.captureEnded" if mode != "file" else "status.captureError", error=self.cap["error"]))
+        self.send_cap()
+
+    def cap_info(self) -> dict:
+        st = self.cap["stats"]
+        rect = self.title and self.cap["mode"] in ("window", "screen") and window_rect(self.title)
+        return {"mode": self.cap["mode"] or "none", "state": self.cap["state"], "error": self.cap["error"],
+                "fixAge": None if self.cap["fixAt"] is None else round(time.monotonic() - self.cap["fixAt"], 1),
+                "size": st.get("size"), "fps": st.get("fps"), "ms": st.get("ms"), "armed": st.get("armed"),
+                "inliers": st.get("inliers"), "rect": rect or None, "running": bool(self.worker)}
+
+    def send_cap(self):
+        self.js("setCapInfo", self.cap_info())
+
+    def find_me(self):
+        if not self.worker:
+            self.js("toast", msg("msg.notTracking"))
+            return
+        self.worker.cmd = ("find",)
+        self.set_state("searching", msg("status.looking"))
+        self.js("toast", msg("msg.findMe"))
+
+    def relocate(self, x, y):
+        if not self.worker:
+            self.js("toast", msg("msg.notTracking"))
+            return
+        self.worker.cmd = ("relocate", float(x), float(y))
+        self.js("toast", msg("msg.relocated"))
+
+    def diagnostics_info(self) -> dict:
+        """What goes in diagnostics.json: no backup folder, profile names, window titles or claims."""
+        screens = [{"size": [sc.size().width(), sc.size().height()], "dpr": sc.devicePixelRatio(),
+                    "dpi": round(sc.logicalDotsPerInch()), "primary": sc == QGuiApplication.primaryScreen()}
+                   for sc in QGuiApplication.screens()]
+        return {"app": applog.system_info(), "time": time.strftime("%Y-%m-%d %H:%M:%S"), "capture": self.cap_info(),
+                "dpi": self.title and window_dpi(self.title), "screens": screens, "map": MAP_ID, "lang": i18n.CURRENT,
+                "options": self.opts, "markers": len(self.db.markers) if self.db else 0,
+                "claimed": len(self.db.claimed) if self.db else 0, "backup": bool(self.backup_dir),
+                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "minimapRect1080p": MINIMAP_RECT_1080P}
+
+    def save_diagnostics(self, with_frame=False, path=None):
+        desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or str(Path.home())
+        if path is None:
+            path, _ = QFileDialog.getSaveFileName(self, tr("qt.diagDialog"),
+                                                  str(Path(desk) / f"ultimap-diagnostics-{time.strftime('%Y%m%d-%H%M')}.zip"),
+                                                  "Zip (*.zip)")
+        if not path:
+            return None
+        mm, frame = self.worker.latest if self.worker else self.snap
+        try:
+            log.info("saving diagnostics (full frame: %s)", with_frame)
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                for f in applog.files():
+                    z.write(f, f"logs/{f.name}")
+                z.writestr("diagnostics.json", json.dumps(self.diagnostics_info(), indent=2, ensure_ascii=False))
+                if mm is not None:
+                    z.writestr("minimap.png", cv2.imencode(".png", mm)[1].tobytes())
+                if with_frame and frame is not None:
+                    s = min(1.0, 960 / frame.shape[1])
+                    small = cv2.resize(frame, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+                    z.writestr("frame.jpg", cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes())
+        except OSError as e:
+            log.exception("diagnostics failed")
+            self.js("toast", msg("msg.diagFailed", error=str(e)))
+            return None
+        self.js("toast", msg("msg.diagSaved", path=path))
+        return path
 
     def on_fix(self, x, y, scale, inliers, is_global, hd):
         self.pos, self.scale = (x, y), scale
+        self.cap["fixAt"] = time.monotonic()
+        if is_global:
+            log.info("global fix at %.0f, %.0f (%d inliers, scale %.2f)", x, y, inliers, scale)
         self.js("setPlayer", x, y, hd)
-        self.js("setStatus", "tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
+        self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
         if self.opts["autoCollect"] and self.db and not self.setup_open:
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
             near = self.db.nearby_unclaimed(x, y, r, n=8, cats=self.cats())
@@ -1200,6 +1421,10 @@ def main():
     global DATA
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
+    logfile = applog.setup(Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)) / "logs")
+    log.info("start %s", applog.system_info())
+    sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
+    log.debug("log file %s", logfile)
     if getattr(sys, "frozen", False):  # installed: Program Files is read-only, keep the map in AppData
         DATA = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "data"
     DATA.mkdir(parents=True, exist_ok=True)

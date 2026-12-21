@@ -21,7 +21,10 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
+from .log import get as _logger
 from .tiles import make_tiles
+
+log = _logger("importer")
 
 API = "https://sg-public-api-static.hoyolab.com/common/map_user/ys_obc"
 TILES = "https://act-webstatic.hoyoverse.com/map_manage/map"
@@ -117,7 +120,7 @@ def download_icons(out: str, icons: dict, label_ids) -> int:
         try:
             data = icons.get(lid) and get(icons[lid])
         except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
-            print(f"  icon {lid} skipped: {e}")
+            log.warning("icon %s skipped: %s", lid, e)
             continue
         if data:
             with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
@@ -187,7 +190,7 @@ def download_floors(out: str, floors: list[dict]) -> int:
         try:
             data = get(f["url"])
         except OSError as e:  # nice-to-have: the floor's outline and name still show
-            print(f"  floor {f['id']} image skipped: {e}")
+            log.warning("floor %s image skipped: %s", f["id"], e)
             return 0
         if data:
             with open(os.path.join(out, f["img"]), "wb") as fh:
@@ -326,7 +329,7 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
         tag_floors(markers, floors, {**by_point, **{k: v for k, v in on_floor.items() if v}})
         download_floors(out, floors)
     except Exception as e:  # optional: ensure_floors retries on the next launch
-        print("  underground layers skipped:", e)
+        log.warning("underground layers skipped: %s", e)
         if os.path.exists(os.path.join(out, "floors.json")):
             os.remove(os.path.join(out, "floors.json"))  # stale: would stop ensure_floors re-tagging
 
@@ -352,7 +355,7 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
         say("Sorting pins into regions", 0.98)
         ensure_regions(out, lang, map_id)
     except Exception as e:  # optional: retried on next launch
-        print("  regions skipped:", e)
+        log.warning("regions skipped: %s", e)
     say(f"Map ready: {len(markers):,} markers", 1.0)
     return len(markers)
 

@@ -6,6 +6,10 @@ import os
 
 import numpy as np
 
+from .log import get as _logger
+
+log = _logger("markers")
+
 
 def category(marker: dict) -> str:
     """Coarse group used by the filters: chests, oculi, puzzles, or everything else."""
@@ -66,7 +70,7 @@ class MarkerDB:
                 os.makedirs(os.path.dirname(self.backup_path), exist_ok=True)
                 _write(self.backup_path, sorted(self.claimed))
             except OSError as e:  # backup drive/OneDrive unavailable: local copy is already safe
-                print("backup skipped:", e)
+                log.warning("backup skipped: %s", e)
 
 
 def _write(path: str, data):
