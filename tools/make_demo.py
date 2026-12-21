@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from tools.make_tiles import make_tiles  # noqa: E402
+from ultimap.tiles import make_tiles  # noqa: E402
 
 MINIMAP_RECT = (59, 15, 218, 218)  # same as ultimap.tracker.crop_minimap default
 

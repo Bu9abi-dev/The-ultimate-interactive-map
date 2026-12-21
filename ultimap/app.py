@@ -24,7 +24,7 @@ from .markers import MarkerDB, category
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap
 
 HERE = Path(__file__).resolve().parent
-DATA = (Path(sys.executable).parent if getattr(sys, "frozen", False) else HERE.parent) / "data"
+DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
 CATS = ("chests", "oculi", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
@@ -38,6 +38,23 @@ def claims_path() -> Path:
     if old.exists() and not (d / "claimed.json").exists():
         shutil.move(old, d / "claimed.json")
     return d / "claimed.json"
+
+
+def map_ready() -> bool:
+    return (DATA / "markers.json").exists() and (DATA / "tiles" / "meta.json").exists()
+
+
+class ImportWorker(QThread):
+    """First launch (or 'Update map'): download map art + pins from HoYoLAB, with progress."""
+    progress = Signal(str, float)
+    failed = Signal(str)
+
+    def run(self):
+        from .importer import run_import
+        try:
+            run_import(str(DATA), progress=lambda s, f: self.progress.emit(s, f))
+        except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
+            self.failed.emit(str(e))
 
 
 class IndexWorker(QThread):
@@ -111,6 +128,9 @@ class Bridge(QObject):
 
     @Slot()
     def undo(self): self.w.undo_claim()
+
+    @Slot()
+    def updateMap(self): self.w.start_import()
 
     @Slot()
     def exportClaims(self): self.w.export_claims()
@@ -300,7 +320,7 @@ class MainWindow(QMainWindow):
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
         self.nearby: list[tuple[dict, float]] = []
-        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
+        self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
 
@@ -323,6 +343,26 @@ class MainWindow(QMainWindow):
 
     # ---------- page setup ----------
     def on_page_ready(self):
+        self.js("setKeys", KEY)
+        if map_ready():
+            self.load_map()
+        else:
+            self.start_import()
+
+    def start_import(self):
+        self.stop()
+        self.import_worker = ImportWorker()
+        self.import_worker.progress.connect(lambda s, f: self.js("setProgress", s, f * 0.999))  # 100% = fully ready
+        self.import_worker.failed.connect(lambda msg: self.js("importFailed", msg))
+        self.import_worker.finished.connect(lambda: map_ready() and self.reload_page())
+        self.import_worker.start()
+
+    def reload_page(self):
+        self.tracker = None  # map changed: re-index
+        self.view.reload()  # page calls ready() again, which loads the new map
+
+    def load_map(self):
+        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_path()))
         meta = json.loads((DATA / "tiles" / "meta.json").read_text())
         meta["tileUrl"] = QUrl.fromLocalFile(str(DATA / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
         meta["dataUrl"] = QUrl.fromLocalFile(str(DATA)).toString() + "/"
@@ -447,12 +487,16 @@ class MainWindow(QMainWindow):
             self.update_nearby()
 
     def export_claims(self):
+        if not self.db:
+            return
         path, _ = QFileDialog.getSaveFileName(self, "Back up claims", f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
             shutil.copyfile(self.db.claimed_path, path)
             self.js("toast", f"Backed up {len(self.db.claimed)} claims")
 
     def import_claims(self):
+        if not self.db:
+            return
         path, _ = QFileDialog.getOpenFileName(self, "Restore claims", "", "JSON (*.json)")
         if not path:
             return
@@ -490,10 +534,12 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    global DATA
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
-    if not (DATA / "tiles" / "meta.json").exists():
-        sys.exit(f"No map data in {DATA}. Run: python tools/import_hoyolab.py  (or tools/make_demo.py for fake data)")
+    if getattr(sys, "frozen", False):  # installed: Program Files is read-only, keep the map in AppData
+        DATA = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "data"
+    DATA.mkdir(parents=True, exist_ok=True)
     w = MainWindow()
     w.show()
     sys.exit(app.exec())
