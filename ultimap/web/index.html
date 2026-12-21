@@ -173,6 +173,23 @@
     padding: 8px 14px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line-hi);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* farming routes: teal, apart from the gold nearest-target line */
+  .search { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .search::placeholder { color: var(--dim); }
+  .search:hover { border-color: var(--line-hi); }
+  #routeItem { height: 44px; margin-top: 8px; }
+  .ghost.tall { height: 44px; }
+  .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
+  .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+  .route-info:empty { display: none; }
+  .rstop { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(7,8,12,.75); border: 2px solid #2DD4BF; transition: transform .2s var(--ease), opacity .3s, filter .3s; }
+  .rstop img { width: 18px; height: 18px; }
+  .rstop .l { font-weight: 700; font-size: 11px; }
+  .rstop b { position: absolute; left: -8px; top: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+    background: #2DD4BF; color: #04201C; font: 700 9px/15px "Segoe UI", sans-serif; text-align: center; }
+  .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
+  .rstop.done { opacity: .35; filter: grayscale(1); }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70% { box-shadow: 0 0 0 14px rgba(242,196,109,0); } 100% { box-shadow: 0 0 0 0 rgba(242,196,109,0); } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -260,6 +277,17 @@
       <button class="ghost" id="regDone" title="Claim everything in this region (F9 undoes it)">Mark 100% explored</button>
       <button class="ghost" id="regReset" title="Unclaim everything in this region">Reset</button>
     </div>
+  </section>
+
+  <section>
+    <p class="label" id="routeLabel">Farming route</p>
+    <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" autocomplete="off" spellcheck="false">
+    <select id="routeItem" aria-labelledby="routeLabel"><option value="">Items load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost tall" id="routeGo" disabled title="Plan a short route through the nearest spots (from you, or the middle of the map view)">Show route</button>
+      <button class="ghost tall" id="routeClear" disabled>Clear</button>
+    </div>
+    <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
   </section>
 
   <section>
@@ -491,7 +519,7 @@ function setPlayer(x, y, hd) {
     heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
     w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
   }
-  drawRoute();
+  drawRoute(); drawRouteLine();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
   else if (follow) centerOn(ll(x, y), map.getZoom(), { animate: true, pan: { duration: 0.12, easeLinearity: 1 } });
 }
@@ -536,6 +564,76 @@ function setNearby(list) {
     b.addEventListener("click", () => { setFollow(false); centerOn(ll(m.x, m.y), Math.max(map.getZoom(), iconZoom())); });
     li.append(b); ul.append(li);
   }
+}
+
+// ---------- farming routes: one item's nearest spots in walking order, the next stop highlighted ----------
+const ROUTE_GROUPS = ["Specialties", "Materials", "Ores", "Enemies"];
+let routeItems = [], routeData = null, routeLayer = null;
+function setRouteItems(items, current) {
+  routeItems = items.slice().sort((a, b) => a.name.localeCompare(b.name)); fillRouteItems(current);
+}
+function fillRouteItems(keep) {
+  const sel = $("routeItem"), q = $("routeSearch").value.trim().toLowerCase();
+  keep = String(keep || sel.value);
+  const groups = new Map(ROUTE_GROUPS.map(g => { const og = document.createElement("optgroup"); og.label = g; return [g, og]; }));
+  for (const it of routeItems)  // imported names: Option() sets them as text
+    if (!q || it.name.toLowerCase().includes(q)) groups.get(it.group).append(new Option(`${it.name} · ${it.count}`, it.id));
+  const filled = [...groups.values()].filter(g => g.children.length);
+  sel.replaceChildren(...filled);
+  if (!filled.length) sel.add(new Option(routeItems.length ? "No item matches" : "Items load after the map…", ""));
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  $("routeGo").disabled = !sel.value;
+}
+function routeStop(r, s, i) {
+  const el = document.createElement("div"); el.className = "rstop";
+  const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (r.icon || "");
+  img.onerror = () => {
+    const url = remoteIcon(r.icon);
+    if (url && img.src !== url) { img.src = url; return; }
+    const l = document.createElement("span"); l.className = "l"; l.textContent = (r.name || "?")[0]; img.replaceWith(l);
+  };
+  const n = document.createElement("b"); n.textContent = i + 1;
+  el.append(img, n);
+  if (s.ug) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼"; el.append(u); }
+  return el;
+}
+function setRoute(r, fit) {
+  routeData = r;
+  if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  $("routeClear").disabled = !r;
+  if (!r) { $("routeInfo").textContent = ""; return; }
+  routeLayer = L.layerGroup().addTo(map);
+  routeLayer.done = L.polyline([], { color: "#2DD4BF", weight: 3, opacity: .35, dashArray: "2 8", interactive: false }).addTo(routeLayer);
+  routeLayer.line = L.polyline([], { color: "#2DD4BF", weight: 4, opacity: .9, interactive: false }).addTo(routeLayer);
+  routeLayer.els = r.stops.map((s, i) => {
+    const el = routeStop(r, s, i);
+    L.marker(ll(s.x, s.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false, keyboard: false,
+                             zIndexOffset: 500 }).addTo(routeLayer);
+    return el;
+  });
+  setRouteNext(r.next);
+  if (fit && !map.hasLayer(player)) {  // new route while not tracking: show all of it
+    setFollow(false);
+    map.fitBounds(L.latLngBounds(r.stops.map(s => ll(s.x, s.y))), { paddingTopLeft: [$("routeLabel").closest(".panel").offsetWidth + 48, 32], paddingBottomRight: [32, 32] });
+  }
+}
+function setRouteNext(i) {
+  if (!routeData) return;
+  const r = routeData, n = r.stops.length; r.next = i;
+  routeLayer.els.forEach((el, k) => { el.classList.toggle("done", k < i); el.classList.toggle("next", k === i); });
+  routeLayer.done.setLatLngs(r.stops.slice(0, i + 1).map(s => ll(s.x, s.y)));
+  drawRouteLine();
+  $("routeInfo").textContent = i < n ? `${r.name}: stop ${i + 1} of ${n}` : `${r.name}: all ${n} stops done`;
+}
+function drawRouteLine() {  // from you (when tracked) through the stops still to go
+  if (!routeData) return;
+  const rest = routeData.stops.slice(routeData.next).map(s => ll(s.x, s.y));
+  routeLayer.line.setLatLngs(rest.length && map.hasLayer(player) ? [player.getLatLng(), ...rest] : rest);
+}
+function routeFailed() { $("routeInfo").textContent = "Couldn't load farming data. Check your internet connection."; }
+function viewCentre() {  // middle of the part of the map the panel doesn't cover, in map px
+  const size = map.getSize(), left = $("routeLabel").closest(".panel").offsetWidth + 16;
+  return map.project(map.containerPointToLatLng([(left + size.x) / 2, size.y / 2]), maxZoom);
 }
 
 // ---------- panel ----------
@@ -611,6 +709,14 @@ for (const el of document.querySelectorAll("[data-cat]"))
 $("undo").addEventListener("click", () => bridge.undo());
 $("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
 $("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
+$("routeSearch").addEventListener("input", () => fillRouteItems());
+$("routeItem").addEventListener("change", () => { $("routeGo").disabled = !$("routeItem").value; });
+$("routeGo").addEventListener("click", () => {
+  if (!$("routeItem").value) return;
+  const c = viewCentre(); $("routeInfo").textContent = "Planning route…";
+  bridge.showRoute(+$("routeItem").value, c.x, c.y);
+});
+$("routeClear").addEventListener("click", () => bridge.clearRoute());
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());

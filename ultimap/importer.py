@@ -12,6 +12,7 @@ Endpoints and tile layout were read from the HoYoLAB map page on 2026-12-21:
 - tiles:     {TILES}/{map_id}/{map_version}/{x}_{y}_N{level}.webp, 256 px, N1 = half of total_size (finest level)
 """
 import json
+import time
 import os
 import re
 import urllib.request
@@ -351,3 +352,64 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
         print("  regions skipped:", e)
     say(f"Map ready: {len(markers):,} markers", 1.0)
     return len(markers)
+
+
+# Farming routes: resources that respawn, so they never go in markers.json / claims.
+ROUTE_GROUPS = {10: "Specialties", 60: "Materials", 11: "Ores", 50: "Enemies"}  # top-level label id -> panel group
+ROUTE_MAX_AGE = 7 * 24 * 3600  # re-download a cached list after a week
+
+
+def _cached(path: str):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if time.time() - data.get("time", 0) < ROUTE_MAX_AGE else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Items you can farm on a route: [{id, name, group, parent, count, icon, url}] (children of ROUTE_GROUPS
+    that have pins on this map). Cached in routes/items.json; route_icons() fetches their icons."""
+    path = os.path.join(out, "routes", "items.json")
+    hit = _cached(path)
+    if hit:
+        return hit["items"]
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    items = []
+    for top in api("/v2/map/label/tree", **q)["tree"]:
+        if top["id"] not in ROUTE_GROUPS:
+            continue
+        for c in top.get("children") or []:
+            if c.get("point_count"):
+                items.append({"id": c["id"], "name": c["name"].replace("\xa0", " ").strip(), "group": ROUTE_GROUPS[top["id"]],
+                              "parent": top["id"], "count": c["point_count"], "icon": f"icons/{c['id']}.png",
+                              "url": c.get("icon") or ""})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _write_json(path, {"time": time.time(), "items": items})
+    return items
+
+
+def route_icons(out: str, items: list[dict]) -> int:
+    """icons/<id>.png for route items not on disk yet, like pin icons (failures are fine: urls.json keeps the link)."""
+    return download_icons(out, {i["id"]: i.get("url") for i in items},
+                          [i["id"] for i in items if not os.path.exists(os.path.join(out, i["icon"]))])
+
+
+def route_points(out: str, label_id: int, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Spots of one route item in map px: [{x, y, ug}] (ug: on an underground / other floor).
+    The pin list only answers top-level label ids, so the whole group is fetched and cached in
+    routes/<group>.json, then filtered here."""
+    item = next((i for i in route_items(out, map_id, lang) if i["id"] == int(label_id)), None)
+    if not item:
+        raise KeyError(f"no route item {label_id}")
+    path = os.path.join(out, "routes", f"{item['parent']}.json")
+    hit = _cached(path)
+    if not hit:
+        q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+        info = api("/v3/map/info", **q)["info"]["detail_v2"]
+        pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])), int(bool(p.get("point_group")))]
+               for p in api("/v3/map/point/list", **q, label_ids=item["parent"])["point_list"]]
+        hit = {"time": time.time(), "points": pts}
+        _write_json(path, hit)
+    return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid == int(label_id)]
