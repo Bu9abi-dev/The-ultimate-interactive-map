@@ -30,6 +30,7 @@ from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
+MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
 CATS = ("chests", "oculi", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
@@ -57,8 +58,38 @@ def onedrive_dir() -> str:
     return str(Path(od) / "UltimateMap") if od else ""
 
 
-def map_ready() -> bool:
-    return (DATA / "markers.json").exists() and (DATA / "tiles" / "meta.json").exists()
+def map_dir(map_id: int | None = None) -> Path:
+    """Data folder of a map: Teyvat stays in DATA (older installs), the others in DATA/maps/<id>."""
+    map_id = MAP_ID if map_id is None else map_id
+    return DATA if map_id == 2 else DATA / "maps" / str(map_id)
+
+
+def map_ready(map_id: int | None = None) -> bool:
+    d = map_dir(map_id)
+    return (d / "markers.json").exists() and (d / "tiles" / "meta.json").exists()
+
+
+TRACKERS: dict[int, MinimapTracker] = {}  # built feature indexes, kept so switching maps back is instant
+_build_lock = threading.Lock()
+_building: set[int] = set()
+
+
+def get_tracker(map_id: int, progress=None) -> MinimapTracker:
+    with _build_lock:  # one build at a time: two writers of the same map_features.npz would clash
+        if map_id not in TRACKERS:
+            d = map_dir(map_id)
+            if progress:
+                progress("Loading map image", 0.02)
+            TRACKERS[map_id] = MinimapTracker(cv2.imread(str(d / "map.png")), str(d / "map_features.npz"), progress=progress)
+        return TRACKERS[map_id]
+
+
+def peek_tracker(map_id: int) -> MinimapTracker | None:
+    """Tracker if built; otherwise start building it in the background and return None."""
+    if map_id not in TRACKERS and map_id not in _building:
+        _building.add(map_id)
+        threading.Thread(target=get_tracker, args=(map_id,), daemon=True).start()
+    return TRACKERS.get(map_id)
 
 
 class ImportWorker(QThread):
@@ -66,10 +97,14 @@ class ImportWorker(QThread):
     progress = Signal(str, float)
     failed = Signal(str)
 
+    def __init__(self, map_id: int):
+        super().__init__()
+        self.map_id = map_id
+
     def run(self):
         from .importer import run_import
         try:
-            run_import(str(DATA), progress=lambda s, f: self.progress.emit(s, f))
+            run_import(str(map_dir(self.map_id)), map_id=self.map_id, progress=lambda s, f: self.progress.emit(s, f))
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
             self.failed.emit(str(e))
 
@@ -77,13 +112,14 @@ class ImportWorker(QThread):
 class IndexWorker(QThread):
     """Builds/loads the map feature index off the UI thread and reports progress."""
     progress = Signal(str, float)
-    done = Signal(object)
+    done = Signal(int, object)  # map id, tracker
+
+    def __init__(self, map_id: int):
+        super().__init__()
+        self.map_id = map_id
 
     def run(self):
-        self.progress.emit("Loading map image", 0.02)
-        img = cv2.imread(str(DATA / "map.png"))
-        t = MinimapTracker(img, str(DATA / "map_features.npz"), progress=lambda s, f: self.progress.emit(s, f))
-        self.done.emit(t)
+        self.done.emit(self.map_id, get_tracker(self.map_id, progress=lambda s, f: self.progress.emit(s, f)))
 
 
 class IconWorker(QThread):
@@ -92,7 +128,7 @@ class IconWorker(QThread):
 
     def run(self):
         try:
-            self.done.emit(importer.ensure_icons(str(DATA)))
+            self.done.emit(importer.ensure_icons(str(map_dir()), map_id=MAP_ID))
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
             print("icon refresh failed:", e)
 
@@ -111,9 +147,9 @@ class PointInfo(QObject):
             self.ready.emit(marker_id, self.cache[marker_id])
         elif marker_id.startswith("hoyolab-") and marker_id not in self.busy:
             self.busy.add(marker_id)
-            threading.Thread(target=self._fetch, args=(marker_id,), daemon=True).start()
+            threading.Thread(target=self._fetch, args=(marker_id, MAP_ID), daemon=True).start()
 
-    def _fetch(self, marker_id):
+    def _fetch(self, marker_id, map_id):
         pid = marker_id.removeprefix("hoyolab-")
         d = DATA / "photos"
         try:
@@ -122,7 +158,7 @@ class PointInfo(QObject):
             if meta.exists():
                 info = json.loads(meta.read_text(encoding="utf-8"))
             else:
-                info = importer.point_info(int(pid))
+                info = importer.point_info(int(pid), map_id=map_id)
                 meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
             img = ""
             if info.get("img"):
@@ -149,13 +185,15 @@ class TrackWorker(QThread):
     fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
     lost = Signal()
     preview = Signal(str)  # minimap crop as a JPEG data URL
+    elsewhere = Signal(int)  # the minimap matches another downloaded map: switch to it
 
-    def __init__(self, source, tracker: MinimapTracker):
+    def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
         self.source, self.tracker, self.running = source, tracker, True
+        self.others = list(others)  # other downloaded map ids to try once we've been lost a while
 
     def run(self):
-        n = 0
+        n, lost_since, probe, hits = 0, None, 0, {}
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             frame = self.source.read()
@@ -163,10 +201,23 @@ class TrackWorker(QThread):
                 mm = crop_minimap(frame)
                 f = self.tracker.locate(mm)
                 if f:
+                    lost_since = None
                     hd = heading(mm)
                     self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
                 else:
                     self.lost.emit()
+                    lost_since = lost_since or t0
+                    if self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
+                        mid = self.others[probe % len(self.others)]
+                        probe += 1
+                        t = peek_tracker(mid)
+                        g = t and (t.reset() or t.locate(mm))
+                        prev = hits.get(mid)
+                        # two fixes in a row at the same spot: a single match could be chance
+                        if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
+                            self.elsewhere.emit(mid)
+                            self.running = False
+                        hits[mid] = g
                 n += 1
                 if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
                     jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
@@ -226,6 +277,9 @@ class Bridge(QObject):
 
     @Slot(str)
     def pointInfo(self, marker_id): self.w.info.want(marker_id)
+
+    @Slot(str)
+    def setMap(self, map_id): self.w.switch_map(int(map_id))
 
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
@@ -312,7 +366,7 @@ class ClaimBadge(QWidget):
         self._at = (spot, game_rect)
         path = marker.get("icon")
         if path not in self._icons:
-            pm = QPixmap(str(DATA / path)) if path else QPixmap()
+            pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
             self._icons[path] = pm.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
         pm = self._icons[path]
         if pm.isNull():
@@ -349,7 +403,7 @@ CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "other": 
 def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
     key = (path, size)
     if key not in cache:
-        pm = QPixmap(str(DATA / path)) if path else QPixmap()
+        pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
         cache[key] = pm.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
     return cache[key]
 
@@ -443,6 +497,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Ultimate Interactive Map")
         self.resize(1440, 900)
         self.settings = QSettings("ultimap", "ultimap")
+        global MAP_ID
+        MAP_ID = int(self.settings.value("mapId", 2))
+        if MAP_ID not in importer.MAPS:
+            MAP_ID = 2
+        self.resume_title: str | None = None  # game window to track again after an automatic map switch
+        self.after_load: str | None = None  # toast to show once the reloaded page is up
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
@@ -489,14 +549,42 @@ class MainWindow(QMainWindow):
     # ---------- page setup ----------
     def on_page_ready(self):
         self.js("setKeys", KEY)
+        self.send_maps()
         if map_ready():
             self.load_map()
         else:
             self.start_import()
 
+    def send_maps(self):
+        self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
+
+    def switch_map(self, map_id: int, resume_title: str | None = None):
+        global MAP_ID
+        if map_id == MAP_ID or map_id not in importer.MAPS:
+            return
+        if getattr(self, "import_worker", None) and self.import_worker.isRunning():
+            self.js("toast", "Wait for the map download to finish")
+            self.send_maps()
+            return
+        self.stop()
+        MAP_ID = map_id
+        self.settings.setValue("mapId", map_id)
+        self.resume_title, self.pos, self.card_id = resume_title, None, None
+        self.badge._icons.clear()
+        self.overlay._icons.clear()
+        if map_ready():
+            self.reload_page()
+        else:
+            self.start_import()  # downloads it, then reloads the page onto it
+
+    def on_elsewhere(self, map_id):
+        self.after_load = f"Switched to {importer.MAPS[map_id]}"
+        self.switch_map(map_id, self.title)
+
     def start_import(self):
         self.stop()
-        self.import_worker = ImportWorker()
+        TRACKERS.pop(MAP_ID, None)  # the art may change: re-index
+        self.import_worker = ImportWorker(MAP_ID)
         self.import_worker.progress.connect(lambda s, f: self.js("setProgress", s, f * 0.999))  # 100% = fully ready
         self.import_worker.failed.connect(lambda msg: self.js("importFailed", msg))
         self.import_worker.finished.connect(lambda: map_ready() and self.reload_page())
@@ -508,7 +596,7 @@ class MainWindow(QMainWindow):
 
     def open_db(self):
         backup = str(Path(self.backup_dir) / profile_file(self.profile)) if self.backup_dir else None
-        self.db = MarkerDB(str(DATA / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
+        self.db = MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
         self.undo_stack.clear()
         if self.db.restored:
             self.js("toast", f"Recovered {self.db.restored} claims from your backup folder")
@@ -551,9 +639,9 @@ class MainWindow(QMainWindow):
 
     def load_map(self):
         self.open_db()
-        meta = json.loads((DATA / "tiles" / "meta.json").read_text())
-        meta["tileUrl"] = QUrl.fromLocalFile(str(DATA / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
-        meta["dataUrl"] = QUrl.fromLocalFile(str(DATA)).toString() + "/"
+        meta = json.loads((map_dir() / "tiles" / "meta.json").read_text())
+        meta["tileUrl"] = QUrl.fromLocalFile(str(map_dir() / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
+        meta["dataUrl"] = QUrl.fromLocalFile(str(map_dir())).toString() + "/"
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
         meta["opts"] = self.opts
@@ -562,6 +650,9 @@ class MainWindow(QMainWindow):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
         self.send_profiles()
         self.send_windows()
+        if self.after_load:
+            self.js("toast", self.after_load)
+            self.after_load = None
         self.start_index()
         self.icon_worker = IconWorker()
         self.icon_worker.done.connect(self.on_icons)
@@ -584,15 +675,20 @@ class MainWindow(QMainWindow):
         self.js("setWindows", titles, next((t for t in titles if t in GAME_TITLES), None))
 
     def start_index(self):
-        self.index_worker = IndexWorker()
+        self.index_worker = IndexWorker(MAP_ID)
         self.index_worker.progress.connect(lambda s, f: self.js("setProgress", s, f))
         self.index_worker.done.connect(self.on_indexed)
         self.index_worker.start()
 
-    def on_indexed(self, tracker):
+    def on_indexed(self, map_id, tracker):
+        if map_id != MAP_ID:  # finished after the user switched away
+            return
         self.tracker = tracker
         self.js("setProgress", "Ready", 1.0)
-        if self.pending_source:
+        if self.resume_title:
+            title, self.resume_title = self.resume_title, None
+            self.start_window(title)
+        elif self.pending_source:
             src, self.pending_source = self.pending_source, None
             self.start(src)
 
@@ -623,7 +719,10 @@ class MainWindow(QMainWindow):
             self.js("setStatus", "searching", "Waiting for the map index…")
             return
         self.tracker.reset()
-        self.worker = TrackWorker(source, self.tracker)
+        # auto-switch only follows a game window: a test file stays on the map you picked
+        others = [m for m in importer.MAPS if m != MAP_ID and map_ready(m)] if self.title else []
+        self.worker = TrackWorker(source, self.tracker, others)
+        self.worker.elsewhere.connect(self.on_elsewhere)
         self.worker.fix.connect(self.on_fix)
         self.worker.lost.connect(lambda: self.js("setStatus", "searching", "Looking for you on the map…"))
         self.worker.preview.connect(lambda url: self.js("setPreview", url))

@@ -1,4 +1,4 @@
-"""Download the Teyvat map art and pins from the HoYoLAB interactive map into a data folder.
+"""Download a map's art (Teyvat by default, see MAPS) and pins from the HoYoLAB interactive map into a data folder.
 
 The app runs this itself on first launch; tools/import_hoyolab.py is the command-line way.
 Writes map.png, markers.json, icons/, tiles/. Your claims live elsewhere and are never touched.
@@ -22,6 +22,9 @@ from .tiles import make_tiles
 
 API = "https://sg-public-api-static.hoyolab.com/common/map_user/ys_obc"
 TILES = "https://act-webstatic.hoyoverse.com/map_manage/map"
+# HoYoLAB map ids (from /v1/map/list) -> our names. Each has its own art, labels and pins under the same endpoints.
+MAPS = {2: "Teyvat", 7: "Enkanomiya", 9: "The Chasm: Underground Mines", 34: "Sea of Bygone Eras",
+        36: "Ancient Sacred Mountain", 37: "Temple of Space", 40: "Frost Moon"}
 TILE, LEVEL = 256, 1  # N1 tiles: finest level served
 SCALE = 0.5 ** LEVEL
 EMPTY = (35, 15, 15)

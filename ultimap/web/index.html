@@ -185,6 +185,11 @@
   </div>
 
   <section>
+    <p class="label" id="mapLabel">Map</p>
+    <select id="mapSel" aria-labelledby="mapLabel" title="Other maps download the first time you pick them"></select>
+  </section>
+
+  <section>
     <p class="label" id="srcLabel">Game window</p>
     <div class="row">
       <select id="win" aria-labelledby="srcLabel"></select>
@@ -468,6 +473,9 @@ function setProfiles(p) {
   b.title = p.backup || "Claims are copied there on every change, and recovered from it on a new PC";
   b.classList.toggle("warn", !p.backup);
 }
+function setMaps(m) {
+  const sel = $("mapSel"); sel.replaceChildren(...m.list.map(([id, name]) => new Option(name, id))); sel.value = m.current;
+}
 function setKeys(keys) {
   for (const [k, v] of Object.entries(keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
 }
@@ -502,6 +510,7 @@ $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());
 $("profile").addEventListener("change", e => bridge.setProfile(e.target.value));
+$("mapSel").addEventListener("change", e => bridge.setMap(e.target.value));
 $("newProfile").addEventListener("click", () => bridge.newProfile());
 $("backup").addEventListener("click", () => bridge.chooseBackup());
 $("import").addEventListener("click", () => bridge.importClaims());

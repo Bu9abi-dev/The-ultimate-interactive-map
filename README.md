@@ -17,6 +17,7 @@ It only looks at the game's picture (like OBS does) and draws in its own separat
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
+- **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - Overlays hide automatically when you alt-tab away from the game.
 
 ## Status
@@ -29,7 +30,7 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 2. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*.
 3. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
 
-The map data goes to `%LOCALAPPDATA%\UltimateMap\data`; your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
+The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
 
 ## Run from source
 
@@ -68,6 +69,8 @@ Get the real Teyvat map and pins from HoYoLAB (public data, no login needed; abo
 ```bat
 python tools\import_hoyolab.py              :: chests (13) + oculi and other special items (4)
 python tools\import_hoyolab.py --labels 13,4,1   :: also waypoints
+python tools\import_hoyolab.py --map 7      :: another map: 7 Enkanomiya, 9 The Chasm: Underground Mines, 34 Sea of Bygone Eras,
+                                            :: 36 Ancient Sacred Mountain, 37 Temple of Space, 40 Frost Moon (goes to data\maps\<id>)
 ```
 
 This data belongs to HoYoverse. It stays in your `data/` folder; don't redistribute it.
