@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultimate Interactive Map</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+  :root {
+    --bg: #0F0F23; --card: #1E1C35; --fg: #E2E8F0; --muted: #94A3B8;
+    --primary: #7C3AED; --accent: #F43F5E; --ok: #22C55E;
+  }
+  html, body, #map { height: 100%; margin: 0; background: var(--bg); }
+  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--fg); }
+  .player { width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+            border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(244,63,94,.35); }
+  .pin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #0F0F23; cursor: pointer; }
+  .pin.claimed { opacity: .3; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--fg); }
+  .leaflet-popup-content button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px;
+            background: var(--primary); color: #fff; font: inherit; cursor: pointer; }
+  .leaflet-popup-content button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #status { position: absolute; z-index: 1000; left: 12px; bottom: 12px; padding: 6px 10px;
+            border-radius: 6px; background: rgba(30,28,53,.9); color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Interactive map"></div>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<script src="vendor/leaflet.js"></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>
+// Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
+let map, maxZoom, follow = true, player, pins = {}, bridge;
+const TYPE_COLORS = {};
+const PALETTE = ["#F59E0B", "#22D3EE", "#A78BFA", "#34D399", "#F472B6", "#FACC15", "#60A5FA", "#FB923C"];
+const color = t => TYPE_COLORS[t] ??= PALETTE[Object.keys(TYPE_COLORS).length % PALETTE.length];
+const ll = (x, y) => map.unproject([x, y], maxZoom);
+
+function init(cfg) {  // cfg: {width, height, maxZoom, tileUrl}
+  maxZoom = cfg.maxZoom;
+  map = L.map("map", { crs: L.CRS.Simple, doubleClickZoom: false, minZoom: 0, maxZoom: maxZoom + 2, zoomSnap: 0.5 });
+  const bounds = L.latLngBounds(ll(0, cfg.height), ll(cfg.width, 0));
+  L.tileLayer(cfg.tileUrl, { bounds, maxNativeZoom: maxZoom, noWrap: true }).addTo(map);
+  map.fitBounds(bounds);
+  map.on("dragstart", () => { follow = false; setStatus("Free look. Press the follow key or double-click to re-centre."); });
+  map.on("dblclick", recenter);
+  player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="player"></div>', iconSize: [18, 18] }),
+                                keyboard: false, interactive: false });
+}
+
+function setMarkers(list, claimed) {
+  const done = new Set(claimed);
+  for (const m of list) {
+    const html = `<div class="pin${done.has(m.id) ? " claimed" : ""}" style="background:${color(m.type)}"></div>`;
+    pins[m.id] = L.marker(ll(m.x, m.y), { icon: L.divIcon({ className: "", html, iconSize: [14, 14] }), title: m.type })
+      .bindPopup(() => {
+        const div = document.createElement("div");
+        const label = document.createElement("div");
+        label.textContent = m.type + (m.note ? " · " + m.note : "");  // marker text is imported data: never innerHTML it
+        const btn = document.createElement("button");
+        const isDone = pins[m.id].getElement()?.firstChild.classList.contains("claimed");
+        btn.textContent = isDone ? "Mark unclaimed" : "Claim";
+        btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
+        div.append(label, btn);
+        return div;
+      })
+      .addTo(map);
+  }
+}
+
+function setClaimed(id, claimed) {
+  pins[id]?.getElement()?.firstChild.classList.toggle("claimed", claimed);
+}
+
+function setPlayer(x, y) {
+  if (!map.hasLayer(player)) player.addTo(map);
+  player.setLatLng(ll(x, y));
+  if (follow) map.panTo(ll(x, y), { animate: true, duration: 0.25 });
+}
+
+function recenter() { follow = true; setStatus(""); }
+function setStatus(t) { const el = document.getElementById("status"); el.textContent = t; el.hidden = !t; }
+
+new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
+</script>
+</body>
+</html>
