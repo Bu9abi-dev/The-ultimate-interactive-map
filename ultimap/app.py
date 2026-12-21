@@ -19,7 +19,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
-from .capture import GAME_TITLES, FileSource, WindowSource, is_foreground, list_windows, window_rect
+from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
 from .markers import MarkerDB, category
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap
 
@@ -400,16 +400,17 @@ class MainWindow(QMainWindow):
             self.start(FileSource(path))
 
     def start_window(self, title):
+        if not find_window(title):
+            self.js("setStatus", "error", f"Can't find “{title}”. Open the game, then press Start.")
+            return
         try:
             src = WindowSource(title)
-        except Exception as e:  # capture can fail if the window closed or WGC is unsupported
-            hint = "Open the game window (it can't be minimised), then press Start." if "GraphicsCaptureItem" in str(e) else str(e)
-            self.js("setStatus", "error", f"Can't capture “{title}”. {hint}")
-            return
+        except Exception as e:  # Windows can refuse Graphics Capture; copy the screen instead
+            print("Graphics Capture failed, using screen copy:", e)
+            src = ScreenSource(title)
+            self.js("toast", "Using screen copy: keep the game visible while tracking (no alt-tab).")
         self.title = title
         self.start(src)
-        if src.screen_mode:
-            self.js("toast", "Windows blocked window capture, so reading the screen instead. Keep the game visible (no alt-tab).")
 
     def start(self, source):
         self.stop()
