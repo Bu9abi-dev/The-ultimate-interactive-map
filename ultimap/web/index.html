@@ -240,6 +240,7 @@ let markers = [], byId = new Map(), claimed = new Set(), pins = new Map(), nearI
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
+const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = t => /chest/i.test(t) ? "chests" : /culus/i.test(t) ? "oculi" : "other";  // same rule as markers.category
 const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", other: "#A78BFA" };
 const CAT = t => COLORS[catOf(t)];
@@ -262,7 +263,7 @@ function init(c) {
   setOpts(c.opts);
 }
 
-// ---------- markers: canvas dots zoomed out, real icons (only those in view) zoomed in ----------
+// ---------- markers: none on the world view, canvas dots per area, real icons (only those in view) zoomed in ----------
 function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   if (dots) map.removeLayer(dots);
@@ -287,8 +288,8 @@ function pinIcon(m) {
 
 function drawPins() {
   if (!map || !markers.length) return;
-  const showIcons = map.getZoom() >= iconZoom();
-  if (showIcons === map.hasLayer(dots)) showIcons ? map.removeLayer(dots) : map.addLayer(dots);
+  const z = map.getZoom(), showIcons = z >= iconZoom(), showDots = !showIcons && z >= dotZoom();
+  if (showDots !== map.hasLayer(dots)) showDots ? map.addLayer(dots) : map.removeLayer(dots);
   const view = map.getBounds().pad(0.3);
   for (const m of markers) {
     const want = showIcons && shown(m) && view.contains(ll(m.x, m.y)), pin = pins.get(m.id);
