@@ -8,6 +8,7 @@ import base64
 import json
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
+
+from . import importer
 
 from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
 from .markers import MarkerDB, category
@@ -67,6 +70,65 @@ class IndexWorker(QThread):
         img = cv2.imread(str(DATA / "map.png"))
         t = MinimapTracker(img, str(DATA / "map_features.npz"), progress=lambda s, f: self.progress.emit(s, f))
         self.done.emit(t)
+
+
+class IconWorker(QThread):
+    """Fetches pin icons an earlier import missed, so pins stop showing letters. Silent on failure."""
+    done = Signal(int)
+
+    def run(self):
+        try:
+            self.done.emit(importer.ensure_icons(str(DATA)))
+        except Exception as e:  # offline, host refused...: letters stay, try again next launch
+            print("icon refresh failed:", e)
+
+
+class PointInfo(QObject):
+    """Where-exactly hint + photo per HoYoLAB pin, fetched once off the UI thread and cached in DATA/photos."""
+    ready = Signal(str, dict)  # marker id, {"content": str, "img": local path or ""}
+
+    def __init__(self):
+        super().__init__()
+        self.cache: dict[str, dict] = {}
+        self.busy: set[str] = set()
+
+    def want(self, marker_id: str):
+        if marker_id in self.cache:
+            self.ready.emit(marker_id, self.cache[marker_id])
+        elif marker_id.startswith("hoyolab-") and marker_id not in self.busy:
+            self.busy.add(marker_id)
+            threading.Thread(target=self._fetch, args=(marker_id,), daemon=True).start()
+
+    def _fetch(self, marker_id):
+        pid = marker_id.removeprefix("hoyolab-")
+        d = DATA / "photos"
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            meta = d / f"{pid}.json"
+            if meta.exists():
+                info = json.loads(meta.read_text(encoding="utf-8"))
+            else:
+                info = importer.point_info(int(pid))
+                meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+            img = ""
+            if info.get("img"):
+                ext = Path(info["img"].split("?")[0]).suffix.lower()
+                path = d / (pid + (ext if ext in (".png", ".jpg", ".jpeg", ".webp") else ".png"))
+                if not path.exists():
+                    try:
+                        data = importer.get(info["img"])
+                        if data:
+                            path.write_bytes(data)
+                    except OSError as e:  # photo host unreachable: hint text alone still helps
+                        print(f"photo {pid} skipped: {e}")
+                img = str(path) if path.exists() else ""
+            out = {"content": info.get("content") or "", "img": img}
+            self.cache[marker_id] = out
+            self.ready.emit(marker_id, out)
+        except Exception as e:  # nice-to-have: never break tracking over it
+            print(f"point info {pid} failed: {e}")
+        finally:
+            self.busy.discard(marker_id)
 
 
 class TrackWorker(QThread):
@@ -139,6 +201,9 @@ class Bridge(QObject):
     @Slot()
     def importClaims(self): self.w.import_claims()
 
+    @Slot(str)
+    def pointInfo(self, marker_id): self.w.info.want(marker_id)
+
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
 # the x is measured from, so the spot stays put on ultrawide screens.
@@ -152,8 +217,11 @@ BADGE_SPOTS = {
 
 
 class ClaimBadge(QWidget):
-    """Small round icon over the game when a claimable marker is near. Never takes focus or clicks."""
+    """Small round icon over the game when a claimable marker is near, plus its photo and hint once
+    fetched. Never takes focus or clicks."""
     SIZE = 64
+    PHOTO = (240, 135)
+    BOX = "background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
 
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
@@ -168,17 +236,57 @@ class ClaimBadge(QWidget):
         self.icon.setAlignment(Qt.AlignCenter)
         self.key = QLabel(KEY["claim"])
         self.key.setAlignment(Qt.AlignCenter)
-        self.key.setStyleSheet("background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
-                               "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
-        lay.addWidget(self.icon, 0, Qt.AlignHCenter)
-        lay.addWidget(self.key, 0, Qt.AlignHCenter)
+        self.key.setStyleSheet(self.BOX + "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
+        self.photo = QLabel()
+        self.photo.setFixedSize(*self.PHOTO)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet(self.BOX + "font: 12px 'Segoe UI'; padding: 4px 8px;")
+        for w in (self.icon, self.key, self.photo, self.hint):
+            lay.addWidget(w, 0, Qt.AlignHCenter)
+        self.photo.hide()
+        self.hint.hide()
         self._icons: dict[str, QPixmap] = {}
+        self.marker_id = None
+        self._at = (None, None)  # spot, game rect of the last show, to re-place after the photo arrives
+
+    def set_info(self, info: dict):
+        pm = QPixmap(info["img"]) if info.get("img") else QPixmap()
+        if not pm.isNull():  # crop to fill, then round the corners
+            w, h = self.PHOTO
+            pm = pm.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            pm = pm.copy((pm.width() - w) // 2, (pm.height() - h) // 2, w, h)
+            out = QPixmap(w, h)
+            out.fill(Qt.transparent)
+            p = QPainter(out)
+            p.setRenderHint(QPainter.Antialiasing)
+            clip = QPainterPath()
+            clip.addRoundedRect(QRectF(0, 0, w, h), 10, 10)
+            p.setClipPath(clip)
+            p.drawPixmap(0, 0, pm)
+            p.end()
+            self.photo.setPixmap(out)
+        self.photo.setVisible(not pm.isNull())
+        self.hint.setText(info.get("content") or "")
+        # wrapped labels don't report their height to the layout: size it ourselves, ≤ photo width
+        w = min(self.PHOTO[0], self.hint.sizeHint().width())
+        self.hint.setFixedSize(w, self.hint.heightForWidth(w))
+        self.hint.setVisible(bool(info.get("content")))
+        self.adjustSize()
+        self.move(*self._pos(*self._at))
 
     def _style(self, border: str):
         self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
                                 f"border-radius: {self.SIZE // 2}px;")
 
-    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False):
+    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False) -> bool:
+        """Returns True when this is a different marker than the one shown before."""
+        new = marker.get("id") != self.marker_id
+        if new:
+            self.marker_id = marker.get("id")
+            self.photo.hide()
+            self.hint.hide()
+        self._at = (spot, game_rect)
         path = marker.get("icon")
         if path not in self._icons:
             pm = QPixmap(str(DATA / path)) if path else QPixmap()
@@ -193,6 +301,7 @@ class ClaimBadge(QWidget):
         self.adjustSize()
         self.move(*self._pos(spot, game_rect))
         self.show()
+        return new
 
     def _pos(self, spot, game_rect):
         screen = QGuiApplication.primaryScreen()
@@ -205,7 +314,10 @@ class ClaimBadge(QWidget):
         anchor, x, y = BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
         s = gh / 1080
         cx = {"left": x * s, "center": gw / 2 + (x - 960) * s, "right": gw - (1920 - x) * s}[anchor]
-        return int(gx + cx - self.width() / 2), int(gy + y * s - self.SIZE / 2)
+        # keep the whole badge (photo and hint included) on the game screen
+        left = min(max(gx + cx - self.width() / 2, gx), gx + gw - self.width())
+        top = min(max(gy + y * s - self.SIZE / 2, gy), gy + gh - self.height())
+        return int(left), int(top)
 
 
 CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "other": QColor("#A78BFA")}
@@ -324,6 +436,8 @@ class MainWindow(QMainWindow):
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
+        self.info = PointInfo()
+        self.info.ready.connect(self.on_point_info)
 
         self.view = QWebEngineView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
@@ -375,6 +489,21 @@ class MainWindow(QMainWindow):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
         self.send_windows()
         self.start_index()
+        self.icon_worker = IconWorker()
+        self.icon_worker.done.connect(self.on_icons)
+        self.icon_worker.start()
+
+    def on_icons(self, fetched):
+        if fetched and self.db:
+            self.badge._icons.clear()
+            self.overlay._icons.clear()
+            self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+
+    def on_point_info(self, marker_id, info):
+        if self.badge.marker_id == marker_id:  # still the marker it was fetched for
+            self.badge.set_info(info)
+        img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
+        self.js("setPointInfo", marker_id, {"content": info["content"], "img": img})
 
     def send_windows(self):
         titles = list_windows()
@@ -456,7 +585,8 @@ class MainWindow(QMainWindow):
         rect = self.title and window_rect(self.title)
         in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
         if close and self.opts["explore"] and in_game:
-            self.badge.show_marker(close, self.opts["spot"], rect)
+            if self.badge.show_marker(close, self.opts["spot"], rect):
+                self.info.want(close["id"])
         else:
             self.badge.hide()
         if self.opts["overlay"] and self.worker and in_game:
