@@ -21,8 +21,13 @@ jobs:
         run: pip install -r requirements.txt pyinstaller pytest
       - name: Test
         run: python -m pytest -q
+      - name: Stamp version
+        shell: pwsh
+        run: Set-Content ultimap\version.py 'VERSION = "0.1.${{ github.run_number }}"'
+      # No --uac-admin: the app runs as a normal user. It offers "Restart as administrator" itself, only
+      # needed for hotkeys while the (elevated) game has focus.
       - name: Build exe
-        run: pyinstaller --noconfirm --windowed --uac-admin --name UltimateMap --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+        run: pyinstaller --noconfirm --windowed --name UltimateMap --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
       - name: Zip
         shell: pwsh
         run: |
@@ -33,6 +38,36 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.${{ github.run_number }} installer\UltimateMap.iss
+      - name: Checksums
+        shell: pwsh
+        run: |
+          # SHA256SUMS.txt (sha256sum format) goes up with the release; the hashes also go in its notes.
+          $sums = @(); $rows = @()
+          foreach ($f in Get-ChildItem out -File | Sort-Object Name) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            $sums += "$h  $($f.Name)"
+            $rows += "| ``$($f.Name)`` | ``$h`` | [VirusTotal](https://www.virustotal.com/gui/file/$h) |"
+          }
+          [IO.File]::WriteAllLines((Join-Path $PWD 'out\SHA256SUMS.txt'), [string[]]$sums)
+          New-Item -ItemType Directory -Force notes | Out-Null
+          $body = @(
+            '**Install:** download `UltimateMap-Setup.exe` and run it. It installs for your user only, no administrator needed.',
+            '**Portable:** unzip `UltimateMap-portable.zip`, run `UltimateMap.exe`.',
+            'First launch downloads the map (a few minutes). Claims live in `%APPDATA%\UltimateMap`.',
+            '',
+            '**Windows SmartScreen** may warn because the app is not code-signed yet (new publisher): *More info*, then *Run anyway*. Check the download first:',
+            '',
+            '| File | SHA256 | |',
+            '|---|---|---|'
+          ) + $rows + @(
+            '',
+            'In PowerShell: `Get-FileHash .\UltimateMap-Setup.exe` and compare with the table (also in `SHA256SUMS.txt`).',
+            'The VirusTotal links open the report for that exact file once anyone has uploaded it there; if it says "not found", upload the file yourself to scan it.',
+            '',
+            'What the app touches (screen only, no game memory, no input sent, network only to HoYoLAB): see the [README](https://github.com/${{ github.repository }}#what-this-app-touches).'
+          )
+          [IO.File]::WriteAllLines((Join-Path $PWD 'notes\body.md'), [string[]]$body)
+          Get-Content out\SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: UltimateMap
@@ -44,8 +79,5 @@ jobs:
           tag_name: v0.1.${{ github.run_number }}
           name: Ultimate Map 0.1.${{ github.run_number }}
           make_latest: true
-          body: |
-            **Install:** download `UltimateMap-Setup.exe` and run it. Windows SmartScreen may warn (unsigned app): More info, Run anyway.
-            **Portable:** unzip `UltimateMap-portable.zip`, run `UltimateMap.exe`.
-            First launch downloads the map (~a few minutes). Claims live in `%APPDATA%\UltimateMap`.
+          body_path: notes/body.md
           files: out/*

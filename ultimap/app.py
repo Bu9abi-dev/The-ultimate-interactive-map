@@ -16,7 +16,7 @@ from pathlib import Path
 
 import cv2
 from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, Q
 
 from . import i18n, importer
 from .i18n import msg, tr
+from .version import VERSION
 
 from .capture import GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows, window_rect
 from .markers import AutoCollect, MarkerDB, category
@@ -36,6 +37,35 @@ MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from set
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
 CATS = ("chests", "oculi", "puzzles", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
+REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
+LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
+
+
+def is_admin() -> bool:
+    """True when this process runs elevated (Windows). Genshin runs elevated, and Windows keeps keyboard
+    hooks of normal apps from seeing keys while an elevated window has focus, so F6-F10 need this."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (AttributeError, OSError):
+        return False
+
+
+def relaunch_as_admin() -> bool:
+    """Start a second copy of the app elevated (UAC prompt) with the same arguments. True if it started."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    import subprocess
+    if getattr(sys, "frozen", False):  # the installed exe
+        exe, args = sys.executable, sys.argv[1:]
+    else:  # from source: python run.py ... or python -m ultimap.app ...
+        exe, script = sys.executable, os.path.abspath(sys.argv[0])
+        args = (["-m", "ultimap.app"] if Path(script) == Path(__file__).resolve() else [script]) + sys.argv[1:]
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, subprocess.list2cmdline(args), os.getcwd(), 1)
+    return rc > 32  # <= 32: an error, e.g. the UAC prompt was declined
 
 
 def claims_dir() -> Path:
@@ -362,6 +392,18 @@ class Bridge(QObject):
     @Slot(str)
     def setLang(self, code): self.w.set_lang(code)
 
+    @Slot(str)
+    def claim(self, marker_id): self.w.claim_from_panel(marker_id)
+
+    @Slot()
+    def restartAsAdmin(self): self.w.restart_as_admin()
+
+    @Slot()
+    def hideAdminNotice(self): self.w.settings.setValue("adminNoticeHidden", "true")
+
+    @Slot(str)
+    def openLink(self, name): self.w.open_link(name)
+
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
 # the x is measured from, so the spot stays put on ultrawide screens.
@@ -647,6 +689,7 @@ class MainWindow(QMainWindow):
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
         self.hotkeys_ok = self.hotkeys.start()
+        self.admin = is_admin()
 
     def js(self, fn: str, *args):
         self.view.page().runJavaScript(f"{fn}({', '.join(json.dumps(a) for a in args)})")
@@ -694,11 +737,28 @@ class MainWindow(QMainWindow):
     # ---------- page setup ----------
     def on_page_ready(self):
         self.js("setKeys", KEY)
+        self.send_about()
         self.send_maps()
         if map_ready():
             self.load_map()
         else:
             self.start_import()
+
+    def send_about(self):
+        """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
+        when not elevated (the game always is), unless you've hidden it."""
+        notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice})
+
+    def restart_as_admin(self):
+        if relaunch_as_admin():
+            self.close()  # claims are saved on every change; the elevated copy takes over
+        else:
+            self.js("toast", msg("admin.failed"))
+
+    def open_link(self, name):
+        if name in LINKS:  # only our fixed links, never a URL from the page
+            QDesktopServices.openUrl(QUrl(LINKS[name]))
 
     def send_maps(self):
         self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
@@ -1106,6 +1166,15 @@ class MainWindow(QMainWindow):
             self.undo_stack = (self.undo_stack + [marker_id])[-50:]
         self.js("setClaimed", marker_id, claimed)
         self.update_nearby()
+
+    def claim_from_panel(self, marker_id):
+        """The Claim button in the Nearby list: same as F8, for when hotkeys can't reach the game."""
+        if not self.db or marker_id in self.db.claimed:
+            return
+        m = next((m for m, _ in self.nearby if m["id"] == marker_id), None)
+        self.set_claimed(marker_id, True)
+        if m:
+            self.js("toastUndo", msg("msg.claimed", type=m["type"]))
 
     def undo_claim(self):
         if self.undo_stack:
