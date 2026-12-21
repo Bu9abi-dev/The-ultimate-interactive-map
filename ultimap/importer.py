@@ -103,6 +103,14 @@ def label_tree(q: dict) -> tuple[dict, dict]:
 def download_icons(out: str, icons: dict, label_ids) -> int:
     """Saves icons/<id>.png for each label id; returns how many were written."""
     os.makedirs(os.path.join(out, "icons"), exist_ok=True)
+    urls_path = os.path.join(out, "icons", "urls.json")
+    try:
+        with open(urls_path, encoding="utf-8") as f:
+            urls = json.load(f)
+    except (OSError, ValueError):
+        urls = {}
+    urls.update({str(lid): icons[lid] for lid in label_ids if icons.get(lid)})
+    _write_json(urls_path, urls)  # the app's page loads these directly if a download below fails
     n = 0
     for lid in label_ids:
         try:
@@ -221,7 +229,71 @@ def point_info(point_id: int, lang: str = "en-us", map_id: int = 2) -> dict:
     return {"content": (info.get("content") or "").strip(), "img": info.get("img") or ""}
 
 
-def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int = 2, progress=None):
+PUZZLES = "186"  # HoYoLAB's "Puzzle Chest" group: shrines, seelies, monuments, puzzles
+
+
+def point_marker(info: dict, names: dict, p: dict, group: str) -> dict:
+    x, y = to_map_px(info, p["x_pos"], p["y_pos"])
+    m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])),
+         "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
+    if group == PUZZLES:
+        m["cat"] = "puzzles"  # e.g. "Sealed Chest" is a puzzle here, not a plain chest
+    return m
+
+
+def ensure_puzzles(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Older imports had no puzzles: add them to markers.json. Returns how many were added."""
+    path = os.path.join(out, "markers.json")
+    with open(path, encoding="utf-8") as f:
+        markers = json.load(f)
+    if any(m.get("cat") == "puzzles" for m in markers):
+        return 0
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    info = api("/v3/map/info", **q)["info"]["detail_v2"]
+    names, _ = label_tree(q)
+    have = {m["id"] for m in markers}
+    new = [m for m in (point_marker(info, names, p, PUZZLES)
+                       for p in api("/v3/map/point/list", **q, label_ids=PUZZLES)["point_list"]) if m["id"] not in have]
+    if not new:
+        return 0
+    _write_json(path, markers + new)
+    stale = os.path.join(out, "floors.json")
+    if os.path.exists(stale):
+        os.remove(stale)  # so ensure_floors re-tags, now including the puzzles (images already on disk stay)
+    return len(new)
+
+
+def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
+    """Tag markers with their nation ("area") and in-game region (HoYoLAB map anchor), so a whole
+    region can be marked 100% explored. Writes regions.json. Returns markers tagged (0 if done before)."""
+    path = os.path.join(out, "markers.json")
+    with open(path, encoding="utf-8") as f:
+        markers = json.load(f)
+    if os.path.exists(os.path.join(out, "regions.json")) and all("area" in m for m in markers):
+        return 0
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    info = api("/v3/map/info", **q)["info"]["detail_v2"]
+    areas = {a["id"]: a["name"] for a in api("/v1/map/get_area_pageLabel", **q)["list"]}
+    regions = []
+    for a in api("/v1/map/map_anchor/list", **q)["list"]:
+        (x0, y0), (x1, y1) = to_map_px(info, a["l_x"], a["l_y"]), to_map_px(info, a["r_x"], a["r_y"])
+        regions.append({"name": a["name"].replace("\xa0", " "), "area": areas.get(a.get("area_id"), ""),
+                        "x0": min(x0, x1), "y0": min(y0, y1), "x1": max(x0, x1), "y1": max(y0, y1)})
+    area_of = {}
+    for p in api("/v3/map/point/list", **q, label_ids="13,4,186")["point_list"]:  # top-level groups only
+        area_of[f"hoyolab-{p['id']}"] = areas.get(p.get("area_id"), "")
+    for m in markers:
+        m["area"] = area_of.get(m["id"], "")
+        r = next((r for r in regions if r["x0"] <= m["x"] <= r["x1"] and r["y0"] <= m["y"] <= r["y1"]
+                  and (not m["area"] or not r["area"] or r["area"] == m["area"])), None)
+        m["area"] = m["area"] or (r and r["area"]) or MAPS.get(map_id, "")
+        m["region"] = r["name"] if r else ""
+    _write_json(os.path.join(out, "regions.json"), regions)
+    _write_json(path, markers)
+    return len(markers)
+
+
+def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: int = 2, progress=None):
     """progress(stage: str, fraction: float) for a UI; defaults to printing."""
     say = progress or (lambda stage, frac: print(f"[{frac:4.0%}] {stage}", flush=True))
     os.makedirs(out, exist_ok=True)
@@ -237,8 +309,7 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
         say(f"Downloading pins: {names.get(int(lid), lid)}", 0.03)
         for p in api("/v3/map/point/list", **q, label_ids=lid.strip())["point_list"]:
             x, y = to_map_px(info, p["x_pos"], p["y_pos"])
-            m = {"id": f"hoyolab-{p['id']}", "type": names.get(p["label_id"], str(p["label_id"])),
-                 "icon": f"icons/{p['label_id']}.png", "x": round(x, 1), "y": round(y, 1)}
+            m = point_marker(info, names, p, lid.strip())
             if p.get("point_group"):
                 m["note"] = UNDERGROUND_NOTE  # replaced by the floor's name below when HoYoLAB has it
                 on_floor[p["id"]] = p["point_group"].get("floor_id")
@@ -273,5 +344,10 @@ def run_import(out: str, labels: str = "13,4", lang: str = "en-us", map_id: int 
     # markers.json last: its presence (with tiles/meta.json) means the import finished
     with open(os.path.join(out, "markers.json"), "w", encoding="utf-8") as f:
         json.dump(markers, f, ensure_ascii=False)
+    try:
+        say("Sorting pins into regions", 0.98)
+        ensure_regions(out, lang, map_id)
+    except Exception as e:  # optional: retried on next launch
+        print("  regions skipped:", e)
     say(f"Map ready: {len(markers):,} markers", 1.0)
     return len(markers)

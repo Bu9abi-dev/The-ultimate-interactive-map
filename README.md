@@ -107,3 +107,15 @@ python -m pytest -q
 
 - [cvAutoTrack](https://github.com/GengGode/cvAutoTrack) (MIT): C++ DLL doing minimap tracking, used by the Kongying Tavern map client.
 - Yiome Travel Guide (Overwolf): position tracking with an Alt+C collect shortcut.
+
+## Inspiration and prior art
+
+Credit to the projects that showed this was possible and shaped the idea:
+
+- [Teyvat GPS](https://teyvatgps.com) for the "map that follows you" experience.
+- [cvAutoTrack](https://github.com/GengGode/cvAutoTrack) (MIT) and the Kongying Tavern map, for minimap-based position tracking.
+- Yiome Travel Guide, for the in-game exploration companion idea.
+- [HoYoLAB Interactive Map](https://act.hoyolab.com/ys/app/interactive-map/) by HoYoverse, the source of the map art, pins, hints and photos this app downloads.
+
+Credit only: this project isn't affiliated with or endorsed by any of them.
+

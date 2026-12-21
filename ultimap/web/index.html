@@ -145,6 +145,9 @@
   .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .spot figcaption:empty { display: none; }
   .link.warn { color: var(--gold); }
+  .ghost { flex: 1; height: 36px; border-radius: 10px; border: 1px solid var(--line-hi); background: transparent; color: inherit;
+    font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s; }
+  .ghost:hover { background: rgba(255,255,255,.06); border-color: var(--gold); }
   .popup .info:empty { display: none; }
   .popup .info { margin-bottom: 10px; max-width: 260px; }
   .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
@@ -243,10 +246,20 @@
     <div class="chips" role="group" aria-labelledby="showLabel">
       <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i>Chests</button>
       <button class="chip" data-cat="oculi" style="--c:#4FD1C5"><i></i>Oculi</button>
+      <button class="chip" data-cat="puzzles" style="--c:#F472B6"><i></i>Puzzles</button>
       <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i>Other</button>
     </div>
     <label class="switch" style="margin-top:8px"><span>Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
     <label class="switch"><span>Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
+  </section>
+
+  <section>
+    <p class="label" id="regLabel">Regions</p>
+    <select id="region" aria-labelledby="regLabel"><option value="">Regions load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="regDone" title="Claim everything in this region (F9 undoes it)">Mark 100% explored</button>
+      <button class="ghost" id="regReset" title="Unclaim everything in this region">Reset</button>
+    </div>
   </section>
 
   <section>
@@ -284,10 +297,10 @@ const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
-const catOf = t => /chest/i.test(t) ? "chests" : /culus/i.test(t) ? "oculi" : "other";  // same rule as markers.category
-const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", other: "#A78BFA" };
-const CAT = t => COLORS[catOf(t)];
-const shown = m => cfg.opts[catOf(m.type)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
+const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
+const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA" };
+const CAT = m => COLORS[catOf(m)];
+const shown = m => cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
 
 function init(c) {
   cfg = c; maxZoom = c.maxZoom;
@@ -315,8 +328,8 @@ function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   if (dots) map.removeLayer(dots);
   dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), m.floorId  // underground: hollow ring
-    ? { radius: 3, weight: 1.5, color: CAT(m.type), fillColor: "#07080C", interactive: false }
-    : { radius: 3, stroke: false, fillColor: CAT(m.type), interactive: false })));
+    ? { radius: 3, weight: 1.5, color: CAT(m), fillColor: "#07080C", interactive: false }
+    : { radius: 3, stroke: false, fillColor: CAT(m), interactive: false })));
   for (const p of pins.values()) map.removeLayer(p);
   pins.clear(); styleDots(); drawPins(); updateCount();
 }
@@ -325,12 +338,23 @@ function styleDots() {
   dots.getLayers().forEach((d, i) => { const m = markers[i], o = shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0; d.setStyle({ fillOpacity: o, opacity: o }); });
 }
 
+const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && (cfg.iconUrls || {})[id[1]]; };
+
+function setIconUrls(u) {
+  const had = Object.keys(cfg.iconUrls || {}).length; cfg.iconUrls = u;
+  if (!had && Object.keys(u).length && markers.length) { for (const p of pins.values()) map.removeLayer(p); pins.clear(); drawPins(); }
+}
+
 function pinIcon(m) {
   const el = document.createElement("div");
   el.className = "pin" + (claimed.has(m.id) ? " claimed" : "") + (nearIds.has(m.id) ? " near" : "");
-  el.style.borderColor = CAT(m.type);
+  el.style.borderColor = CAT(m);
   const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (m.icon || "");
-  img.onerror = () => { const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s); };
+  img.onerror = () => {
+    const url = remoteIcon(m.icon);
+    if (url && img.src !== url) { img.src = url; return; }  // icon download failed: load it straight from HoYoLAB
+    const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s);
+  };
   el.append(img);
   if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); el.append(u); }
   return L.divIcon({ className: "", html: el, iconSize: [30, 30] });
@@ -434,6 +458,27 @@ function updateCount() {
   const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
   $("claimedText").textContent = `${c.toLocaleString()} of ${n.toLocaleString()} claimed`;
   $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
+  updateRegions();
+}
+
+// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
+function updateRegions() {
+  const sel = $("region"), keep = sel.value, by = new Map();
+  for (const m of markers) {
+    if (m.area === undefined) continue;
+    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
+    r.n++; r.c += claimed.has(m.id); by.set(k, r);
+  }
+  if (!by.size) return;
+  const groups = new Map();
+  for (const [k, r] of [...by].sort()) {
+    const [area, region] = k.split("|");
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || "Other"; groups.set(area, g); }
+    const pct = Math.floor(100 * r.c / r.n);
+    groups.get(area).append(new Option(`${region || "Elsewhere"} · ${pct}% (${r.c}/${r.n})`, k));
+  }
+  sel.replaceChildren(...groups.values());
+  if (keep && by.has(keep)) sel.value = keep;
 }
 
 // ---------- player ----------
@@ -479,7 +524,7 @@ function setNearby(list) {
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button");
     const ic = document.createElement("span"); ic.className = "ic";
-    if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => im.remove(); ic.append(im); }
+    if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => { const url = remoteIcon(n.icon); if (url && im.src !== url) im.src = url; else im.remove(); }; ic.append(im); }
     const t = document.createElement("span"); t.className = "t"; t.textContent = n.type;
     const d = document.createElement("span"); d.className = "d";
     const r = cfg.opts.radius; d.textContent = n.d <= r ? "Right here" : n.d <= 3 * r ? "Close" : "Nearby";
@@ -515,7 +560,7 @@ function setWindows(titles, pick) {
   s.value = pick || keep || titles[0] || "";
 }
 function setOpts(o) {
-  const refilter = cfg.opts && markers.length && ["chests", "oculi", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
+  const refilter = cfg.opts && markers.length && ["chests", "oculi", "puzzles", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
   const refloor = cfg.opts && cfg.opts.floors !== o.floors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = o.radius + " px"; $("spot").value = o.spot;
@@ -564,6 +609,8 @@ for (const el of document.querySelectorAll("[data-opt]"))
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
 $("undo").addEventListener("click", () => bridge.undo());
+$("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
+$("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());

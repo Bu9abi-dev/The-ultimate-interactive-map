@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
 HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
-CATS = ("chests", "oculi", "other")
+CATS = ("chests", "oculi", "puzzles", "other")
 KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
 
 
@@ -130,6 +130,10 @@ class IconWorker(QThread):
     def run(self):
         n = 0
         try:
+            n += importer.ensure_puzzles(str(map_dir()), map_id=MAP_ID)
+        except Exception as e:
+            print("puzzle download failed:", e)
+        try:
             n += importer.ensure_icons(str(map_dir()), map_id=MAP_ID)
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
             print("icon refresh failed:", e)
@@ -137,6 +141,10 @@ class IconWorker(QThread):
             n += importer.ensure_floors(str(map_dir()), map_id=MAP_ID)
         except Exception as e:
             print("underground layers refresh failed:", e)
+        try:
+            n += importer.ensure_regions(str(map_dir()), map_id=MAP_ID)
+        except Exception as e:
+            print("region refresh failed:", e)
         self.done.emit(n)
 
 
@@ -273,6 +281,9 @@ class Bridge(QObject):
     @Slot()
     def importClaims(self): self.w.import_claims()
 
+    @Slot(str, bool)
+    def markRegion(self, key, explored): self.w.mark_region(key, explored)
+
     @Slot(str)
     def setProfile(self, name): self.w.switch_profile(name)
 
@@ -405,7 +416,7 @@ class ClaimBadge(QWidget):
         return int(left), int(top)
 
 
-CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "other": QColor("#A78BFA")}
+CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA")}
 
 
 def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
@@ -460,7 +471,7 @@ class MinimapOverlay(QWidget):
             # map px -> minimap physical px -> our logical px
             px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
             dist = (px * px + py * py) ** 0.5
-            col = CAT_COLORS[category(m["type"])]
+            col = CAT_COLORS[category(m)]
             if dist <= r - ico / 2:
                 p.save()
                 p.setClipPath(clip)
@@ -655,6 +666,10 @@ class MainWindow(QMainWindow):
         self.open_db()
         meta = json.loads((map_dir() / "tiles" / "meta.json").read_text())
         meta["tileUrl"] = QUrl.fromLocalFile(str(map_dir() / "tiles")).toString() + "/{z}/{x}_{y}.jpg"
+        try:
+            meta["iconUrls"] = json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta["iconUrls"] = {}
         meta["dataUrl"] = QUrl.fromLocalFile(str(map_dir())).toString() + "/"
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
@@ -674,25 +689,16 @@ class MainWindow(QMainWindow):
         self.icon_worker.start()
 
     def on_icons(self, fetched):
+        try:  # icons that failed to download: the page can still load them straight from HoYoLAB
+            self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
         if fetched and self.db:
             self.badge._icons.clear()
             self.overlay._icons.clear()
-            self.reload_floor_tags()
+            self.open_db()  # puzzles/floor tags were added to markers.json on disk
             self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
             self.send_floors()
-
-    def reload_floor_tags(self):
-        """ensure_floors may have tagged markers.json on disk: copy the tags onto the loaded markers."""
-        try:
-            disk = {m["id"]: m for m in json.loads((map_dir() / "markers.json").read_text(encoding="utf-8"))}
-        except (OSError, ValueError):
-            return
-        for m in self.db.markers:
-            d = disk.get(m["id"])
-            if d and d.get("floorId"):
-                m.update(floor=d["floor"], floorId=d["floorId"], floorShort=d.get("floorShort", ""))
-                if "note" not in d:
-                    m.pop("note", None)
 
     def send_floors(self):
         """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
@@ -836,10 +842,32 @@ class MainWindow(QMainWindow):
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
-            self.db.set_claimed(mid, False)
-            self.js("setClaimed", mid, False)
+            if isinstance(mid, list):  # a whole region marked explored
+                self.db.claimed -= set(mid)
+                self.db.save()
+                self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+            else:
+                self.db.set_claimed(mid, False)
+                self.js("setClaimed", mid, False)
             self.js("toast", "Claim undone")
             self.update_nearby()
+
+    def mark_region(self, key, explored):
+        """key: "area|region". Explored claims everything there (one undo step); otherwise unclaims it."""
+        area, _, region = key.partition("|")
+        ids = {m["id"] for m in self.db.markers if m.get("area") == area and m.get("region", "") == region}
+        if explored:
+            new = ids - self.db.claimed
+            self.db.claimed |= new
+            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            msg = f"{region or area}: marked 100% explored ({len(new)} claimed)"
+        else:
+            self.db.claimed -= ids
+            msg = f"{region or area}: reset"
+        self.db.save()
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.js("toast", msg)
+        self.update_nearby()
 
     def export_claims(self):
         if not self.db:

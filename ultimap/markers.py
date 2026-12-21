@@ -7,9 +7,11 @@ import os
 import numpy as np
 
 
-def category(marker_type: str) -> str:
-    """Coarse group used by the filters: chests, oculi, or everything else."""
-    t = marker_type.lower()
+def category(marker: dict) -> str:
+    """Coarse group used by the filters: chests, oculi, puzzles, or everything else."""
+    if marker.get("cat"):
+        return marker["cat"]
+    t = marker["type"].lower()
     return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
 
 
@@ -49,7 +51,7 @@ class MarkerDB:
             if d[i] > radius or len(out) == n:
                 break
             m = self.markers[i]
-            if m["id"] not in self.claimed and (cats is None or category(m["type"]) in cats):
+            if m["id"] not in self.claimed and (cats is None or category(m) in cats):
                 out.append((m, float(d[i])))
         return out
 

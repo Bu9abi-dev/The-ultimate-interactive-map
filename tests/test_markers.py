@@ -16,7 +16,8 @@ def test_nearest_unclaimed_and_persistence(tmp_path):
     assert [m["id"] for m, _ in db.nearby_unclaimed(12, 10, 50)] == ["b"]
     assert db.nearby_unclaimed(12, 10, 5) == []
     assert db.nearby_unclaimed(12, 10, 50, cats={"chests"}) == []
-    assert category("Anemoculus") == "oculi" and category("Precious Chest") == "chests" and category("Shrine") == "other"
+    assert category({"type": "Anemoculus"}) == "oculi" and category({"type": "Precious Chest"}) == "chests" \
+        and category({"type": "Shrine"}) == "other" and category({"type": "Sealed Chest", "cat": "puzzles"}) == "puzzles"
     assert MarkerDB(str(mp), str(cp)).claimed == {"a"}
 
 
