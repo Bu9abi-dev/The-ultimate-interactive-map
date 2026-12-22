@@ -363,6 +363,7 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
 # Farming routes: resources that respawn, so they never go in markers.json / claims.
 ROUTE_GROUPS = {10: "Specialties", 60: "Materials", 11: "Ores", 50: "Enemies"}  # top-level label id -> panel group
 ROUTE_MAX_AGE = 7 * 24 * 3600  # re-download a cached list after a week
+UNNAMED = {878: "Wavebinder"}  # labels HoYoLAB left without a name
 
 
 def _cached(path: str):
@@ -388,7 +389,7 @@ def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
             continue
         for c in top.get("children") or []:
             if c.get("point_count"):
-                items.append({"id": c["id"], "name": c["name"].replace("\xa0", " ").strip(), "group": ROUTE_GROUPS[top["id"]],
+                items.append({"id": c["id"], "name": c["name"].replace("\xa0", " ").strip() or UNNAMED.get(c["id"], "?"), "group": ROUTE_GROUPS[top["id"]],
                               "parent": top["id"], "count": c["point_count"], "icon": f"icons/{c['id']}.png",
                               "url": c.get("icon") or ""})
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -419,3 +420,8 @@ def route_points(out: str, label_id: int, map_id: int = 2, lang: str = "en-us") 
         hit = {"time": time.time(), "points": pts}
         _write_json(path, hit)
     return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid == int(label_id)]
+
+
+def spots_of(out: str, label_ids: list[int], map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Spots of several route items together: [{x, y, ug, item}]."""
+    return [{**p, "item": i} for i in label_ids for p in route_points(out, i, map_id, lang)]
