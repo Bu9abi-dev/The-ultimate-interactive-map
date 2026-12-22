@@ -522,7 +522,7 @@ class TrackWorker(QThread):
                     # Matching is the costly part, so it waits while it couldn't tell us anything new: the picture hasn't
                     # changed since a fix, a menu still covers the minimap, or nothing has matched for 3 seconds (a
                     # domain, a loading screen). A far-away match that is waiting to repeat gets its next frame at once.
-                    still = state == "fix" and same and fix[-1] == self.tracker.floor_seen  # else a new floor waits for its second frame
+                    still = state == "fix" and same and fix[-1] == self.tracker.floor_seen  # else a new floor still has to prove itself
                     slow = (state == "paused" and self.gate.visible(mm) is False
                             or state == "lost" and t0 - lost_since > 3 and not self.guard.pending)
                     matched = bool(cmd) or not (still or slow and n % self.EVERY)

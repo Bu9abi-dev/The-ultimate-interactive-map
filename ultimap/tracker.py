@@ -101,7 +101,7 @@ class MinimapTracker:
         self.sift = cv2.SIFT_create()
         self.last: Fix | None = None
         self.feats = None  # the last minimap's features, if they were needed
-        self.floor_seen = 0  # what the last frame looked like: one frame alone doesn't change your floor
+        self.floor_seen, self._held = 0, 0  # what the last frames looked like, and how many: a new floor has to stay
         self._missed = 0  # frames in a row without a match
         self._rest = 0  # frames until _anywhere may run again
         self.floors = {f["id"]: f for f in floors}
@@ -271,15 +271,15 @@ class MinimapTracker:
         fix, score, _ = self._see(mm_bgr, last, STEP)
         return fix if score >= 0.4 and np.hypot(fix.x - last.x, fix.y - last.y) < STEP - 1 else None
 
-    def _look(self, mm_bgr, at: Fix, reach: float) -> Fix | None:
+    def _look(self, mm_bgr, at: Fix, reach: float, least: float) -> Fix | None:
         """None unless it is sure: over 948 wrong places none came to both of these, the right one nearly always does."""
         fix, score, other = self._see(mm_bgr, at, reach)
-        return fix if score >= 0.25 and score - other >= 0.12 else None
+        return fix if score >= least and score - other >= 0.12 else None
 
     def _look_around(self, mm_bgr, last: Fix, reach: float) -> Fix | None:
         """Further from where you were, and also in case the game just switched the minimap to another zoom."""
         zooms = [z for z in (WIDE * z / mm_bgr.shape[0] for z in ZOOMS) if abs(z / last.scale - 1) > 0.1]
-        found = [self._look(mm_bgr, replace(last, scale=z), reach) for z in (last.scale, *zooms)]
+        found = [self._look(mm_bgr, last, reach, 0.25)] + [self._look(mm_bgr, replace(last, scale=z), reach, 0.35) for z in zooms]
         return max(filter(None, found), key=lambda f: f.inliers, default=None)
 
     def _anywhere(self, mm_bgr) -> Fix | None:
@@ -340,10 +340,11 @@ class MinimapTracker:
                     or feats and self._sure(minimap_bgr, self._global(feats)) or self._anywhere(minimap_bgr)
         self._missed = 0 if fix else self._missed + 1
         if fix:
-            if last and fix.floor not in (last.floor, self.floor_seen) and np.hypot(fix.x - last.x, fix.y - last.y) < 60:
-                self.floor_seen, fix.floor = fix.floor, last.floor  # while a menu fades out the light is off: wait for a second frame
-            else:
-                self.floor_seen = fix.floor
+            new = last and last.inliers and fix.floor != last.floor and np.hypot(fix.x - last.x, fix.y - last.y) < 60
+            self._held = self._held + 1 if new and fix.floor == self.floor_seen else 1
+            self.floor_seen = fix.floor
+            if new and self._held < 4:  # the game shows the surface for a moment after a menu, wherever you are
+                fix.floor = last.floor
             self.last = fix
         return fix or None
 
