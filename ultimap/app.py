@@ -1475,7 +1475,7 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
-        self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
+        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) or ("reset", [ids], imported ids)
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -2586,10 +2586,14 @@ class MainWindow(QMainWindow):
         if self.undo_stack:
             mid = self.undo_stack.pop()
             self.auto.spared |= {mid} if isinstance(mid, str) else set(mid) if isinstance(mid, list) else set()
-            if isinstance(mid, tuple):
+            if mid[0] == "skip":
                 self.set_skipped(mid[1], False)
-            elif isinstance(mid, list):  # a whole region marked explored
-                self.db.claimed -= set(mid)
+            elif isinstance(mid, (list, tuple)):  # a whole region or nation, marked explored or reset
+                if isinstance(mid, tuple):
+                    self.db.claimed |= set(mid[1])
+                    self.db.imported |= mid[2]
+                else:
+                    self.db.claimed -= set(mid)
                 self.db.save()
                 self.send_markers()
             else:
@@ -2602,27 +2606,30 @@ class MainWindow(QMainWindow):
         self.mark_regions([key], explored)
 
     def mark_regions(self, keys, explored):
-        """keys: ["area|region", ...]. Explored claims everything there (one save, one undo step);
-        otherwise unclaims it."""
+        """keys: ["area|region", ...], "area|*" for a whole nation. Explored claims everything there, otherwise
+        unclaims it. One save, one undo step, and undo puts back exactly what was claimed before."""
         want = {tuple(k.partition("|")[::2]) for k in keys}
         if not want or not self.db:
             return
-        ids = {m["id"] for m in self.db.markers if (m.get("area"), m.get("region", "")) in want}
+        ids = {m["id"] for m in self.db.markers if {(m.get("area"), m.get("region", "")), (m.get("area"), "*")} & want}
         area, region = next(iter(want))
         one = len(want) == 1
-        name = {"name": region or area} if one else {"count": len(want)}
+        name = {"name": area if region in ("", "*") else region} if one else {"count": len(want)}
         if explored:
             new = ids - self.db.claimed
+            step = sorted(new)
             self.db.claimed |= new
-            if new:
-                self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
             note = msg("msg.regionExplored" if one else "msg.regionsExplored", n=len(new), **name)
         else:
-            self.db.claimed -= ids
+            new = ids & self.db.claimed
+            step = ("reset", sorted(new), new & self.db.imported)
+            self.db.claimed -= new
             note = msg("msg.regionReset" if one else "msg.regionsReset", **name)
+        if new:
+            self.undo_stack = (self.undo_stack + [step])[-50:]
         self.db.save()
         self.send_markers()
-        self.js("toast", note)
+        self.js("toastUndo" if new else "toast", note)
         self.update_nearby()
 
     def export_claims(self):

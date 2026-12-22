@@ -407,7 +407,7 @@
   .hoyo-note { padding: 12px 14px; border-radius: 12px; background: var(--note); border: 1px solid var(--note-line); }
   .hoyo-note p { color: var(--fg); }
   .hoyo-note .row { margin-top: 10px; }
-  .hoyo-note .row[hidden] { display: none; }
+  .row[hidden] { display: none; }
   .hoyo-note .primary { width: auto; margin: 0; padding: 0 20px; }
   .hoyo-help { margin: 8px 0 0; font-size: 13px; }
   .hoyo-help dt { font-weight: 600; }
@@ -761,9 +761,13 @@
   <section data-in="show">
     <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
     <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
-    <div class="row" style="margin-top:8px">
+    <div class="row" id="regBtns" style="margin-top:8px">
       <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
       <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+    </div>
+    <div class="hoyo-note" id="regAsk" role="group" aria-labelledby="regAskText" style="margin-top:8px" hidden>
+      <p id="regAskText" style="margin:0"></p>
+      <div class="row" style="flex-wrap:wrap"><button class="primary" id="regYes"></button><button class="ghost tall" id="regNo" aria-describedby="regAskText" data-i18n="update.cancel">Cancel</button></div>
     </div>
   </section>
 
@@ -1609,19 +1613,41 @@ function regionCounts() {
   return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
 }
 
-// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
+// region picker: nation groups, each with the whole nation first, then its regions, with their claimed/total
+let nations = new Map(), asking = null;  // "area|*" -> its claimed/total. asking: about to mark (true) or reset (false) the picked nation
 function updateRegions() {
   const sel = $("region"), keep = sel.value, by = regionCounts();
   if (!by.size) return;
-  const groups = new Map();
+  const groups = new Map(), opt = (region, r, k) => new Option(t("regions.option", { region, pct: Math.floor(100 * r.c / r.n), c: r.c, n: r.n }), k);
+  nations = new Map();
   for (const [k, r] of by) {
-    const [area, region] = k.split("|");
-    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || t("regions.other"); g.dataset.nation = r.nation; groups.set(area, g); }
-    const pct = Math.floor(100 * r.c / r.n);
-    groups.get(area).append(new Option(t("regions.option", { region: region || t("regions.elsewhere"), pct, c: r.c, n: r.n }), k));
+    const [area, region] = k.split("|"), all = nations.get(area + "|*") || { name: area || t("regions.other"), n: 0, c: 0 };
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = all.name; g.dataset.nation = r.nation; groups.set(area, g); }
+    all.n += r.n; all.c += r.c; nations.set(area + "|*", all);
+    groups.get(area).append(opt(region || t("regions.elsewhere"), r, k));
   }
+  for (const [k, all] of nations) groups.get(k.slice(0, -2)).prepend(opt(t("guide.allOf", { name: all.name }), all, k));
   sel.replaceChildren(...groups.values());
-  if (keep && by.has(keep)) sel.value = keep;
+  if (keep && (by.has(keep) || nations.has(keep))) sel.value = keep;
+  drawAsk();
+}
+function drawAsk() {  // a whole nation is thousands of claims: ask first
+  const all = asking !== null && nations.get($("region").value), n = all && (asking ? all.n - all.c : all.c);
+  $("regAsk").hidden = !n; $("regBtns").hidden = !!n;
+  if (!n) { asking = null; return; }
+  $("regAskText").textContent = t(asking ? "regions.askDone" : "regions.askReset", { name: all.name, n });
+  $("regYes").textContent = t(asking ? "regions.done" : "regions.reset");
+}
+function markRegion(explored) {
+  const k = $("region").value;
+  if (!k) return;
+  asking = explored; drawAsk();
+  if (asking === null) bridge.markRegion(k, explored);  // one region, or nothing to change
+  else $("regNo").focus();
+}
+function closeAsk(yes) {
+  const explored = asking; asking = null; drawAsk(); $(explored ? "regDone" : "regReset").focus();
+  if (yes) bridge.markRegion($("region").value, explored);
 }
 
 // ---------- player ----------
@@ -2430,8 +2456,11 @@ $("keysReset").addEventListener("click", () => bridge.resetHotkeys());
 $("skipNear").addEventListener("click", () => target && bridge.setSkipped(target, true));
 $("unskip").addEventListener("click", () => bridge.unskipAll());
 $("undo").addEventListener("click", () => bridge.undo());
-$("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
-$("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
+$("regDone").addEventListener("click", () => markRegion(true));
+$("regReset").addEventListener("click", () => markRegion(false));
+$("regYes").addEventListener("click", () => closeAsk(true));
+$("regNo").addEventListener("click", () => closeAsk(false));
+$("region").addEventListener("change", () => { asking = null; drawAsk(); });
 $("guideArea").addEventListener("change", fillGuide);
 for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener("click", () => {
   const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();

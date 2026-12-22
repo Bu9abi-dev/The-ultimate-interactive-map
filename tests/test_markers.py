@@ -122,3 +122,33 @@ def test_filters():
     assert [wanted(m, rarity=["46"]) for m in (rich, plain, oculus)] == [True, False, True]  # rarity is about chests only
     assert [wanted(m, diff=["0", "1"]) for m in (rich, plain, oculus)] == [False, True, True]
     assert not wanted(rich, cats={"oculi"}, rarity=["46"])
+
+
+def test_a_whole_nation_at_once_and_undo_puts_back_what_was_there(tmp_path):
+    from unittest.mock import MagicMock
+    from ultimap.app import MainWindow
+
+    mk, cl = tmp_path / "markers.json", tmp_path / "claimed.json"
+    pins = [("a", "Mondstadt", "Dragonspine"), ("b", "Mondstadt", "Windrise"), ("c", "Mondstadt", ""), ("d", "Liyue", "Lisha")]
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": 0, "y": 0, "area": a, "region": r} for i, a, r in pins]))
+    w = MagicMock(db=MarkerDB(str(mk), str(cl)), undo_stack=[])
+    w.db.claimed, w.db.imported = {"a", "d"}, {"a"}
+    saved = lambda: MarkerDB(str(mk), str(cl))
+    mark = lambda *keys, explored=True: MainWindow.mark_regions(w, keys, explored)
+    says = lambda: next(c.args for c in reversed(w.js.call_args_list) if c.args[0].startswith("toast"))
+
+    mark("Mondstadt|*")
+    assert saved().claimed == {"a", "b", "c", "d"} and says()[0] == "toastUndo"
+    assert says()[1]["p"] == {"n": 2, "name": "Mondstadt"}
+    mark("Mondstadt|*")  # nothing left to claim: no Undo button, it would take back something else
+    assert says()[0] == "toast" and len(w.undo_stack) == 1
+    MainWindow.undo_claim(w)
+    assert saved().claimed == {"a", "d"} and saved().imported == {"a"}  # claimed before: still there
+
+    mark("Mondstadt|*", explored=False)
+    assert saved().claimed == {"d"} and saved().imported == set()
+    MainWindow.undo_claim(w)
+    assert saved().claimed == {"a", "d"} and saved().imported == {"a"} and not w.undo_stack
+
+    mark("Mondstadt|", "Liyue|*")  # setup sends several; "" is only what's outside every region
+    assert saved().claimed == {"a", "c", "d"}
