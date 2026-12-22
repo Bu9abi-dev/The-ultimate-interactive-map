@@ -30,6 +30,17 @@ def wanted(marker: dict, cats=None, rarity=(), diff=()) -> bool:
     return not diff or str(marker.get("diff", 0)) in diff
 
 
+def claimable(shown: list[str], near: list[tuple[dict, float]], radius: float) -> list[dict]:
+    """The one or two markers next to you, in the order of their claim keys. near: (marker, distance) pairs.
+
+    Tracking jitters by a few px, so one already shown (ids) counts as 20% closer and keeps its key: two overlapping
+    ones mustn't trade places just as you press."""
+    d = sorted(((d * (0.8 if m["id"] in shown else 1), i) for i, (m, d) in enumerate(near)))
+    out = [near[i][0] for dist, i in d if dist <= radius][:2]
+    ids = [m["id"] for m in out]
+    return out[::-1] if len(out) == 2 and (ids[1] in shown[:1] or ids[0] in shown[1:]) else out
+
+
 class MarkerDB:
     """markers.json: [{"id": "...", "type": "Common Chest", "x": 123.0, "y": 456.0, "note": "..."}]
     x/y are pixel coords on data/map.png. Claimed ids live in a separate file so
@@ -124,28 +135,33 @@ class AutoCollect:
 
     Conservative on purpose: a marker counts only after `hits` fixes in a row within range (one jittery
     fix never claims), and then only once you walk away again or have stood there `dwell` seconds.
-    Underground markers (floorId) are never auto-claimed: the minimap can't tell surface from below."""
+    Underground markers (floorId) are never auto-claimed: the minimap can't tell surface from below.
+    Neither is one with another next to it: you pick which with a key, and both stay unclaimed if you don't."""
 
     def __init__(self, hits: int = 2, dwell: float = 2.0):
         self.hits, self.dwell = hits, dwell
-        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first]
+        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first, had company]
+        self.spared: set[str] = set()  # claims you undid: left alone until you walk away
 
     def reset(self):
         self.seen.clear()
 
     def update(self, near: list[tuple[dict, float]], radius: float, now: float) -> list[dict]:
-        """near: unclaimed (marker, distance) pairs around this fix. Returns the markers to claim now."""
+        """near: unclaimed (marker, distance) pairs around this fix, as far out as the claim prompt looks. radius: how
+        close counts as standing at it. Returns the markers to claim now."""
         inside = {m["id"]: m for m, d in near if d <= radius and not m.get("floorId")}
+        self.spared &= inside.keys()
         out = []
-        for mid, (m, n, _) in list(self.seen.items()):
+        for mid, (m, n, _, crowd) in list(self.seen.items()):
             if mid not in inside:  # walked away (or it got claimed): counts if you were there long enough
                 del self.seen[mid]
-                if n >= self.hits:
+                if n >= self.hits and not crowd:
                     out.append(m)
         for mid, m in inside.items():
-            s = self.seen.setdefault(mid, [m, 0, now])
+            s = self.seen.setdefault(mid, [m, 0, now, False])
             s[1] += 1
-            if s[1] >= self.hits and now - s[2] >= self.dwell:  # stood at it: you're opening it
+            s[3] |= len(near) > 1 or mid in self.spared
+            if not s[3] and s[1] >= self.hits and now - s[2] >= self.dwell:  # stood at it: you're opening it
                 del self.seen[mid]
                 out.append(m)
         return out

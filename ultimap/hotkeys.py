@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import re
 
-DEFAULTS = {"claim": "f8", "skip": "f11", "explore": "f7", "follow": "f6", "undo": "f9", "overlay": "f10"}
+# undo sits next to 1, a key Genshin leaves free. claim2: the second of two things next to you
+DEFAULTS = {"claim": "f8", "claim2": "f9", "undo": "grave", "skip": "f11", "explore": "f7", "follow": "f6", "overlay": "f10"}
 MODS = ("ctrl", "alt", "shift")
-NAMED = {"insert": "Ins", "delete": "Del", "home": "Home", "end": "End", "page_up": "PgUp", "page_down": "PgDn"}
+NAMED = {"insert": "Ins", "delete": "Del", "home": "Home", "end": "End", "page_up": "PgUp", "page_down": "PgDn", "grave": "~"}
 _KEY = re.compile(r"f([1-9]|1\d|2[0-4])|[a-z0-9]|num\d|" + "|".join(NAMED))
 
 
@@ -28,10 +29,21 @@ def game_key(combo: str) -> bool:
     return re.fullmatch(r"[a-z0-9]|f[1-5]", combo) is not None
 
 
+def typed(combo: str) -> bool:
+    """A key you'd also press while writing in another app."""
+    return re.fullmatch(r"(shift\+)?([a-z0-9]|num\d|grave)", combo) is not None
+
+
 def load(saved: dict[str, str | None]) -> dict[str, str]:
-    """Saved keys over the defaults. Unreadable ones, and any that would leave two actions on one key, are dropped."""
-    keys = {n: s if (s := saved.get(n)) and valid(s) else d for n, d in DEFAULTS.items()}
-    return keys if len(set(keys.values())) == len(keys) else dict(DEFAULTS)
+    """Saved keys over the defaults. Unreadable ones are dropped, and all of them if two actions share a key."""
+    keys = {n: s for n in DEFAULTS if (s := saved.get(n)) and valid(s)}
+    if "claim2" not in keys and keys.get("undo") == "f9":  # saved before claim2 took F9: that was undo's default
+        del keys["undo"]
+    if len(set(keys.values())) < len(keys):
+        return dict(DEFAULTS)
+    new = {n: d for n, d in DEFAULTS.items() if n not in keys}
+    free = [d for d in DEFAULTS.values() if d not in keys.values() and d not in new.values()]
+    return keys | {n: free.pop() if d in keys.values() else d for n, d in new.items()}
 
 
 def rebind(keys: dict[str, str], name: str, combo: str) -> dict[str, str]:
@@ -47,6 +59,8 @@ def key_name(name: str | None, vk: int | None) -> str | None:
         return base if base in MODS else name  # shift_l, shift_r, alt_gr
     if vk is None:
         return None
+    if vk == 192:  # shortcut: left of 1 on US and Arabic keyboards; German has Ö there, so change the key on those
+        return "grave"
     if 48 <= vk <= 57 or 65 <= vk <= 90:
         return chr(vk).lower()
     return f"num{vk - 96}" if 96 <= vk <= 105 else None
