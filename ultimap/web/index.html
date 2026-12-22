@@ -35,7 +35,8 @@
 
   /* the panel: a sidebar along the window's edge, the map shows beside it */
   .panel { position: absolute; z-index: 1000; top: 0; inset-inline-start: 0; bottom: 0; width: var(--panel);
-    display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-top) transparent;
+    display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable;  /* same width in a short tab as in a long one */
+    scrollbar-color: var(--fill-top) transparent;
     background: var(--surface); transform: translateZ(0);  /* no live blur: it flickered while the map follows you */
     border-inline-end: 1px solid var(--line); box-shadow: 0 0 28px rgba(22, 27, 39, .22); }
   .panel-grip { position: absolute; z-index: 1000; top: 38px; bottom: 38px; inset-inline-start: calc(var(--panel) - 6px); width: 12px;
@@ -52,7 +53,9 @@
   .brand .lang:hover { border-color: var(--ink); }
   .brand .lang select { width: auto; max-width: 92px; height: 34px; padding: 0 4px; border: 0; background: none; font-size: 13px; }
   .globe { flex: none; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 2; }
-  .panel[data-tab=map] > [data-in=settings], .panel[data-tab=settings] > [data-in=map] { display: none; }
+  /* a section shows in the tab its data-in names; the phone has pages of its own (data-page) */
+  .panel:not([data-page]):not([data-tab=map]) > [data-in=map], .panel:not([data-page]):not([data-tab=routes]) > [data-in=routes],
+  .panel:not([data-page]):not([data-tab=show]) > [data-in=show], .panel:not([data-tab=settings]) > [data-in=settings] { display: none; }
 
   .status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
     background: var(--raised); border: 1px solid var(--line); }
@@ -254,8 +257,8 @@
   .seg label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
   .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .setup .seg label { min-height: 44px; }
-  .tabs { grid-template-columns: 1fr 1fr; flex: none; }
-  .tabs label { display: flex; justify-content: center; gap: 8px; }
+  .tabs { grid-template-columns: repeat(4, auto); flex: none; }
+  .tabs label { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 0 4px; font-size: 12px; }
   .mode-help .hint.warn { color: var(--accent); }
   .setup .mode-help .hint { margin: 8px 0; }
   details { margin-top: 8px; }
@@ -509,8 +512,10 @@
   </div>
 
   <div class="seg tabs" role="radiogroup" aria-label="Controls" data-i18n-aria="panel.aria">
-    <label><input type="radio" name="tab" value="map" id="tabMap" checked><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-i18n="mapSel.label">Map</span></label>
-    <label><input type="radio" name="tab" value="settings" id="tabSettings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="7"/><path stroke-width="3.5" stroke-linecap="butt" d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M4.6 19.4l2.8-2.8M16.6 7.4l2.8-2.8"/></svg><span data-i18n="tab.settings">Settings</span></label>
+    <label><input type="radio" name="tab" value="map" checked><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-i18n="mapSel.label">Map</span></label>
+    <label><input type="radio" name="tab" value="routes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg><span data-i18n="phone.routes">Routes</span></label>
+    <label><input type="radio" name="tab" value="show"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></svg><span data-i18n="phone.filters">Filters</span></label>
+    <label><input type="radio" name="tab" value="settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="7"/><path stroke-width="3.5" stroke-linecap="butt" d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M4.6 19.4l2.8-2.8M16.6 7.4l2.8-2.8"/></svg><span data-i18n="tab.settings">Settings</span></label>
   </div>
 
   <div class="status" id="status" data-phone data-s="idle" role="status" aria-live="polite">
@@ -574,7 +579,7 @@
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
-  <section data-in="map" data-phone="routes">
+  <section data-in="routes" data-phone="routes">
     <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
     <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
@@ -588,16 +593,7 @@
     <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls.</p>
   </section>
 
-  <section data-in="map">
-    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
-    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
-    <div class="row" style="margin-top:8px">
-      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
-      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
-    </div>
-  </section>
-
-  <section data-in="map" data-phone="routes">
+  <section data-in="routes" data-phone="routes">
     <p class="label" id="routeLabel" data-i18n="route.label">Farm an item</p>
     <input type="search" class="search" id="routeSearch" placeholder="Search: Crystal Core, Cecilia, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
@@ -685,7 +681,7 @@
     <button class="link" id="backup"></button>
   </section>
 
-  <section data-in="map" data-phone="show">
+  <section data-in="show" data-phone="show">
     <p class="label" id="showLabel" data-i18n="show.label">Show</p>
     <div class="chips" role="group" aria-labelledby="showLabel">
       <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
@@ -723,6 +719,15 @@
       <p class="hint" data-i18n="filter.help">Nothing picked shows everything. The difficulty ratings come from HoYoLAB, and many pins aren't rated.</p>
     </details>
     <button class="link" id="unskip" hidden></button>
+  </section>
+
+  <section data-in="show">
+    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
+    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
+      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+    </div>
   </section>
 
   <div class="foot" data-phone="show">
@@ -2171,8 +2176,8 @@ $("setupBackup").addEventListener("click", () => bridge.chooseBackup());
 $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 // ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its tab] ----------
-const TOUR = [["intro"], ["start", "section:has(#go)"], ["status", "#status"], ["route", "section:has(#guideGo)"],
-  ["show", "section:has([data-cat])"], ["claim", "#keys"], ["mode", "section:has(#modeLabel)", "settings"], ["more", ".tools"]];
+const TOUR = [["intro"], ["start", "section:has(#go)"], ["status", "#status"], ["route", "section:has(#guideGo)", "routes"],
+  ["show", "section:has([data-cat])", "show"], ["claim", "#keys"], ["mode", "section:has(#modeLabel)", "settings"], ["more", ".tools"]];
 let tourAt = 0, tourFrom = null;
 function startTour() { tourFrom = document.activeElement; $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
 function tourGo(i) {
@@ -2311,9 +2316,9 @@ for (const el of document.querySelectorAll("[data-v]"))
     bridge.setOption(k, (on.includes(v) ? on.filter(x => x !== v) : [...on, v]).join(" "));
   });
 for (const el of document.querySelectorAll("[data-hotkey]")) { el.addEventListener("click", () => record(el)); el.addEventListener("blur", stopRecording); }
-function showTab(tab) {  // "map" or "settings"
+function showTab(tab) {  // "map", "routes", "show" (Filters) or "settings"
   const p = document.querySelector(".panel"); p.dataset.tab = tab; p.scrollTop = 0;
-  $(tab === "settings" ? "tabSettings" : "tabMap").checked = true;
+  document.querySelector(`[name=tab][value=${tab}]`).checked = true;
 }
 for (const el of document.getElementsByName("tab")) el.addEventListener("change", () => showTab(el.value));
 $("keysReset").addEventListener("click", () => bridge.resetHotkeys());
