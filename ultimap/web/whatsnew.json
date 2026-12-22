@@ -1,0 +1,32 @@
+[
+  {
+    "en": ["Three overlay modes", "Safest draws nothing over the game and is on from the start. Medium shows only a small badge when something is close. Experimental turns every overlay on."],
+    "ar": ["ثلاثة أوضاع للعرض فوق اللعبة", "وضع «الأكثر أمانًا» لا يرسم شيئًا فوق اللعبة، وهو المفعّل من البداية. وضع «متوسط» يعرض شارة صغيرة فقط عندما يكون شيء ما قريبًا. ووضع «تجريبي» يشغّل كل ما يمكن عرضه."],
+    "de": ["Drei Overlay-Modi", "„Sicherster“ zeichnet nichts über das Spiel und ist von Anfang an eingestellt. „Mittel“ zeigt nur eine kleine Anzeige, wenn etwas in der Nähe ist. „Experimentell“ schaltet alle Overlays ein."]
+  },
+  {
+    "en": ["Make everything bigger or smaller", "Drag the edge of the panel, or use the sliders under Widget sizes for the badge, the photo and the minimap icons."],
+    "ar": ["كبّر أي شيء أو صغّره", "اسحب حافة اللوحة، أو استخدم أشرطة «أحجام العناصر» للشارة والصورة وأيقونات الخريطة المصغّرة."],
+    "de": ["Alles größer oder kleiner", "Zieh am Rand des Panels oder nutze die Regler unter „Größe der Elemente“ für Anzeige, Foto und Minikarten-Symbole."]
+  },
+  {
+    "en": ["Your phone as the second screen", "Scan a QR code and the map opens in your phone's browser and follows you while you play. Both need to be on the same home network."],
+    "ar": ["هاتفك كشاشة ثانية", "امسح رمز QR لتُفتح الخريطة في متصفح هاتفك وتتبعك أثناء اللعب. يجب أن يكون الجهازان على الشبكة المنزلية نفسها."],
+    "de": ["Dein Handy als zweiter Bildschirm", "Scanne einen QR-Code, und die Karte öffnet sich im Browser deines Handys und folgt dir beim Spielen. Beide müssen im selben Heimnetz sein."]
+  },
+  {
+    "en": ["Guided routes", "Pick a region and what you want to collect. The map leads you like a GPS: where to teleport, then which way to walk."],
+    "ar": ["مسارات موجَّهة", "اختر منطقة وما تريد جمعه، وستقودك الخريطة مثل نظام GPS: إلى أين تنتقل، ثم في أي اتجاه تمشي."],
+    "de": ["Geführte Routen", "Wähle eine Region und was du sammeln willst. Die Karte führt dich wie ein Navi: wohin du dich teleportierst und dann, wohin du läufst."]
+  },
+  {
+    "en": ["See what's next to you, big", "Its photo and instructions open large on the map. When two things are close, press F8 for one or F9 for the other. Undo is now the ~ key, left of 1."],
+    "ar": ["شاهد ما بجانبك بحجم كبير", "تظهر صورته وتعليماته كبيرة على الخريطة. وعند تقارب عنصرين، اضغط F8 لأحدهما أو F9 للآخر. وأصبح «تراجع» على المفتاح ~ بجانب الرقم 1."],
+    "de": ["Groß sehen, was neben dir ist", "Foto und Hinweise öffnen sich groß auf der Karte. Sind zwei Dinge nah, hakt F8 das eine ab und F9 das andere. „Rückgängig“ hat eine neue Taste, siehe „Tastenkürzel ändern“."]
+  },
+  {
+    "en": ["Updates with one click", "When a new version is out, the app tells you when it starts. Press Update now and it does the rest."],
+    "ar": ["تحديث بنقرة واحدة", "عند صدور إصدار جديد يخبرك التطبيق عند تشغيله. اضغط «حدّث الآن» وسيتولّى الباقي."],
+    "de": ["Updates mit einem Klick", "Gibt es eine neue Version, sagt es dir die App beim Start. Klick auf „Jetzt aktualisieren“, den Rest erledigt sie."]
+  }
+]
