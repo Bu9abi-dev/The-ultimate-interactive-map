@@ -31,6 +31,8 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
+- **Farming routes**: pick a local specialty, material, ore or enemy and get a walking route through its nearest spots, on the map and on the in-game minimap. None near you? The route starts at the closest ones, so you can teleport there.
+- **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - Overlays hide automatically when you alt-tab away from the game.
 - **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
@@ -100,6 +102,8 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 - `markers.json`: `[{"id": "...", "type": "Common Chest", "x": 1234.5, "y": 678.9, "note": "optional"}]`, with x/y in `map.png` pixels.
 - Your claims are saved on your PC in `%APPDATA%\UltimateMap\claimed.json`, so re-cloning or re-importing never loses them.
 - `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
+
+Which items each character needs is in `ultimap/web/characters.json`, built from [genshin-db](https://github.com/theBowja/genshin-db) (MIT). After a game update with new characters, run `python tools\make_characters.py` to rebuild it.
 
 ## How tracking works
 
