@@ -2,8 +2,7 @@
 
 The way to get rid of *Windows protected your PC*. Microsoft signs Store apps itself, for free, and
 [never shows that warning for them](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation).
-The repo can stay private. The installer on GitHub Releases stays unsigned and keeps warning; [SIGNING.md](SIGNING.md)
-is the plan for that one.
+The installer on GitHub Releases is a separate matter: [SIGNING.md](SIGNING.md) is the plan for that one.
 
 Every push to `main` builds `UltimateMap-Store.msix` (*Actions* > the run > *Artifacts* > **UltimateMap-Store**, kept 14
 days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
@@ -20,8 +19,8 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
 3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
    *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
    aren't secret. Merge, and take the package from that run: Partner Center refuses one with any other identity.
-4. **Privacy policy.** The Store wants a public link. While the repo is private, paste [PRIVACY.md](../PRIVACY.md) into a
-   public gist (<https://gist.github.com>) and use its address.
+4. **Privacy policy.** The Store wants a public link:
+   `https://github.com/Bu9abi-dev/The-ultimate-interactive-map/blob/main/PRIVACY.md`
 5. **Submission.** Upload the package and fill in the texts below. Price: free. Category: *Utilities & tools*. Answer the
    age rating questions as asked. At least one PNG screenshot of the app's own window, 1366 x 768 or
    larger (Microsoft suggests four). *App tile icon*, 300 x 300: `installer/store/listing-logo.png`.

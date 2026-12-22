@@ -21,6 +21,8 @@ SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 SetupIconFile=..\ultimap\web\icon.ico
+WizardSmallImageFile=wizard-small.png
+WizardImageFile=wizard-side.png
 UninstallDisplayIcon={app}\UltimateMap.exe
 
 [Tasks]
