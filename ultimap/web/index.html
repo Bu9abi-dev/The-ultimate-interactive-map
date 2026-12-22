@@ -373,6 +373,18 @@
   .about footer { flex-wrap: wrap; }
   .about footer .ghost { flex: none; height: 44px; padding: 0 14px; }
   .about footer .primary { margin-inline-start: auto; }
+  /* phone as a second screen */
+  .phone-btn { width: 100%; margin: 4px 0 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .phone-btn .dot { background: var(--amber); }
+  .phone-btn .dot.ok, #phoneState .dot.ok { background: var(--green); }
+  .phone-btn .dot[hidden] { display: none; }
+  .phone-pair { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; }
+  .phone-pair[hidden] { display: none; }
+  .phone-pair img { width: 200px; height: 200px; border-radius: 12px; background: #fff; image-rendering: pixelated; }
+  .phone-pair img:not([src]) { display: none; }
+  #phoneState { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); }
+  #phoneState .dot { background: var(--amber); }
+  #phoneUrl { user-select: all; text-align: start; }
   /* farming routes: teal, apart from the gold nearest-target line */
   .search { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
   .search::placeholder { color: var(--dim); }
@@ -441,7 +453,7 @@
     <select class="lang" data-lang aria-label="Language" data-i18n-aria="lang.label" data-i18n-title="lang.label"></select>
   </div>
 
-  <div class="status" id="status" data-s="idle" role="status" aria-live="polite">
+  <div class="status" id="status" data-phone data-s="idle" role="status" aria-live="polite">
     <div class="dot" aria-hidden="true"></div>
     <div style="flex:1;min-width:0"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Pick the game window to start</span></div>
     <div class="preview" id="preview" aria-label="Minimap the app sees" title="Minimap the app sees" data-i18n-aria="preview.label" data-i18n-title="preview.label"></div>
@@ -467,7 +479,7 @@
     <div class="row"><button class="ghost" data-link="releases" data-i18n="update.get">Download</button></div>
   </div>
 
-  <section id="nearBox" hidden>
+  <section id="nearBox" data-phone hidden>
     <p class="label" data-i18n="nearby.label">Nearby</p>
     <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
     <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
@@ -494,7 +506,7 @@
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
-  <section>
+  <section data-phone>
     <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
     <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
@@ -517,7 +529,7 @@
     </div>
   </section>
 
-  <section>
+  <section data-phone>
     <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
     <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
@@ -537,10 +549,11 @@
         <label><input type="radio" name="mode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
       </div>
       <div id="modeHelp" class="mode-help">
-        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen.</p>
+        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
         <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
         <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
       </div>
+    <button class="ghost tall phone-btn" id="phoneBtn" aria-haspopup="dialog"><i class="dot" aria-hidden="true"></i><span id="phoneText" data-i18n="phone.open">Use my phone as the second screen</span></button>
     <label class="switch" data-modes="nearby full"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
     <label class="switch" data-modes="full"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
     <label class="switch" data-modes="full"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
@@ -603,7 +616,7 @@
     <button class="link" id="backup"></button>
   </section>
 
-  <section>
+  <section data-phone>
     <p class="label" id="showLabel" data-i18n="show.label">Show</p>
     <div class="chips" role="group" aria-labelledby="showLabel">
       <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
@@ -635,7 +648,7 @@
     <button class="link" id="unskip" hidden></button>
   </section>
 
-  <div class="foot">
+  <div class="foot" data-phone>
     <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
     <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
@@ -714,7 +727,7 @@
         <label><input type="radio" name="setupMode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
       </div>
       <div id="setupModeHelp" class="mode-help">
-        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen.</p>
+        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
         <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
         <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
       </div>
@@ -819,6 +832,42 @@
   </div>
 </div>
 
+<div class="setup about" id="phone" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
+    <header>
+      <h2 id="phoneTitle" data-i18n="phone.title">Your phone as the second screen</h2>
+      <button class="icon-btn" id="phoneX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="phone.pitch">This map opens in your phone's browser and follows you live. Tap there to claim. Nothing to install, and the game's picture is never sent.</p>
+      <div class="phone-pair" id="phonePair">
+        <img id="phoneQr" alt="QR code with the link below" data-i18n-alt="phone.qrAlt">
+        <ol class="fixes">
+          <li><b data-i18n="phone.s1">Same Wi-Fi</b><span data-i18n="phone.s1t">Your phone and this PC on the same home network.</span></li>
+          <li><b data-i18n="phone.s2">Windows may ask</b><span data-i18n="phone.s2t">Allow Ultimate Map on private networks.</span></li>
+          <li><b data-i18n="phone.s3">Scan the code</b><span data-i18n="phone.s3t">With the phone's camera, then tap the link.</span></li>
+        </ol>
+      </div>
+      <p class="path" id="phoneUrl" dir="ltr"></p>
+      <p id="phoneState" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><span></span></p>
+      <details><summary data-i18n="phone.help">It doesn't open on my phone</summary>
+        <ol class="fixes">
+          <li><b data-i18n="phone.f1">Windows Firewall is blocking it</b><span data-i18n="phone.f1t">Open "Allow an app through Windows Firewall", find Ultimate Map and tick Private.</span></li>
+          <li><b data-i18n="phone.f2">Your Wi-Fi is set to Public</b><span data-i18n="phone.f2t">In Windows Settings, open the network's properties and pick Private.</span></li>
+          <li><b data-i18n="phone.f3">A guest network or a VPN</b><span data-i18n="phone.f3t">Guest Wi-Fi keeps devices apart. Use the main network, and turn off the VPN on the phone and the PC.</span></li>
+        </ol>
+      </details>
+      <p class="credit"><span data-i18n="phone.safe">The link has a private code, so nobody else on your Wi-Fi can open the map without it. Don't share it.</span> <button class="link" id="phoneNew" data-i18n="phone.newCode">Make a new code</button></p>
+    </div>
+    <footer>
+      <button class="ghost" id="phoneOff" data-i18n="phone.off">Turn off</button>
+      <button class="primary" id="phoneDone" data-i18n="phone.done">Done</button>
+    </footer>
+  </div>
+</div>
+
 <div class="setup about" id="dataErr" hidden>
   <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="errTitle" aria-describedby="errText">
     <header>
@@ -856,7 +905,7 @@
         <ul>
           <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and every overlay mode does that. Safest draws nothing over the game. Medium and Experimental add the app's own separate windows on top.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
-          <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to, and GitHub to check for a new version. No account, no sign-in, no analytics.</li>
+          <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to, and GitHub to check for a new version. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
           <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
         </ul>
       </section>
@@ -946,6 +995,7 @@ function setLang(i18n) {
   Object.assign(I18N, i18n); applyI18n();
   if (map) { placeZoom(); map.closePopup(); if (follow && map.hasLayer(player)) centerOn(player.getLatLng(), map.getZoom()); }  // panel changed sides
   if (last.status) setStatus(...last.status);
+  if (last.phone) setPhone(last.phone);
   if (!$("cap").hidden) renderCap();
   if (last.progress && !$("loader").classList.contains("done")) setProgress(...last.progress);
   if (last.failed) importFailed(last.failed, true);
@@ -991,7 +1041,7 @@ function init(c) {
     const m = pins.at(e.layerPoint), el = map.getContainer();
     el.classList.toggle("overpin", !!m); el.title = m ? m.type : "";
   });
-  map.on("click", e => { const m = !picking && pins.at(e.layerPoint); if (m) openPin(m); });
+  map.on("click", e => { const m = !picking && pins.at(e.layerPoint, matchMedia("(pointer: coarse)").matches ? 24 : 0); if (m) openPin(m); });
   const wheel = map.scrollWheelZoom, zoomBy = wheel._performZoom;  // following: zoom around you, not the mouse
   wheel._performZoom = function () {
     if (follow && map.hasLayer(player)) this._lastMousePos = map.latLngToContainerPoint(player.getLatLng());
@@ -1075,8 +1125,14 @@ const Pins = L.Renderer.extend({
     }
     for (const a of late) put(...a);
   },
-  at(p) {  // marker under a layer point, topmost first
-    for (let i = this.hits.length - 1; i >= 0; i--) { const [x, y, r, m] = this.hits[i]; if (Math.hypot(p.x - x, p.y - y) <= r) return m; }
+  at(p, reach = 0) {  // marker under a layer point, topmost first; reach: else the closest one this near (a finger is wider than a pin)
+    let best, near = reach;
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const [x, y, r, m] = this.hits[i], d = Math.hypot(p.x - x, p.y - y);
+      if (d <= r) return m;
+      if (d < near) { near = d; best = m; }
+    }
+    return best;
   },
   _sprite(key, size, paint) {  // size: css px; painted once per look, around its centre
     let c = this.sprites.get(key);
@@ -1270,7 +1326,8 @@ function claimPop(id) {
 let closeIds = [], nearEls = new Map(), nearHidden = new Set(), nearH = 0;  // nearH: how much of the map's top it covers
 function drawNear() {
   nearHidden = new Set([...nearHidden].filter(id => closeIds.includes(id)));  // walked away: next time it shows again
-  const ids = tracking && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
+  // shortcut: no card on a phone until phone.css lays it out
+  const ids = tracking && !window.PHONE && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
   for (const [id, el] of nearEls)
     if (!ids.includes(id) && !(tracking && el.classList.contains("got")) || ids.includes(id) && el.classList.contains("got")) { el.remove(); nearEls.delete(id); }  // gone, or its claim was undone
   for (const id of ids) if (!nearEls.has(id) && byId.has(id)) { nearEls.set(id, nearCard(markers[byId.get(id)])); fillNear(id); }
@@ -1365,7 +1422,7 @@ function glide(now) {
   const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt);
   cam.t = now; cam.frame = 0;
   if (!map.hasLayer(player)) return;
-  if (map._animatingZoom || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
+  if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
   const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, (size.y + nearH) / 2);
   const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid);  // how far you are from the middle (after a zoom, a resize...): eases to 0
   for (const [p, v, t] of [["x", "vx", "tx"], ["y", "vy", "ty"]]) {  // critically damped spring: no overshoot, even speed
@@ -1388,7 +1445,7 @@ function glide(now) {
 }
 // The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
 // the middle of the visible part. The next-to-you card covers the top of it.
-const panelW = () => document.querySelector(".panel").offsetWidth + 16;
+const panelW = () => window.PHONE ? 0 : document.querySelector(".panel").offsetWidth + 16;  // on a phone the panel is next to the map, not over it
 function centerOn(latlng, zoom, opts) {
   const off = panelW() / 2 * (rtl() ? -1 : 1);
   map.setView(map.unproject(map.project(latlng, zoom).subtract([off, nearH / 2]), zoom), zoom, opts);
@@ -1601,7 +1658,7 @@ function updateGuide() {  // with every fix; the text only when it changes
   if (key === guideKey) return;
   guideKey = key;
   $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
-  $("guideTitle").textContent = t("guide." + what, { dir: dir && t("dir." + dir), key: cfg.keys.claim, name: r.name });
+  $("guideTitle").textContent = t("guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
     : [s.waypoint && s.place, t("guide.stop", { type: pin.type, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · ");
@@ -1890,9 +1947,9 @@ $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "hoyo", "about", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, hoyo: closeHoyo, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, hoyo: closeHoyo, phone: closePhone, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -1921,6 +1978,27 @@ $("hoyoX").addEventListener("click", closeHoyo);
 $("hoyo").addEventListener("click", e => { if (e.target === $("hoyo")) closeHoyo(); });
 $("hoyoCopy").addEventListener("click", () => bridge.copyBookmarklet());
 $("hoyoPick").addEventListener("click", () => { closeHoyo(); bridge.importHoyolab(); });
+// Phone as a second screen: the app serves this page on the home network (ultimap/phone.py, phone.js)
+let phoneFrom = null;
+function setPhone(p) {  // {on, url, qr, connected}
+  last.phone = p;
+  const state = !p.on ? "phone.open" : p.connected ? "phone.connected" : p.url ? "phone.waiting" : "phone.noNet";
+  $("phoneText").textContent = t(state);
+  $("phoneBtn").firstChild.hidden = !p.on;
+  $("phonePair").hidden = $("phoneUrl").hidden = !p.url;
+  if (p.qr) $("phoneQr").src = p.qr; else $("phoneQr").removeAttribute("src");
+  $("phoneUrl").textContent = p.url;
+  $("phoneState").lastChild.textContent = p.on ? t(state) : "";
+  for (const d of document.querySelectorAll(".phone-btn .dot, #phoneState .dot")) d.classList.toggle("ok", p.connected);
+}
+function openPhone() { phoneFrom = document.activeElement; $("phone").hidden = false; $("phoneDone").focus(); bridge.setPhone(true); }
+function closePhone() { $("phone").hidden = true; if (phoneFrom && phoneFrom.focus) phoneFrom.focus(); }
+$("phoneBtn").addEventListener("click", openPhone);
+$("phoneX").addEventListener("click", closePhone);
+$("phoneDone").addEventListener("click", closePhone);
+$("phone").addEventListener("click", e => { if (e.target === $("phone")) closePhone(); });
+$("phoneOff").addEventListener("click", () => { bridge.setPhone(false); closePhone(); });
+$("phoneNew").addEventListener("click", () => bridge.newPhoneCode());
 for (const b of document.querySelectorAll("[data-link]")) b.addEventListener("click", () => bridge.openLink(b.dataset.link));
 $("adminRestart").addEventListener("click", () => bridge.restartAsAdmin());
 $("adminHide").addEventListener("click", () => { $("adminNotice").hidden = true; if (last.about) last.about.adminNotice = false; bridge.hideAdminNotice(); });

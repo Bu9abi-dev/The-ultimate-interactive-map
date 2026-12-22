@@ -28,10 +28,15 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel,
                                QMainWindow, QVBoxLayout, QWidget)
 
-from . import hotkeys, i18n, importer
+from . import hotkeys, i18n, importer, phone
 from . import log as applog
 from .i18n import msg, tr
 from .version import VERSION
+
+try:
+    import segno
+except ImportError:  # running from source without the new requirement: the phone dialog shows the link without its QR code
+    segno = None
 
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
@@ -623,6 +628,12 @@ class Bridge(QObject):
 
     @Slot(str)
     def openLink(self, name): self.w.open_link(name)
+
+    @Slot(bool)
+    def setPhone(self, on): self.w.set_phone(on)
+
+    @Slot()
+    def newPhoneCode(self): self.w.new_phone_code()
 
 
 # Where the badge sits over the game, in 1920x1080 coords of its centre. Anchor says which edge
@@ -1342,6 +1353,15 @@ class MainWindow(QMainWindow):
         self.spots: list[dict] = []  # marker-like: {id, item, type, icon, cat: "farm" or "foe", x, y, floorId}
         self.info.ready.connect(self.on_point_info)
 
+        code = self.settings.value("phoneCode") or phone.new_code()
+        self.settings.setValue("phoneCode", code)
+        self.phone = phone.PhoneServer(DATA, code, self.i18n_payload)
+        self.phone.called.connect(self.on_phone_call)
+        self.phone.joined.connect(self.on_phone_joined)
+        self.phone.changed.connect(self.send_phone)
+        if flag("phone", "false"):
+            self.phone.start()
+
         self.view = QWebEngineView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         self.view.page().setBackgroundColor(Qt.black)
@@ -1367,6 +1387,7 @@ class MainWindow(QMainWindow):
 
     def js(self, fn: str, *args):
         self.view.page().runJavaScript(f"{fn}({', '.join(json.dumps(a) for a in args)})")
+        self.phone.send(fn, args)
 
     # ---------- language ----------
     def lang_dir(self):
@@ -1413,6 +1434,8 @@ class MainWindow(QMainWindow):
     def on_page_ready(self):
         self.cap.pop("shown", None)  # fresh page: send the status again
         self.asked = set()
+        self.phone.state.clear()  # maybe another map: phones start over too
+        self.send_phone()
         self.js("setKeys", KEY)
         self.send_about()
         self.send_maps()
@@ -2071,8 +2094,9 @@ class MainWindow(QMainWindow):
     def start_guide(self, spec):
         """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
         map, "region": one of its regions or "*" for all, "cats": what to include}. Rarity and difficulty filters count too."""
-        self.settings.setValue("guide", json.dumps(spec))
-        area, region, only = spec["area"], spec["region"], self.only() | {"cats": set(spec["cats"])}
+        area, region, cats = str(spec["area"]), str(spec["region"]), [c for c in CATS if c in spec["cats"]]  # may come from a phone
+        self.settings.setValue("guide", json.dumps({"area": area, "region": region, "cats": cats}))
+        only = self.only() | {"cats": set(cats)}
         left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId")),
                  "place": m.get("region") or m.get("area") or ""} for m in self.db.markers
                 if (not area or m.get("area") == area and region in ("*", m.get("region", ""))) and self.db.left(m) and wanted(m, **only)]
@@ -2165,6 +2189,37 @@ class MainWindow(QMainWindow):
             self.set_option(k, d)
         self.popout.resize(*self.popout.SIZE)
         self.settings.setValue("popoutGeometry", self.popout.saveGeometry())
+
+    # ---------- phone as a second screen (phone.py) ----------
+    def set_phone(self, on):
+        self.settings.setValue("phone", "true" if on else "false")
+        self.phone.start() if on else self.phone.stop()
+        self.send_phone()
+
+    def new_phone_code(self):
+        """Phones that have the old link are out until they scan again."""
+        self.phone.code = phone.new_code()
+        self.settings.setValue("phoneCode", self.phone.code)
+        self.phone.drop_phones()
+        self.send_phone()
+
+    def send_phone(self):
+        url = self.phone.url()
+        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones),
+                             "qr": segno.make(url, error="m").svg_data_uri(border=2) if url and segno else ""})
+
+    def on_phone_joined(self, events):
+        if self.db and "setMarkers" in self.phone.state:  # with what was claimed or skipped since it was sent
+            self.phone.state["setMarkers"] = (self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
+        self.phone.join(events)
+        if self.card_id:  # photo and hint of the nearest thing
+            self.info.want(self.card_id)
+
+    def on_phone_call(self, name, args):
+        if not self.db or name in phone.MARKER_CALLS and not any(m["id"] == args[0] for m in self.db.markers):
+            return
+        if name != "setOption" or args[0] in phone.OPTIONS:
+            getattr(self.bridge, name)(*args)
 
     # ---------- claims / hotkeys ----------
     def set_claimed(self, marker_id, claimed):
@@ -2323,6 +2378,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self.stop()
+        self.phone.stop()
         self.badge.close()
         self.overlay.close()
         self.popout.close()
