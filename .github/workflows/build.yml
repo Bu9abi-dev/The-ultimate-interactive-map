@@ -27,7 +27,7 @@ jobs:
       # No --uac-admin: the app runs as a normal user. It offers "Restart as administrator" itself, only
       # needed for hotkeys while the (elevated) game has focus.
       - name: Build exe
-        run: pyinstaller --noconfirm --windowed --name UltimateMap --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+        run: pyinstaller --noconfirm --windowed --name UltimateMap --icon "ultimap\web\icon.ico" --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
       - name: Zip
         shell: pwsh
         run: |
