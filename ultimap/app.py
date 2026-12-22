@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ import zipfile
 from collections import Counter, OrderedDict
 from itertools import takewhile
 from pathlib import Path
+from urllib.parse import urlencode
 
 import cv2
 from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
@@ -63,7 +65,7 @@ KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev"}
+         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new"}
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
 SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; main() deletes it on the next start
 
@@ -719,6 +721,9 @@ class Bridge(QObject):
     def runSetup(self): self.w.maybe_setup(force=True)
 
     @Slot()
+    def helloDone(self): self.w.hello_done()
+
+    @Slot()
     def setupDone(self): self.w.setup_done()
 
     @Slot(bool)
@@ -842,7 +847,8 @@ class BadgeSlot(QWidget):
         else:
             self.icon.setPixmap(pm)
         self._style("#F59E0B")
-        self.key.setText(key + (f"  ▼ {marker.get('floorShort') or tr('underground')}" if marker.get("floorId") else ""))
+        self.key.setText((key + (f"  ▼ {marker.get('floorShort') or tr('underground')}" if marker.get("floorId") else "")).strip())
+        self.key.setVisible(bool(self.key.text()))
         self.show()
         return new
 
@@ -850,6 +856,7 @@ class BadgeSlot(QWidget):
         """Claimed: green tick, blink, fade out."""
         self._style("#22C55E")
         self.key.setText("✓")
+        self.key.show()
         self.fade.setEnabled(True)
         self.anim.start()
 
@@ -909,6 +916,7 @@ class ClaimBadge(QWidget):
             s.anim.finished.connect(lambda s=s: self._left(s))
         self._icons: dict[str, QPixmap] = {}
         self._at = (None, None)  # spot, game rect of the last show, to re-place when the size changes
+        self.keys = True  # show the claim keys: only where they work, see MainWindow.keys_reach_game
 
     def set_sizes(self, badge: int, photo: int):
         for s in self.slots:
@@ -951,7 +959,7 @@ class ClaimBadge(QWidget):
             s = next((s for s in self.slots if s.marker_id in (m["id"], None) and s not in used), None) if busy else self.slots[i]
             if s:
                 used.append(s)
-                if s.show_marker(m, self._icon(m), KEY[CLAIM_KEYS[i]]):
+                if s.show_marker(m, self._icon(m), KEY[CLAIM_KEYS[i]] if self.keys else ""):
                     new.append(m["id"])
         for s in self.slots:
             if s not in used:
@@ -1381,14 +1389,28 @@ class PopoutMap(QWidget):
 
 
 class HotkeyRelay(QObject):
-    """Watches the keyboard and emits the action whose key (HOTKEYS) was pressed."""
+    """Watches the keyboard, only while told to listen, and emits the action whose key (HOTKEYS) was pressed. Any other
+    key is dropped on the spot: not kept, logged or sent."""
     pressed = Signal(str)
 
-    def start(self):
+    def __init__(self):
+        super().__init__()
+        self._h = None
         try:
             from pynput import keyboard
         except ImportError:
-            return False
+            keyboard = None
+        self.keyboard = keyboard
+
+    def listen(self, on: bool):
+        if on and self.keyboard and not self._h:
+            self._h = self._listener()
+            self._h.start()
+        elif not on and self._h and (self._h.running or not self._h.is_alive()):  # still starting: it would miss stop(), so next time
+            self._h.stop()
+            self._h = None
+
+    def _listener(self):
         held: set[str] = set()  # modifiers that are down
         last: dict[str | None, float] = {}  # keys that are down: when each was last reported
 
@@ -1410,10 +1432,7 @@ class HotkeyRelay(QObject):
             held.discard(name(key))
             last.pop(name(key), None)
 
-        self._h = keyboard.Listener(on_press=down, on_release=up)
-        self._h.daemon = True
-        self._h.start()
-        return True
+        return self.keyboard.Listener(on_press=down, on_release=up)
 
 
 class MainWindow(QMainWindow):
@@ -1443,6 +1462,7 @@ class MainWindow(QMainWindow):
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
+                     "hotkeys": flag("hotkeys"),  # off: never listens to the keyboard, see keys_on
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
                      "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
@@ -1468,7 +1488,7 @@ class MainWindow(QMainWindow):
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.stale = False  # paused, or lost for a while: you may be elsewhere by now, so nothing is "right here"
         self.auto = AutoCollect()
-        self.setup_open = False  # first-run wizard or walkthrough showing: global hotkeys stay quiet
+        self.setup_open = False  # first page, setup or walkthrough showing: no hotkeys, no tracking by itself
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
         self.profile: str = self.settings.value("profile", "Main")
         if self.profile not in self.profiles:
@@ -1528,8 +1548,12 @@ class MainWindow(QMainWindow):
         self.show_hotkeys(hotkeys.load({n: self.settings.value(f"hotkey/{n}") for n in hotkeys.DEFAULTS}))
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
-        self.hotkeys_ok = self.hotkeys.start()
+        self.hotkeys_ok = self.hotkeys.keyboard is not None
         self.admin, self.store = is_admin(), from_store()
+        self.badge.keys = self.keys_reach_game()
+        self.key_timer = QTimer(self)
+        self.key_timer.timeout.connect(lambda: self.hotkeys.listen(self.keys_on()))
+        self.key_timer.start(250)
 
         self.auto_ok = True  # may start tracking by itself; see auto_start
         self.auto_timer = QTimer(self)
@@ -1585,6 +1609,7 @@ class MainWindow(QMainWindow):
     def on_page_ready(self):
         self.cap.pop("shown", None)  # fresh page: send the status again
         self.setup_open = False  # and nothing is open on it
+        self.say_hello()
         self.asked = set()
         self.phone.state.clear()  # maybe another map: phones start over too
         self.send_phone()
@@ -1667,7 +1692,8 @@ class MainWindow(QMainWindow):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
         when not elevated (the game always is), unless you've hidden it."""
         notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
-        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store})
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store, "report": self.report_info(),
+                             "updates": self.opts["updates"]})
 
     def restart_as_admin(self):
         if relaunch_as_admin():
@@ -1675,9 +1701,14 @@ class MainWindow(QMainWindow):
         else:
             self.js("toast", msg("admin.failed"))
 
+    def report_info(self) -> str:
+        """What "Report a problem" fills in on GitHub. The dialog shows it first, as opening the link already sends it."""
+        return f"Ultimate Map {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
+
     def open_link(self, name):
         if name in LINKS:  # only our fixed links, never a URL from the page
-            QDesktopServices.openUrl(QUrl(LINKS[name]))
+            form = "?" + urlencode({"body": tr("report.form") + "\n\n" + self.report_info()}) if name == "report" else ""
+            QDesktopServices.openUrl(QUrl(LINKS[name] + form))
 
     def send_maps(self):
         self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
@@ -1888,6 +1919,18 @@ class MainWindow(QMainWindow):
             self.send_markers()
             self.send_floors()
         self.maybe_setup()  # regions are tagged now (or never will be this launch)
+
+    def say_hello(self):
+        """The very first page: what the app reads and never touches. Up while the map downloads; setup comes after it."""
+        if "true" not in (self.settings.value("helloSeen"), self.settings.value(self.setup_key())):
+            self.setup_open = True
+            self.js("showHello", {"wait": not map_ready()})
+
+    def hello_done(self):
+        self.setup_open = False
+        self.settings.setValue("helloSeen", "true")
+        w = getattr(self, "icon_worker", None)
+        self.maybe_setup(wait=w is not None and w.isRunning())  # it adds the regions, then on_icons opens setup
 
     def setup_key(self, profile=None):
         return "setupDone/" + profile_file(profile or self.profile)  # file slug: safe as a settings key
@@ -2134,8 +2177,8 @@ class MainWindow(QMainWindow):
             log.info("saving diagnostics (full frame: %s)", with_frame)
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
                 for f in applog.files():
-                    z.write(f, f"logs/{f.name}")
-                z.writestr("diagnostics.json", json.dumps(self.diagnostics_info(), indent=2, ensure_ascii=False))
+                    z.writestr(f"logs/{f.name}", applog.scrub(f.read_text(encoding="utf-8", errors="replace")))
+                z.writestr("diagnostics.json", applog.scrub(json.dumps(self.diagnostics_info(), indent=2, ensure_ascii=False)))
                 if mm is not None:
                     z.writestr("minimap.png", cv2.imencode(".png", mm)[1].tobytes())
                 if with_frame and frame is not None:
@@ -2418,6 +2461,8 @@ class MainWindow(QMainWindow):
             self.auto_ok = True
         if key == "items":
             self.load_spots()
+        if key == "hotkeys":
+            self.badge.keys = self.keys_reach_game()
         if key in ("gamePhoto", "mode"):
             self.badge.forget()
         if key in ("badgeSize", "photoSize"):
@@ -2647,11 +2692,18 @@ class MainWindow(QMainWindow):
         # off a little later: the press that set the new key also reaches on_hotkey
         QTimer.singleShot(0 if on else 300, lambda: setattr(self, "recording", on))
 
+    def keys_on(self) -> bool:
+        """When to listen to the keyboard: only with hotkeys switched on and this app or the game in front, so never while
+        you type anywhere else. Not during setup either: hotkeys shouldn't change things behind it."""
+        return self.opts["hotkeys"] and not self.setup_open and (
+            QGuiApplication.applicationState() == Qt.ApplicationActive or bool(self.title) and is_foreground(self.title))
+
+    def keys_reach_game(self) -> bool:
+        """Genshin runs as administrator, and then Windows hides key presses in it from an app that doesn't (see is_admin)."""
+        return self.opts["hotkeys"] and self.hotkeys_ok and self.admin
+
     def on_hotkey(self, name):
-        if self.setup_open or self.recording:  # the wizard is up: hotkeys shouldn't change things behind it
-            return
-        front = self.isActiveWindow() or bool(self.title) and is_foreground(self.title)
-        if hotkeys.typed(HOTKEYS[name]) and not front:  # you're typing in another app
+        if self.recording or not self.keys_on():
             return
         if name in CLAIM_KEYS:
             i = CLAIM_KEYS.index(name)

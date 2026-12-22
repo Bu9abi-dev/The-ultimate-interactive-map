@@ -377,6 +377,7 @@
   .guide li::marker { font-weight: 600; color: var(--gold); }
   .guide img { display: block; max-width: 100%; height: auto; margin: 10px 0; border-radius: 10px; border: 1px solid var(--line-hi); }
   .guide .ghost, .guide .primary { display: block; width: auto; margin: 10px 0; padding: 0 20px; height: 44px; }
+  .guide .path { margin: 8px 0 0; }
   .hoyo-note { padding: 12px 14px; border-radius: 12px; background: rgba(242,196,109,.08); border: 1px solid rgba(242,196,109,.35); }
   .hoyo-note p { color: var(--fg); }
   .hoyo-note .row { margin-top: 10px; }
@@ -410,6 +411,14 @@
   .about details pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04);
     color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
   .about .safe { margin: 0; color: var(--fg); }
+  .no-keys kbd, .no-keys #keys { display: none; }
+  /* first start: ticks for what it reads, crosses for what it never does */
+  .about .does { padding: 0; list-style: none; gap: 6px; color: var(--fg); }
+  .does li { position: relative; padding-inline-start: 26px; }
+  .does li::before { content: ""; position: absolute; inset-inline-start: 0; top: .2em; width: 16px; height: 16px; background: var(--teal, currentColor); mask: var(--mark) center / contain no-repeat;
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E"); }
+  .does.not li::before { background: var(--muted);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
   /* About & safety */
   .about .dlg { width: min(560px, 100%); max-height: min(760px, calc(100vh - 48px)); }
   .about header small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
@@ -655,6 +664,7 @@
       <p class="hint" data-modes="full" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
       <button class="link" id="sizesReset" data-i18n="size.reset">Back to the original sizes</button>
     </details>
+    <label class="switch" title="Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too." data-i18n-title="opt.hotkeysHint"><span data-i18n="opt.hotkeys">Hotkeys</span><input type="checkbox" role="switch" data-opt="hotkeys"></label>
     <details>
       <summary data-i18n="key.title">Change hotkeys</summary>
       <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
@@ -723,7 +733,7 @@
   <div class="foot" data-phone="show">
     <div class="row" id="keys" style="flex-wrap:wrap"><span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span></div>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" id="reportBtn" data-i18n="tools.report">Report a problem</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
   </div>
 </aside>
 <div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the panel's width" data-i18n-title="size.drag"></div>
@@ -768,16 +778,14 @@
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
     <header>
       <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
-      <h2 id="setupTitle">Welcome</h2>
+      <h2 id="setupTitle">Set up your map</h2>
       <button class="icon-btn" id="setupClose" aria-label="Close setup" title="Close (Esc)" data-i18n-aria="setup.close" data-i18n-title="setup.closeHint">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div class="body">
       <section data-title="setup.welcome.title">
-        <p data-i18n="setup.welcome.text">Let's get your map ready. It takes a minute and you can change everything later.</p>
-        <label class="label" for="setupLang" style="margin:6px 0 0" data-i18n="lang.label">Language</label>
-        <div class="row"><svg class="globe" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select id="setupLang" class="txt" data-lang></select></div>
+        <p data-i18n="setup.welcome.text">It takes a minute and you can change everything later.</p>
         <label class="label" for="setupName" style="margin:6px 0 0" data-i18n="setup.name">Profile name</label>
         <input class="txt" id="setupName" maxlength="40" autocomplete="off" spellcheck="false" dir="auto">
         <p style="font-size:13px" data-i18n="setup.nameHint">Your nickname or Genshin UID. Each profile keeps its own claims, handy for a second account.</p>
@@ -788,7 +796,7 @@
         <div class="row"><button class="ghost" id="setupBackup"></button></div>
       </section>
       <section data-title="setup.regions.title" hidden>
-        <p data-i18n="setup.regions.text" data-kbd="undo">Tick the regions you've 100% explored. Everything there gets claimed, so the map only shows what's left. One undo ({key}) reverts it all.</p>
+        <p data-i18n="setup.regions.text">Tick the regions you've 100% explored. Everything there gets claimed, so the map only shows what's left. Undo last change takes it all back.</p>
         <div class="nations" id="setupRegions"></div>
       </section>
       <section data-title="setup.options.title" hidden>
@@ -885,6 +893,33 @@
       <label class="check"><input type="checkbox" id="capFrame"><span data-i18n="cap.diagFrame">Include a full screenshot (it may show your UID)</span></label>
       <p data-i18n="cap.diagNote">Saves a .zip with the log, settings and the minimap the app sees. Nothing is uploaded.</p>
       <button class="primary" id="capSave" data-i18n="cap.diag">Save diagnostics</button>
+    </footer>
+  </div>
+</div>
+
+<div class="setup about" id="hello" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="helloTitle">
+    <header>
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
+      <h2 id="helloTitle" data-i18n="hello.title">Welcome to Ultimate Map</h2>
+    </header>
+    <div class="body">
+      <div class="row"><svg class="globe" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select class="txt" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></div>
+      <p data-i18n="hello.text">A map that follows you while you play Genshin Impact. First, here is what it does on your PC.</p>
+      <section>
+        <h3 data-i18n="hello.reads">What it reads</h3>
+        <ul class="does"><li data-i18n="hello.r1">The game's picture, to find you on the map.</li><li data-i18n="hello.r2">Key presses while the game or this app is in front, to notice its hotkeys. You can turn them off in Settings.</li></ul>
+      </section>
+      <section>
+        <h3 data-i18n="hello.never">What it never does</h3>
+        <ul class="does not"><li data-i18n="hello.n1">Read or change the game's memory or files.</li><li data-i18n="hello.n2">Press keys or click for you.</li><li data-i18n="hello.n3">Send your screen or your key presses anywhere.</li></ul>
+      </section>
+      <p data-i18n="hello.risk">It's made by a fan, not by HoYoverse. The risk for your account is low, but it's never zero, whatever you switch on or off.</p>
+      <p class="credit" id="helloWait" data-i18n="hello.wait">Your map is downloading in the meantime. That takes a few minutes.</p>
+    </div>
+    <footer>
+      <button class="link" id="helloMore" data-i18n="hello.more">All the details</button>
+      <button class="primary" id="helloOk" data-i18n="hello.ok">Continue</button>
     </footer>
   </div>
 </div>
@@ -1009,6 +1044,27 @@
   </div>
 </div>
 
+<div class="setup about" id="report" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <header>
+      <h2 id="reportTitle" data-i18n="tools.report">Report a problem</h2>
+      <button class="icon-btn" id="reportX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="report.pitch">Reports go on this app's page on GitHub, where everyone can read them. You need a free GitHub account.</p>
+      <ol class="fixes guide">
+        <li><b data-i18n="report.s1">Save the details</b><span data-i18n="report.s1t">Best right after it went wrong. You get a .zip with the log, your settings and the minimap the app sees. Your Windows user name is taken out.</span>
+          <button class="ghost" id="reportSave" data-i18n="cap.diag">Save diagnostics</button></li>
+        <li><b data-i18n="report.s2">Write what happened</b><span data-i18n="report.s2t">This opens GitHub in your browser. Say what went wrong and drag the .zip into the text. Nothing is posted until you send it there. This is all it fills in about your PC:</span>
+          <p class="path" id="reportInfo" dir="ltr"></p>
+          <button class="primary" data-link="report" data-i18n="report.open">Open GitHub</button></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
 <div class="setup about" id="about" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <header>
@@ -1023,7 +1079,10 @@
       <section>
         <h3 data-i18n="about.touches">What this app touches</h3>
         <ul>
-          <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and every overlay mode does that. Safest draws nothing over the game. Medium and Experimental add the app's own separate windows on top.</li>
+          <li data-i18n="about.screen">The screen: it reads the game's picture, like OBS or Discord screen share, in every overlay mode. If Windows refuses that, it copies the part of the screen where the game is, with anything that lies on top. It reads the names of your open windows to find the game.</li>
+          <li data-i18n="about.draws">Over the game: Safest draws nothing. Medium and Experimental draw in the app's own separate windows.</li>
+          <li data-i18n="about.keys">The keyboard: to notice its hotkeys, it sees every key you press while the game or this app is in front. It acts on its own keys and drops the rest: nothing is saved or sent. It doesn't listen while you type in other apps, and you can turn hotkeys off in Settings.</li>
+          <li data-i18n="about.clip">The clipboard: only when you press Import what I copied.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
           <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
           <li class="not-store" data-i18n="about.github">It also asks GitHub once per start if a new version is out, unless you switch that off below, and downloads it when you press Update now.</li>
@@ -1037,7 +1096,7 @@
       </section>
       <section class="not-store">
         <h3 data-i18n="about.adminTitle">Why administrator?</h3>
-        <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. Without it, everything else still works and every hotkey has a button in the panel.</p>
+        <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. Reading the game's picture doesn't need it, and every hotkey has a button in the panel.</p>
       </section>
       <section class="not-store">
         <h3 data-i18n="about.warnTitle">Why does Windows warn about it?</h3>
@@ -1045,7 +1104,7 @@
       </section>
       <section>
         <h3 data-i18n="about.riskTitle">Is it allowed?</h3>
-        <p data-i18n="about.risk">This is a third-party tool, not made or endorsed by HoYoverse. Because it only looks at the screen the risk is low, but it isn't zero: use it at your own risk.</p>
+        <p data-i18n="about.risk">This is a third-party tool, not made or endorsed by HoYoverse. It doesn't touch the game itself, so the risk is low, but it isn't zero in any mode, Safest included: use it at your own risk.</p>
       </section>
       <p class="credit" data-i18n="about.credit">Map art, pins, hints and photos: HoYoLAB Interactive Map by HoYoverse.</p>
     </div>
@@ -1097,13 +1156,7 @@ const ATTRS = [["i18nTitle", "title"], ["i18nAria", "aria-label"], ["i18nPh", "p
 function applyI18n() {
   const h = document.documentElement; h.lang = I18N.lang; h.dir = I18N.dir;
   document.title = t("app.title");
-  for (const el of document.querySelectorAll("[data-i18n]")) {
-    const s = t(el.dataset.i18n);
-    if (!el.dataset.kbd) { el.textContent = s; continue; }
-    const [a, b = ""] = s.split("{key}"), k = document.createElement("kbd");  // "… ({key}) …" with the hotkey in a <kbd>
-    k.id = "k" + el.dataset.kbd[0].toUpperCase() + el.dataset.kbd.slice(1) + "2"; k.textContent = cfg ? cfg.keys[el.dataset.kbd] : "";
-    el.replaceChildren(a, k, b);
-  }
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
   for (const [d, attr] of ATTRS)
     for (const el of document.querySelectorAll(`[data-${d.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)) el.setAttribute(attr, t(el.dataset[d]));
   for (const sel of document.querySelectorAll("[data-lang]")) { sel.replaceChildren(...I18N.langs.map(([c, n]) => new Option(n, c))); sel.value = I18N.lang; }
@@ -1144,7 +1197,7 @@ function setLang(i18n) {
     for (const c of document.querySelectorAll("#setupRegions .regs input")) c.checked = on.has(c.value);
     for (const fs of document.querySelectorAll("#setupRegions fieldset")) syncNation(fs);
     const had = document.activeElement;  // e.g. the wizard's own language picker: keep focus there
-    $("kUndo2").textContent = cfg.keys.undo; setupStep(step);
+    setupStep(step);
     if (had && had.isConnected && had !== document.body) had.focus();
   }
 }
@@ -1845,11 +1898,12 @@ function updateGuide() {  // with every fix; the text only when it changes
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
   const way = door && t(!deep ? "door.in" : s.ug ? "door.level" : "door.out");
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
-  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, cfg.keys.claim].join("|");
+  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", claim = keysReach() ? cfg.keys.claim : "“" + t("guide.got") + "”";
+  const key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, claim].join("|");
   if (key === guideKey) return;
   guideKey = key;
   $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
-  $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : "guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
+  $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : "guide." + what, { dir: dir && t("dir." + dir), key: claim, name: r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
     : iso([s.waypoint && s.place, way, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
@@ -1908,7 +1962,7 @@ function setPreview(url) {
 }
 
 // ---------- capture status screen: what the app sees, how fast, why it may fail, diagnostics ----------
-const CAP_FIXES = ["min", "admin", "borderless", "lock", "controller", "overlay", "monitors", "lost"];
+const CAP_FIXES = ["min", "borderless", "lock", "controller", "overlay", "monitors", "lost"];
 let capFrom = null;
 function setCapInfo(c) { last.cap = c; if (!$("cap").hidden) renderCap(); }
 function renderCap() {
@@ -1924,7 +1978,7 @@ function renderCap() {
   $("capFixes").replaceChildren(...CAP_FIXES.map(k => {
     const li = document.createElement("li"), b = document.createElement("b"), d = document.createElement("span");
     b.textContent = t("cap.fix." + k + ".t"); d.textContent = t("cap.fix." + k + ".d"); li.append(b, d);
-    if (k === "admin") li.className = "not-store"; return li;
+    return li;
   }));
 }
 function openCap() {
@@ -1963,6 +2017,7 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-size]")) { el.value = o[el.id]; showSize(el); }
   sizePanel();
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
+  document.body.classList.toggle("no-keys", !o.hotkeys); showAdminNotice();
   for (const el of document.querySelectorAll("[data-mode]")) el.checked = el.value === o.mode;
   for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
@@ -1997,7 +2052,7 @@ function setMaps(m) {
 function setKeys(keys) {
   if (cfg) cfg.keys = keys;
   for (const [k, v] of Object.entries(keys))
-    for (const el of [$("k" + k[0].toUpperCase() + k.slice(1)), $("k" + k[0].toUpperCase() + k.slice(1) + "2"), $("hkb-" + k)]) if (el) el.textContent = v;
+    for (const el of [$("k" + k[0].toUpperCase() + k.slice(1)), $("hkb-" + k)]) if (el) el.textContent = v;
   drawNear();
 }
 // Changing a hotkey: click its button, press the new key. keyCode, not code: it's the Windows key code, the same one the
@@ -2093,12 +2148,16 @@ function toastUndo(text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
 }
 
+// ---------- first start: what the app reads and never touches, while the map downloads ----------
+function showHello(h) { $("helloWait").hidden = !h.wait; $("hello").hidden = false; $("helloOk").focus(); }
+function closeHello() { $("hello").hidden = true; bridge.helloDone(); }
+$("helloOk").addEventListener("click", closeHello);
+$("helloMore").addEventListener("click", openAbout);
 // ---------- first-run setup: name, backup folder, regions already maxed, options ----------
 let step = 0, setupFrom = null, setupProfile = "";
 const pages = () => [...document.querySelectorAll("#setup .body > section")];
 function showSetup(s) {
   setupProfile = s.profile; $("setupName").value = s.profile;
-  $("kUndo2").textContent = cfg.keys.undo;
   buildRegionList();
   setupFrom = document.activeElement; $("setup").hidden = false; setupStep(0);
 }
@@ -2165,28 +2224,27 @@ $("setupClose").addEventListener("click", closeSetup);
 $("setupBackup").addEventListener("click", () => bridge.chooseBackup());
 $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
-// ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its tab] ----------
-const TOUR = [["intro"], ["start", "section:has(#go)"], ["status", "#status"], ["route", "section:has(#guideGo)"],
-  ["show", "section:has([data-cat])"], ["claim", "#keys"], ["mode", "section:has(#modeLabel)", "settings"], ["more", ".tools"]];
+// ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part of the Map tab] ----------
+const TOUR = [["start", "section:has(#go)"], ["status", "#status"], ["route", "section:has(#guideGo)"],
+  ["show", "section:has([data-cat])"], ["claim", ".foot"], ["more", ".tools"]];
 let tourAt = 0, tourFrom = null;
-function startTour() { tourFrom = document.activeElement; $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
+function startTour() { tourFrom = document.activeElement; showTab("map"); $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
 function tourGo(i) {
-  const [name, part, tab] = TOUR[tourAt = i], end = i === TOUR.length - 1;
-  if (window.showTab) showTab(tab || "map");
+  const [name, part] = TOUR[tourAt = i], end = i === TOUR.length - 1;
   $("tourStep").textContent = t("setup.step", { i: i + 1, n: TOUR.length });
-  $("tourTitle").textContent = t(`tour.${name}.title`); $("tourText").textContent = t(`tour.${name}.text`, cfg.keys);
+  $("tourTitle").textContent = t(`tour.${name}.title`); $("tourText").textContent = name === "claim" && keysReach() ? t("tour.claim.keys", cfg.keys) : t(`tour.${name}.text`);
   $("tourBack").hidden = !i; $("tourSkip").hidden = end; $("tourNext").textContent = t(end ? "setup.finish" : "setup.next");
-  if (part) document.querySelector(part).scrollIntoView({ block: "center" });
+  document.querySelector(part).scrollIntoView({ block: "center" });
   placeTour();
 }
 function placeTour() {
   if ($("tour").hidden) return;
-  const part = TOUR[tourAt][1], card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, pad = part ? 8 : 0;
-  const r = part ? document.querySelector(part).getBoundingClientRect() : new DOMRect(innerWidth / 2, innerHeight / 2);
+  const card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, pad = 8;
+  const r = document.querySelector(TOUR[tourAt][1]).getBoundingClientRect();
   const panel = document.querySelector(".panel").getBoundingClientRect();
   const top = Math.max(r.top - pad, 8), bottom = Math.min(r.bottom + pad, innerHeight - 8);
   Object.assign($("tourHole").style, { left: r.left - pad + "px", top: top + "px", width: r.width + 2 * pad + "px", height: bottom - top + "px" });
-  const x = !part ? (innerWidth - w) / 2 : panel.left < innerWidth - panel.right ? panel.right + 16 : panel.left - 16 - w;  // beside the panel
+  const x = panel.left < innerWidth - panel.right ? panel.right + 16 : panel.left - 16 - w;  // beside the panel
   card.style.left = Math.max(16, Math.min(x, innerWidth - w - 16)) + "px";
   card.style.top = Math.max(16, Math.min((top + bottom - h) / 2, innerHeight - h - 16)) + "px";
 }
@@ -2204,9 +2262,9 @@ const tourWatch = new ResizeObserver(placeTour);  // the window, or something in
 for (const el of [document.body, ...document.querySelector(".panel").children]) tourWatch.observe(el);
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "report", "about", "hello", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, report: closeReport, about: closeAbout, hello: closeHello, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -2217,9 +2275,14 @@ document.addEventListener("keydown", e => {
 function setAbout(a) {
   last.about = a;
   $("aboutVersion").textContent = t("about.version", { v: a.version });
-  $("adminNotice").hidden = !a.adminNotice;
+  $("reportInfo").textContent = a.report;
+  if (!cfg) document.querySelector("[data-opt=updates]").checked = a.updates;  // open from the first page: setOpts comes with the map
+  showAdminNotice();
   document.body.classList.toggle("store", !!a.store);  // Store build: Windows trusts it, updates it and keeps it from elevating
 }
+const showAdminNotice = () => { $("adminNotice").hidden = !(last.about && last.about.adminNotice && (!cfg || cfg.opts.hotkeys)); };
+// Genshin runs as administrator: only an app that does too sees its keys. Otherwise tell people about the buttons instead
+const keysReach = () => !window.PHONE && cfg.hotkeysOk && cfg.opts.hotkeys && last.about && last.about.admin;
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $("about").hidden = false; $("aboutClose").focus(); }
 function closeAbout() { $("about").hidden = true; if (aboutFrom && aboutFrom.focus) aboutFrom.focus(); }
@@ -2227,6 +2290,14 @@ $("aboutBtn").addEventListener("click", openAbout);
 $("aboutX").addEventListener("click", closeAbout);
 $("aboutClose").addEventListener("click", closeAbout);
 $("about").addEventListener("click", e => { if (e.target === $("about")) closeAbout(); });
+// Report a problem: a public GitHub issue, which people write and send in their own browser
+let reportFrom = null;
+function openReport() { reportFrom = document.activeElement; $("report").hidden = false; $("reportSave").focus(); }
+function closeReport() { $("report").hidden = true; if (reportFrom && reportFrom.focus) reportFrom.focus(); }
+$("reportBtn").addEventListener("click", openReport);
+$("reportX").addEventListener("click", closeReport);
+$("report").addEventListener("click", e => { if (e.target === $("report")) closeReport(); });
+$("reportSave").addEventListener("click", () => bridge.saveDiagnostics(false));
 // Import from HoYoLAB: you copy your list there, the app reads the clipboard (no sign-in to this app)
 let hoyoFrom = null;
 function openHoyo() { hoyoFrom = document.activeElement; $("hoyo").hidden = false; $("hoyoOpen").focus(); bridge.hoyolabState(); }
