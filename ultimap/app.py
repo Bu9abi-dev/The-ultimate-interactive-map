@@ -20,7 +20,7 @@ from pathlib import Path
 
 import cv2
 from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -2202,6 +2202,10 @@ def main():
     global DATA
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
+    app.setWindowIcon(QIcon(str(HERE / "web" / "icon.ico")))
+    if sys.platform == "win32" and not getattr(sys, "frozen", False):  # from source the taskbar would show Python's icon
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Bu9abi-dev.UltimateMap")
     logfile = applog.setup(Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)) / "logs")
     log.info("start %s", applog.system_info())
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
