@@ -4,8 +4,19 @@ Last updated: 22 December 2026
 
 Ultimate Map has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
 
-**What it reads.** While tracking is on, it looks at the picture of the game window you picked, to find your position on
-the map. The pictures are used in memory and thrown away. They never leave your PC.
+**What it reads.**
+
+- *The game's picture.* While tracking is on, it looks at the picture of the game window, to find your position on the
+  map. If Windows refuses to share that window, it copies the part of the screen where the game is, and then anything
+  lying over the game is in the picture too. The pictures are used in memory and thrown away. They never leave your PC.
+- *The names of your open windows*, to find the game and to list them when you pick a window. The log file notes the name
+  of the window you track.
+- *Key presses, for its hotkeys.* While the game or this app is the window in front, it sees every key you press. It acts
+  on its own hotkeys and drops the rest at once: they are not saved, logged or sent. While another app is in front it
+  doesn't listen; it checks that four times a second. You can switch hotkeys off in *Settings*, and then it never
+  listens to the keyboard.
+- *The clipboard*, only when you press *Import what I copied* in *Import from HoYoLAB*. It keeps the pin numbers it
+  finds there and nothing else.
 
 **What it keeps on your PC.** The pins you marked, your settings, the downloaded map, and a log file for finding
 problems. If you choose a backup folder, it copies your marked pins there. If that folder belongs to a cloud service
@@ -25,7 +36,12 @@ tip, Ko-fi and the payment service (such as PayPal) handle it under their own pr
 developer your name, your email address and any message you write. The app never sees any of it.
 
 **Diagnostics.** Only when you press the button, it saves a zip file where you choose, with the log, technical details
-and the last minimap picture (and the game picture, if you tick that). It is not sent anywhere. You decide who gets it.
+and the last minimap picture (and the game picture, if you tick that). Your Windows user name is taken out of the folder
+paths in it. It is not sent anywhere. You decide who gets it.
+
+**Reporting a problem.** *Report a problem* opens a new report on GitHub in your browser, with the app's version and your
+Windows version filled in; the app shows you both first. You write the rest, and nothing is posted until you send it.
+Reports on GitHub are public, and GitHub's own privacy policy covers them.
 
 **Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. If you use or used the
 version from GitHub, also delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`. Copies in your

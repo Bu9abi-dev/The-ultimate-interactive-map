@@ -8,16 +8,19 @@
 
 ## What this app touches
 
-- **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture), in every overlay mode. In the default mode, *Safest*, it draws nothing over the game; *Medium* and *Experimental* draw in the app's own separate windows on top.
+- **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture), in every overlay mode. If Windows refuses that, it copies the part of the screen where the game is, and then anything lying over the game is in the picture too. It uses the pictures in memory and throws them away. To find the game it reads the names of your open windows.
+- **Over the game:** in the default mode, *Safest*, it draws nothing there; *Medium* and *Experimental* draw in the app's own separate windows on top.
+- **The keyboard, for its hotkeys.** While the game or this app is the window in front, it sees every key you press, acts on its own hotkeys and drops the rest: nothing is saved, logged or sent. While you type in any other app it doesn't listen (it checks which window is in front four times a second). *Settings > Hotkeys* switches it off completely; every hotkey has a button too. The code is `HotkeyRelay` and `keys_on` in [`ultimap/app.py`](ultimap/app.py).
+- **The clipboard, only when you press *Import what I copied*** in *Import from HoYoLAB*.
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
 - **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Once per start it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns it off. It downloads the new version from GitHub only when you press *Update now*. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
 - **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
-- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
+- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. So hotkeys only reach the app in game when it runs as administrator too. Reading the game's picture doesn't need it (tested on Windows Server 2025 with a window that runs as administrator). The app starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
 - **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [Code signing policy](#code-signing-policy).
-- **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
+- **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It doesn't touch the game itself, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
-The same text is in the app under *About & safety* (panel footer). Privacy policy: [PRIVACY.md](PRIVACY.md).
+The app says the same under *About & safety* (panel footer), and its very first page has the short version. Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## What it does
 
@@ -71,7 +74,8 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
 - Overlays hide automatically when you alt-tab away from the game.
-- **Languages**: English, Arabic and German, picked next to the globe at the top of the panel, in *Settings* or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). Arabic is laid out right to left; a switch in *Settings* lays it out left to right like English. To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
+- **Report a problem** (bottom of the panel): save the diagnostics, then write what went wrong on this repository's [issues](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues) page. The app shows what it fills in there (its version and your Windows version), and nothing is posted until you send it.
+- **Languages**: English, Arabic and German, picked next to the globe at the top of the panel, in *Settings* or on the first page (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). Arabic is laid out right to left; a switch in *Settings* lays it out left to right like English. To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
 ## Support the app
 
@@ -86,7 +90,7 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
 3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
-4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
+4. Start **Ultimate Map** from the Start menu. The first page says what the app reads and what it never does; meanwhile the HoYoLAB map downloads by itself (a few minutes, with a progress bar), then the app indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
 
 **Updates:** when a new version is out, the app says so at the next start. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it and opens the new version, which shows what's new. Your claims and settings stay. The portable zip can't replace itself, so it links to the Releases page instead.
 
@@ -114,7 +118,7 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 
 ### Hotkeys
 
-They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in *Settings* under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
+They work while the game or the app is in front, and in game only when the app runs as administrator (see above); each one has a button in the panel too. *Hotkeys* in *Settings* switches them all off. Change them in *Settings* under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
 | Key | Action | Button in the panel |
 |---|---|---|

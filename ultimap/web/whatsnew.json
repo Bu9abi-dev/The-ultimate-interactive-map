@@ -85,6 +85,16 @@
     "de": ["Findet dich in Städten und unter Markierungen", "In Städten wie Mondstadt zoomt das Spiel die Minikarte heran, und die App hat dich dort verloren. Jetzt folgt sie dir hinein und blickt durch Ladensymbole und Markierungen auf deiner Minikarte hindurch. Du kannst deine Markierungen also behalten."]
   },
   {
+    "en": ["Hotkeys listen only while you play", "The app notices your key presses only while the game or the app is in front, and you can switch hotkeys off in Settings. About & safety now lists everything it reads."],
+    "ar": ["الاختصارات تعمل أثناء اللعب فقط", "لا يلاحظ التطبيق ضغطات المفاتيح إلا عندما تكون اللعبة أو التطبيق في المقدمة، ويمكنك إيقاف الاختصارات من «الإعدادات». وتجد الآن كل ما يقرؤه في «حول التطبيق والأمان»."],
+    "de": ["Hotkeys hören nur beim Spielen zu", "Die App bemerkt Tastendrücke nur, solange das Spiel oder die App im Vordergrund ist, und unter „Einstellungen“ kannst du Hotkeys ausschalten. „Info & Sicherheit“ nennt jetzt alles, was sie liest."]
+  },
+  {
+    "en": ["Report a problem", "Something doesn't work? At the bottom of the panel, Report a problem helps you tell the developer. You see everything before you send it."],
+    "ar": ["الإبلاغ عن مشكلة", "هل هناك شيء لا يعمل؟ في أسفل اللوحة يساعدك «الإبلاغ عن مشكلة» على إخبار المطوّر. وترى كل شيء قبل إرساله."],
+    "de": ["Problem melden", "Etwas geht nicht? Unten im Panel hilft dir „Problem melden“, dem Entwickler Bescheid zu geben. Du siehst alles, bevor du es abschickst."]
+  },
+  {
     "en": ["A lighter, calmer look", "The app has a new look: a plain light sidebar like in any other app, text that is easy to read and clear buttons. The long list in it is now four short tabs: Map, Routes, Filters and Settings. The phone map has the new look too."],
     "ar": ["مظهر أفتح وأهدأ", "للتطبيق مظهر جديد: شريط جانبي فاتح وبسيط كأي تطبيق آخر، ونص سهل القراءة وأزرار واضحة. والقائمة الطويلة فيه صارت أربعة تبويبات قصيرة: الخريطة والمسارات والتصفية والإعدادات. ولخريطة الهاتف المظهر الجديد أيضًا."],
     "de": ["Ein helleres, ruhigeres Aussehen", "Die App sieht neu aus: eine schlichte, helle Seitenleiste wie in anderen Apps, gut lesbarer Text und klare Schaltflächen. Die lange Liste darin ist jetzt in vier kurze Tabs geteilt: Karte, Routen, Filter und Einstellungen. Auch die Karte auf dem Handy sieht neu aus."]

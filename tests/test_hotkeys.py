@@ -25,10 +25,6 @@ def test_keys_saved_before_the_second_claim_key():
     assert swapped["claim"] == "f9" and swapped["undo"] == "f8" and len(set(swapped.values())) == len(hk.DEFAULTS)
 
 
-def test_keys_you_type_with_elsewhere():
-    assert all(map(hk.typed, ("grave", "k", "shift+k", "num1"))) and not any(map(hk.typed, ("f8", "ctrl+k", "page_up")))
-
-
 def test_rebind_swaps_when_the_key_is_taken():
     keys = hk.rebind(hk.DEFAULTS, "claim", "f9")
     assert keys["claim"] == "f9" and keys["claim2"] == "f8" and len(set(keys.values())) == len(keys)

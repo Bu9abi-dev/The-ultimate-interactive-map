@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 import platform
+import re
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+from .version import VERSION
 
 LOG = logging.getLogger("ultimap")
 _file: Path | None = None
@@ -43,13 +46,18 @@ def files() -> list[Path]:
     return [p for p in [_file] + [_file.with_name(f"{_file.name}.{i}") for i in range(1, 10)] if p.exists()]
 
 
+def scrub(text: str) -> str:
+    """Without the Windows user name in folder paths: people attach diagnostics to public reports."""
+    return re.sub(r"(?i)([\\/]users[\\/]+)[^\\/\r\n]+", r"\1you", text)
+
+
 def get(name: str) -> logging.Logger:
     return LOG.getChild(name)
 
 
 def system_info() -> dict:
     """Machine facts that matter for capture problems. No user names, paths or IDs."""
-    info = {"os": platform.platform(), "python": platform.python_version(), "frozen": bool(getattr(sys, "frozen", False))}
+    info = {"version": VERSION, "os": platform.platform(), "python": platform.python_version(), "frozen": bool(getattr(sys, "frozen", False))}
     try:
         from PySide6 import __version__ as pyside
         from PySide6.QtCore import qVersion
@@ -61,9 +69,4 @@ def system_info() -> dict:
         info["opencv"] = cv2.__version__
     except ImportError:
         pass
-    try:
-        from . import __version__ as v  # set by release builds, if they do
-        info["version"] = v
-    except ImportError:
-        info["version"] = "dev"
     return info
