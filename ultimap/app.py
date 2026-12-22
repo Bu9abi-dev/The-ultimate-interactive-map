@@ -8,7 +8,6 @@ import base64
 import hashlib
 import json
 import logging
-from urllib.parse import quote
 import os
 import re
 import shutil
@@ -19,7 +18,7 @@ import threading
 import time
 import urllib.request
 import zipfile
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from itertools import takewhile
 from pathlib import Path
 
@@ -608,13 +607,19 @@ class Bridge(QObject):
     def importClaims(self): self.w.import_claims()
 
     @Slot()
-    def copyBookmarklet(self): self.w.copy_bookmarklet()
+    def openHoyolabList(self): QDesktopServices.openUrl(QUrl(importer.FOUND_URL.format(MAP_ID)))
+
+    @Slot(bool)
+    def readHoyolab(self, from_file): self.w.read_hoyolab(from_file)
 
     @Slot()
-    def importHoyolab(self):  # start where the bookmark saved its file
-        d = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation))
-        files = sorted(d.glob("ultimap-hoyolab*.json"), key=lambda f: f.stat().st_mtime)  # a second export is "... (1).json"
-        self.w.import_claims(str(files[-1] if files else d))
+    def addHoyolab(self): self.w.add_hoyolab()
+
+    @Slot()
+    def dropHoyolab(self): self.w.drop_hoyolab()
+
+    @Slot()
+    def hoyolabState(self): self.w.send_hoyolab()
 
     @Slot(str, bool)
     def markRegion(self, key, explored): self.w.mark_region(key, explored)
@@ -1377,6 +1382,7 @@ class MainWindow(QMainWindow):
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c) for c in CATS}}
         self.scale = 0.83
+        self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
@@ -1699,8 +1705,9 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
-        if (skips := Path(skip_file(str(src)))).exists():
-            os.replace(skips, skip_file(str(dst)))
+        for kind in ("skipped", "imported"):
+            if (side := Path(skip_file(str(src), kind))).exists():
+                os.replace(side, skip_file(str(dst), kind))
         if self.backup_dir:
             b = Path(self.backup_dir)
             try:
@@ -2425,12 +2432,54 @@ class MainWindow(QMainWindow):
             shutil.copyfile(self.db.claimed_path, path)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
-    def copy_bookmarklet(self):
-        """Put the HoYoLAB export bookmark (web/bookmarklet.js as a javascript: URL) on the clipboard."""
-        src = (HERE / "web" / "bookmarklet.js").read_text(encoding="utf-8")
-        code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//"))
-        QGuiApplication.clipboard().setText("javascript:" + quote(code, safe=""))
-        self.js("toast", msg("msg.bookmarkCopied"))
+    def send_hoyolab(self, note=None, add=False):
+        """The import dialog's bottom part. note: what to say, add: ask whether to add what was read."""
+        if not add:
+            self.hoyo_new = set()
+        self.js("setHoyo", {"note": note, "add": add, "imported": len(self.db.imported) if self.db else 0})
+
+    def read_hoyolab(self, from_file):
+        """Look at the copied (or saved) list and say what it would claim. Nothing changes before add_hoyolab()."""
+        if not self.db:
+            return
+        if from_file:
+            d = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation))
+            saved = sorted([*d.glob("mark_map_point_list*"), *d.glob("ultimap-hoyolab*")], key=lambda f: f.stat().st_mtime)
+            path, _ = QFileDialog.getOpenFileName(self, tr("hoyo.pick"), str(saved[-1] if saved else d), "JSON (*.json *.txt)")
+            if not path:
+                return
+            try:
+                text = Path(path).read_text(encoding="utf-8-sig")
+            except (OSError, ValueError):
+                text = ""
+        else:
+            text = QGuiApplication.clipboard().text()
+        ids, problem = importer.found_points(text)
+        new = set(ids) - self.db.claimed
+        if problem or not new:
+            return self.send_hoyolab(msg(problem) if problem else msg("hoyo.nothingNew", n=len(set(ids))))
+        areas = Counter(m.get("area") or importer.MAPS[MAP_ID] for m in self.db.markers if m["id"] in new)
+        where = [f"{a} {n}" for a, n in areas.most_common()]
+        if rest := len(new) - sum(areas.values()):  # another map's, or a kind of pin the app has no use for
+            where.append(tr("hoyo.other", n=rest))
+        self.hoyo_new = new
+        self.send_hoyolab(msg("hoyo.found", n=len(new), where=("\u200f" if tr("_dir") == "rtl" else "") + ", ".join(where)), add=True)  # \u200f: read the list right to left
+
+    def add_hoyolab(self):
+        new = self.hoyo_new - self.db.claimed if self.db else set()
+        if new:
+            self.db.add_imported(new)
+            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            self.send_markers()
+            self.update_nearby()
+        self.send_hoyolab(msg("hoyo.added", n=len(new)))
+
+    def drop_hoyolab(self):
+        if self.db:
+            n = self.db.drop_imported()
+            self.send_markers()
+            self.update_nearby()
+            self.send_hoyolab(msg("hoyo.takenOut", n=n))
 
     def import_claims(self, start=""):
         if not self.db:
