@@ -110,9 +110,9 @@
     "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
   },
   {
-    "en": ["Routes stick to their stops", "While a route runs, only its stops are offered to claim, and the in-game minimap icons show nothing else. The big map still shows everything."],
-    "ar": ["المسار يلتزم بمحطاته", "أثناء المسار لا تُعرض عليك للتجميع إلا محطاته، ولا تظهر أيقونات غيرها على خريطة اللعبة المصغرة. أما الخريطة الكبيرة فتُظهر كل شيء كالمعتاد."],
-    "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
+    "en": ["Routes stick to their stops", "While a route runs, only its stops are offered to claim, auto-collect claims nothing else, and the in-game minimap icons show nothing else. The big map still shows everything."],
+    "ar": ["المسار يلتزم بمحطاته", "أثناء المسار لا تُعرض عليك للتجميع إلا محطاته، ولا يحدّد الجمع التلقائي غيرها، ولا تظهر أيقونات غيرها على خريطة اللعبة المصغرة. أما الخريطة الكبيرة فتُظهر كل شيء كالمعتاد."],
+    "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, automatisch abgehakt wird nichts anderes, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
   },
   {
     "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],

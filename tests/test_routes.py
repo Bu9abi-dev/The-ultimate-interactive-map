@@ -154,7 +154,7 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     import json
     from unittest.mock import MagicMock
     from ultimap.app import CATS, MainWindow as W
-    from ultimap.markers import MarkerDB
+    from ultimap.markers import AutoCollect, MarkerDB
     pins = [{"id": i, "type": t, "cat": c, "x": x, "y": 0} for i, t, c, x in (
         ("ice", "Prime Ice Construct", "puzzles", 1), ("o1", "Cryoculus", "oculi", 20), ("chest", "Common Chest", "chests", 25), ("o2", "Cryoculus", "oculi", 300))]
     (tmp_path / "m.json").write_text(json.dumps(pins))
@@ -178,9 +178,12 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     w.opts["oculi"] = False  # hidden on the map: still what the route is for
     assert seen()[:3] == (["o1"], ["o1", "o2"], ["o1", "o2"])
     w.opts["oculi"] = True
-    w.auto.update.return_value = [pins[0], pins[1]]
-    W.on_fix(w, 0, 0, 1, 9, False, None)
-    assert w.db.claimed == {"o1"}  # auto-collect too
+    w.auto = AutoCollect(hits=2, dwell=0)
+    stand = lambda x: [W.on_fix(w, x, 0, 1, 9, False, None) for _ in range(3)] and w.db.claimed
+    assert stand(2) == set() and stand(26) == set()  # auto-collect: at the puzzle, then at the chest
+    w.auto.reset()
+    assert stand(19) == {"o1"}  # at the oculus, with both of them in reach
+    w.pos, w.closest = (0, 0), []
     w.db.set_claimed("o2")
     assert seen()[0] == ["ice", "chest"]  # finished: back to everything
     w.route = {"name": "Crystal Core", "icon": None, "farm": True, "next": 0, "stops": [stop("stop-0", 60)]}
