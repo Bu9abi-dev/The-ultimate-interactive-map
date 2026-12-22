@@ -331,9 +331,9 @@
   .notice.upd .top b { color: var(--gold); font-size: 14px; }
   .notice .primary { flex: 1; margin: 0; }
   .notice .primary + .ghost, .notice.upd .ghost { min-height: 44px; }
-  .notice .primary[hidden], .notice .ghost[hidden], .notice .load[hidden] { display: none; }
   .notice .load { display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
   .notice .load .bar { flex: 1; margin: 0; }
+  .notice [hidden] { display: none; }
   .about details pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04);
     color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
   .about .safe { margin: 0; color: var(--fg); }
@@ -439,15 +439,6 @@
     </button>
   </div>
 
-  <div class="notice" id="adminNotice" role="note" hidden>
-    <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys can't reach the app while you play</b>
-      <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button></div>
-    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel; each hotkey has one.</p>
-    <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
-    <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
-  </div>
   <div class="notice upd" id="updNotice" hidden>
     <div class="top" role="status"><b id="updText"></b>
       <button class="icon-btn" id="updHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
@@ -456,6 +447,15 @@
     <p id="updHelp" role="status"></p>
     <div class="load" id="updLoad"><div class="bar" id="updBar" role="progressbar" aria-labelledby="updText"><i></i></div><span id="updPct"></span></div>
     <div class="row"><button class="primary" id="updGo"></button><button class="ghost" id="updCancel" data-i18n="update.cancel">Cancel</button><button class="ghost" id="updPage" data-link="releases" data-i18n="update.get">Download</button></div>
+  </div>
+  <div class="notice" id="adminNotice" role="note" hidden>
+    <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys can't reach the app while you play</b>
+      <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button></div>
+    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel; each hotkey has one.</p>
+    <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
+    <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
 
   <section id="nearBox" data-phone hidden>
@@ -1775,7 +1775,9 @@ $("errDiag").addEventListener("click", () => bridge.saveDiagnostics(false));
 // a newer release on GitHub: {v, mb, state: new / loading / failed, pct}. mb 0: the app can't install it itself (portable zip)
 function setUpdate(u) {
   last.update = u;
-  const loading = u.state === "loading", failed = u.state === "failed";
+  const loading = u.state === "loading", failed = u.state === "failed", asked = !($("about").hidden && $("dataErr").hidden);
+  const focus = asked || $("updNotice").contains(document.activeElement);  // buttons come and go below: keep the keyboard on one
+  if (asked && u.state === "new") { closeAbout(); closeErr(); }  // checked from one of these: they cover the notice
   $("updText").textContent = t("update.available", { v: u.v });
   $("updHelp").textContent = !u.mb ? t("update.text") : loading ? t("update.loading") : failed ? t("update.broken") : t("update.how", { mb: u.mb });
   $("updGo").textContent = t(failed ? "loader.retry" : "update.now");
@@ -1783,11 +1785,9 @@ function setUpdate(u) {
   $("updHide").hidden = loading; $("updLoad").hidden = $("updCancel").hidden = !loading;
   $("updGo").hidden = !u.mb || loading; $("updPage").hidden = !!u.mb && !failed;
   $("updNotice").hidden = false;
-  if (u.state === "new" && !($("about").hidden && $("dataErr").hidden)) {  // asked for in one of these: they cover the notice
-    closeAbout(); closeErr(); $(u.mb ? "updGo" : "updPage").focus();
-  }
+  if (focus) [$("updGo"), $("updCancel"), $("updPage")].find(b => !b.hidden).focus();
 }
-$("updGo").addEventListener("click", () => { bridge.installUpdate(); $("updCancel").focus(); });
+$("updGo").addEventListener("click", () => bridge.installUpdate());
 $("updCancel").addEventListener("click", () => bridge.cancelUpdate());
 $("updHide").addEventListener("click", () => { $("updNotice").hidden = true; last.update = null; bridge.hideUpdate(); });
 // first launch of a new version: {v, items: [{en: [title, text], ar, de}]}, from whatsnew.json
