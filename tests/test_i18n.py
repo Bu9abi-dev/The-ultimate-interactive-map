@@ -57,6 +57,6 @@ def test_language_pick_and_lookup():
     assert i18n.pick(None, "ar_EG") == "ar"
     assert i18n.pick("xx", "fr_FR") == "en"
     assert i18n.hoyolab_lang("de") == "de-de" and i18n.hoyolab_lang("ar") == "en-us"
-    assert i18n.tr("msg.restored", "de", n=3) == "3 Haken wiederhergestellt"
+    assert i18n.tr("msg.restored", "de", n=3, m=1) == "3 Haken wiederhergestellt (1 auf dieser Karte)"
     assert i18n.tr("no.such.key", "ar") == "no.such.key"
     assert [c for c, _ in i18n.languages()][0] == "en"
