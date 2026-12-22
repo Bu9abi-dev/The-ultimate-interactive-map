@@ -260,6 +260,8 @@
     background: rgba(7,8,12,.75); border: 2.5px solid var(--green); }
   .claimpop img { width: 24px; height: 24px; }
   @keyframes got { 15%, 45% { opacity: .2; } 0%, 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  body.isnear .guide[data-s=here] { display: none; }  /* the card says the same, bigger */
+  body.isnear.guiding .near { top: calc(16px + var(--guideH, 0px)); max-height: calc(68vh - var(--guideH, 0px)); }  /* below the directions */
   body.isnear #spotCard { display: none; }  /* the same photo, small */
   body.isnear .toast { top: auto; bottom: 28px; }
 
@@ -373,6 +375,38 @@
   .rstop.way svg { display: block; margin: auto; }
   .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
   .rstop.done { opacity: .35; filter: grayscale(1); }
+  /* guided route: directions over the map, in the route's teal */
+  .guide { position: absolute; z-index: 1050; top: 16px; left: calc(50% + var(--panel) / 2 + 8px); transform: translateX(-50%); width: min(460px, 100vw - var(--panel) - 152px); min-width: 260px;
+    padding: 12px; border-radius: 18px; background: rgba(14, 16, 24, .94); border: 1px solid rgba(45,212,191,.45); box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  [dir=rtl] .guide { left: calc(50% - var(--panel) / 2 - 8px); }
+  .guide[hidden], .guide [hidden] { display: none; }
+  .guide .now { display: flex; align-items: center; gap: 12px; }
+  .guide .sign { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: rgba(45,212,191,.14); color: #2DD4BF; }
+  .guide .sign svg { grid-area: 1 / 1; display: none; }
+  .guide[data-s=go] .s-go, .guide[data-s=teleport] .s-way, .guide[data-s=here] .s-pin, .guide[data-s=next] .s-pin, .guide[data-s=done] .s-ok { display: block; }
+  .guide[data-s=teleport] .sign { background: #2DD4BF; color: #04201C; }
+  .guide .txt { flex: 1; min-width: 0; }
+  .guide b { display: block; font-size: 17px; line-height: 1.3; font-weight: 600; }
+  .guide .txt span { color: var(--muted); font-size: 13px; }
+  .guide .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .guide .acts .ghost { min-height: 40px; white-space: nowrap; }
+  .guide .acts .got { background: #2DD4BF; border-color: #2DD4BF; color: #04201C; }
+  .guide .acts .got:hover { filter: brightness(1.08); }
+  .guide ol { list-style: none; margin: 10px 0 0; padding: 0; max-height: 28vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .guide li button { width: 100%; min-height: 36px; padding: 4px 8px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 9px; background: none; text-align: start; font-size: 13px; cursor: pointer; }
+  .guide li button:hover { background: rgba(255,255,255,.06); }
+  .guide li button:focus-visible { outline-offset: -2px; }
+  .guide li i { flex: none; min-width: 24px; padding: 0 4px; border-radius: 9px; font: 700 11px/18px "Segoe UI", sans-serif; text-align: center; background: rgba(45,212,191,.16); color: #5EEAD4; }
+  .guide li .way { font-weight: 600; }
+  .guide li .way i::before { content: "◆"; }
+  .guide li .way i { background: #2DD4BF; color: #04201C; }
+  .guide li .past { opacity: .5; }
+  .guide li [aria-current] { background: rgba(45,212,191,.12); }
+  body.guiding .leaflet-pins-pane { opacity: .4; }  /* the rest of the pins step back */
+  body.guiding .rstop.way.next { transform: scale(2); background: #07080C; box-shadow: 0 0 0 5px rgba(45,212,191,.45); }
+  body.guiding:not(.isnear) .toast { top: auto; bottom: 88px; }  /* the directions have its place */
+  #guideArea { height: 44px; margin-bottom: 8px; }
+  #guideGo[aria-busy] { opacity: .6; pointer-events: none; }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70%, 100% { transform: scale(2.4); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -443,13 +477,22 @@
   </section>
 
   <section>
+    <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
+    <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
+      <button class="chip pick" data-guide="" data-i18n="guide.everything">Everything</button>
+      <button class="chip pick" data-guide="chests" data-i18n="cat.chests">Chests</button>
+      <button class="chip pick" data-guide="oculi" data-i18n="cat.oculi">Oculi</button>
+      <button class="chip pick" data-guide="puzzles" data-i18n="cat.puzzles">Puzzles</button>
+      <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button></div>
+    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk. The line is straight, so mind cliffs and walls.</p>
+  </section>
+
+  <section>
     <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
     <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
-    <div class="row" style="margin-top:8px">
-      <button class="ghost tall" id="regRoute" disabled title="Walks you through every unclaimed pin here that your filters show, from the nearest waypoint" data-i18n="region.route" data-i18n-title="region.routeHint">Route what's left</button>
-      <button class="ghost tall" id="regClear" disabled data-i18n="route.clear">Clear</button>
-    </div>
-    <p class="route-info" id="regInfo" role="status" aria-live="polite"></p>
     <div class="row" style="margin-top:8px">
       <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
       <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
@@ -588,6 +631,25 @@
   <button class="primary" id="retry" hidden data-i18n="loader.retry">Try again</button>
 </div>
 
+<section class="guide" id="guide" aria-label="Directions" data-i18n-aria="guide.aria" hidden>
+  <div class="now">
+    <div class="sign" aria-hidden="true">
+      <svg class="s-go" id="guideArrow" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 19-8-4.5L4 21z"/></svg>
+      <svg class="s-way" width="22" height="30" viewBox="0 0 16 22" fill="currentColor"><path d="M8 1l3.5 7L8 15 4.5 8z"/><path d="M2 13l6 7 6-7-1 6-5 2.5-5-2.5z"/></svg>
+      <svg class="s-pin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <svg class="s-ok" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+    </div>
+    <div class="txt" role="status" aria-live="polite"><b id="guideTitle"></b><span id="guideSub"></span></div>
+    <button class="icon-btn" id="guideEnd" aria-label="End route" title="End route" data-i18n-aria="guide.end" data-i18n-title="guide.end"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="acts">
+    <button class="ghost got" id="guideGot" data-i18n="guide.got">Got it</button>
+    <button class="ghost" id="guideSkip" data-i18n="skip.one">Skip for now</button>
+    <button class="ghost" id="guideShow" data-i18n="guide.show">Show</button>
+    <button class="ghost" id="guideStepsBtn" aria-expanded="false" aria-controls="guideSteps" data-i18n="guide.steps">Steps</button>
+  </div>
+  <ol id="guideSteps" hidden></ol>
+</section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <section class="near" id="near" aria-label="Next to you" data-i18n-aria="near.label" hidden>
@@ -890,6 +952,7 @@ function setLang(i18n) {
 
 function init(c) {
   cfg = c; maxZoom = c.maxZoom;
+  if (c.guide && c.guide.cats.length < CATS.length) guideCats = c.guide.cats;
   map = L.map("map", { crs: L.CRS.Simple, minZoom: 0, maxZoom: maxZoom + 1, fadeAnimation: false, zoomSnap: 0.25, doubleClickZoom: false,
                        zoomControl: false, preferCanvas: true });
   placeZoom();
@@ -1053,7 +1116,7 @@ function setMarkers(list, done, skips) {
 }
 function setSkipped(ids) {
   skipped = new Set(ids); pins.redraw(); if (routeData) setRouteNext(routeData.next);
-  const n = ids.filter(id => byId.has(id) && !claimed.has(id)).length;
+  const n = ids.filter(id => byId.has(id) && !claimed.has(id)).length; fillGuide();
   $("unskip").hidden = !n; $("unskip").textContent = t("skip.back", { n });
 }
 function redrawPins() {
@@ -1218,13 +1281,14 @@ new ResizeObserver(() => {  // you glide to the middle of what's left of the map
   const n = $("near"); nearH = n.hidden ? 0 : n.offsetTop + n.offsetHeight;
   if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }).observe($("near"));
+new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));
 $("nearHide").addEventListener("click", hideNear);
 
 function updateCount() {
   const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
   $("claimedText").textContent = t("claimed.count", { c, n });
   $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
-  updateRegions();
+  updateRegions(); fillGuide();
 }
 
 // region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
@@ -1245,7 +1309,6 @@ function updateRegions() {
   }
   sel.replaceChildren(...groups.values());
   if (keep && by.has(keep)) sel.value = keep;
-  $("regRoute").disabled = false;
 }
 
 // ---------- player ----------
@@ -1261,11 +1324,11 @@ function setPlayer(x, y, hd) {
     if (follow && !firstFix) centerOn(ll(x, y), map.getZoom(), { animate: false });
   } else if (Math.hypot(x - cam.tx, y - cam.ty) > .6) { cam.tx = x; cam.ty = y; }  // less is matching noise: standing still stays still
   const w = player.getElement() && player.getElement().querySelector(".pwrap");
-  if (w && hd >= 0) {  // smooth the arrow: shortest turn, half-way each fix
-    heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
+  if (w && hd >= 0) {  // the short way round; .pwrap's transition makes it a glide
+    heading = heading === null ? hd : heading + ((hd - heading) % 360 + 540) % 360 - 180;
     w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
   }
-  drawRoute(); drawRouteLine();
+  drawRoute(); drawRouteLine(); updateGuide();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
   if (!cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }
@@ -1308,7 +1371,7 @@ function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player
 // dashed line from you to the nearest unclaimed thing
 function drawRoute() {
   const m = target && markers[byId.get(target)];
-  const busy = routeData && routeData.region && routeData.next < routeData.stops.length;  // the region route says where to go
+  const busy = routeData && routeData.guide && routeData.next < routeData.stops.length;  // the guided route says where to go
   if (!m || busy || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
   const pts = [player.getLatLng(), ll(m.x, m.y)];
   if (route) route.setLatLngs(pts);
@@ -1388,8 +1451,7 @@ function fillRouteItems(keep) {
   if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   $("routeGo").disabled = !sel.value;
 }
-const routeOff = r => r.stops[0].waypoint ? 1 : 0;  // the waypoint to teleport to isn't one of the numbered stops
-function routeStop(r, s, i) {  // region routes: each stop is a pin with its own icon and type
+function routeStop(r, s) {  // guided routes: each stop is a pin with its own icon and type
   const el = document.createElement("div"); el.className = "rstop";
   if (s.waypoint) {
     el.classList.add("way");
@@ -1402,27 +1464,26 @@ function routeStop(r, s, i) {  // region routes: each stop is a pin with its own
     if (url && img.src !== url) { img.src = url; return; }
     const l = document.createElement("span"); l.className = "l"; l.textContent = (s.type || r.name || "?")[0]; img.replaceWith(l);
   };
-  const n = document.createElement("b"); n.textContent = i + 1 - routeOff(r);
+  const n = document.createElement("b"); n.textContent = s.n;
   el.append(img, n);
   if (s.ug) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼"; el.append(u); }
   return el;
 }
+let guideFollow = false;  // the map left you to show a waypoint: follow you again once you've teleported
 function setRoute(r, fit) {
   routeData = r;
   if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
-  $("routeClear").disabled = !r || !!r.region; $("regClear").disabled = !r || !r.region;
-  $("routeInfo").textContent = $("regInfo").textContent = "";
+  $("routeClear").disabled = !r || !!r.guide; $("routeInfo").textContent = "";
   drawRoute();
-  if (!r) return;
-  routeLayer = L.layerGroup().addTo(map);
-  routeLayer.done = L.polyline([], { color: "#2DD4BF", weight: 3, opacity: .35, dashArray: "2 8", interactive: false }).addTo(routeLayer);
-  routeLayer.line = L.polyline([], { color: "#2DD4BF", weight: 4, opacity: .9, interactive: false }).addTo(routeLayer);
-  routeLayer.els = r.stops.map((s, i) => {
-    const el = routeStop(r, s, i);
-    L.marker(ll(s.x, s.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false, keyboard: false,
-                             zIndexOffset: 500 }).addTo(routeLayer);
-    return el;
-  });
+  if (!r) { if (guideFollow) { guideFollow = false; recenter(); } updateGuide(); return; }
+  r.count = 0; r.walk = 0;  // number the stops, and the walks between teleports
+  for (const s of r.stops) { if (s.waypoint) r.walk++; else s.n = ++r.count; s.walk = r.walk; }
+  routeLayer = L.layerGroup().addTo(map); routeLayer.els = new Map();
+  const line = o => L.polyline([], { color: "#2DD4BF", interactive: false, ...o }).addTo(routeLayer);
+  routeLayer.done = line({ weight: 3, opacity: .35, dashArray: "2 8" });
+  routeLayer.later = line({ weight: 2, opacity: .45 });
+  routeLayer.edge = line({ color: "#07080C", weight: 9, opacity: .55 });
+  routeLayer.line = line({ weight: 5, opacity: .95 });
   setRouteNext(r.next);
   if (fit === "far" || fit && !map.hasLayer(player)) {  // new route while not tracking, or nowhere near you: show all of it
     setFollow(false);
@@ -1430,27 +1491,114 @@ function setRoute(r, fit) {
     map.fitBounds(L.latLngBounds(r.stops.map(s => ll(s.x, s.y))), { paddingTopLeft: rtl() ? edge : side, paddingBottomRight: rtl() ? side : edge });
   }
 }
+// The walk you're on gets numbered stops; the ones after the next teleport only a thin line (a whole nation has hundreds)
+function drawStops(r, walk) {
+  if (routeLayer.walk === walk) return;
+  routeLayer.walk = walk;
+  for (const { mark } of routeLayer.els.values()) mark.remove();
+  routeLayer.els.clear();
+  r.stops.forEach((s, i) => {
+    if (s.walk !== walk) return;
+    const el = routeStop(r, s);
+    routeLayer.els.set(i, { el, mark: L.marker(ll(s.x, s.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false,
+                                                               keyboard: false, zIndexOffset: 500 }).addTo(routeLayer) });
+  });
+}
+function legs(stops, keep) {  // one line per walk: you teleport between them
+  const out = [];
+  let walk = null;
+  stops.forEach((s, k) => { if (!keep(s, k)) return; if (s.walk !== walk) { walk = s.walk; out.push([]); } out[out.length - 1].push(ll(s.x, s.y)); });
+  return out;
+}
 function setRouteNext(i) {
   if (!routeData) return;
-  const r = routeData, off = routeOff(r), n = r.stops.length - off; r.next = i;
-  routeLayer.els.forEach((el, k) => { el.classList.toggle("done", k < i || gone(r.stops[k].id)); el.classList.toggle("next", k === i); });
-  routeLayer.done.setLatLngs(r.stops.slice(0, i + 1).map(s => ll(s.x, s.y)));
+  const r = routeData, s = r.stops[i], n = r.count; r.next = i;
+  drawStops(r, (s || r.stops[r.stops.length - 1]).walk);
+  for (const [k, { el }] of routeLayer.els) { el.classList.toggle("done", k < i || gone(r.stops[k].id)); el.classList.toggle("next", k === i); }
+  routeLayer.done.setLatLngs(legs(r.stops, (_, k) => k <= i));
+  routeLayer.later.setLatLngs(s ? legs(r.stops, (o, k) => k > i && o.walk !== s.walk && !gone(o.id)) : []);
   drawRouteLine();
-  $(r.region ? "regInfo" : "routeInfo").textContent = i < off ? t("region.teleport", { name: r.name, n })
-    : i < n + off ? t("route.progress", { name: r.name, i: i + 1 - off, n }) : t("route.allDone", { name: r.name, n });
+  if (!r.guide) $("routeInfo").textContent = t(s ? "route.progress" : "route.allDone", { name: r.name, i: i + 1, n });
+  if (r.guide && s && routeLayer.at !== s) {
+    routeLayer.at = s;
+    if (s.waypoint) {  // show where to teleport, then come back to you
+      guideFollow = guideFollow || follow; setFollow(false); centerOn(ll(s.x, s.y), maxZoom - .5);
+    } else if (guideFollow) { guideFollow = false; recenter(); }
+  }
+  updateGuide(); fillSteps();
 }
 function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); } }
-function drawRouteLine() {  // from you (when tracked) through the stops still to go
+function drawRouteLine() {  // from you (when tracked) through the stops up to the next teleport
   if (!routeData) return;
-  const { stops, next } = routeData, rest = stops.slice(next).filter(s => !gone(s.id)).map(s => ll(s.x, s.y));
-  const walk = rest.length && map.hasLayer(player) && !stops[next].waypoint;  // to the waypoint you teleport
-  routeLayer.line.setLatLngs(walk ? [player.getLatLng(), ...rest] : rest);
+  const { stops, next } = routeData, s = stops[next];
+  const rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !gone(o.id)).map(o => ll(o.x, o.y)) : [];
+  if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng());  // to the waypoint you teleport
+  routeLayer.edge.setLatLngs(rest); routeLayer.line.setLatLngs(rest);
 }
-function regionRouteNone() {
-  const some = rarities.length || diffs.length || CATS.some(c => !cfg.opts[c]);
-  toast(t(some ? "region.noneShown" : "region.none"));
-  $("regInfo").textContent = ""; if (routeData) setRouteNext(routeData.next);
+
+// ---------- guided route: what's left of what you pick, with directions like a GPS ----------
+let guideCats = [];  // picked chips; none = everything
+const guideArea = () => { const [area, region = "*"] = $("guideArea").value.split("|"); return { area, region }; };
+const guideHas = m => (!guideCats.length || guideCats.includes(catOf(m))) && narrow(m) && !gone(m.id);
+function fillGuide() {  // the whole map, then each nation and its regions, with what's left there of the picked kinds
+  const sel = $("guideArea"), keep = sel.value || cfg.guide && (cfg.guide.area ? cfg.guide.area + "|" + cfg.guide.region : "|*"), n = new Map([["|*", 0]]);
+  for (const m of markers) {
+    const one = +guideHas(m), keys = ["|*"];
+    if (m.area) keys.push(m.area + "|*", m.area + "|" + (m.region || ""));
+    for (const k of keys) n.set(k, (n.get(k) || 0) + one);
+  }
+  const groups = new Map(), opt = (name, k) => new Option(t("guide.option", { name, n: n.get(k) }), k);
+  for (const k of [...n.keys()].sort()) {
+    const [area, region] = k.split("|");
+    if (!area) continue;
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area; g.append(opt(t("guide.allOf", { name: area }), area + "|*")); groups.set(area, g); }
+    if (region !== "*") groups.get(area).append(opt(region || t("regions.elsewhere"), k));
+  }
+  sel.replaceChildren(opt(t("guide.wholeMap"), "|*"), ...groups.values());
+  sel.value = n.has(keep) ? keep : "|*";
+  $("guideGo").disabled = !n.get(sel.value);
+  for (const c of document.querySelectorAll("[data-guide]")) c.setAttribute("aria-pressed", String(c.dataset.guide ? guideCats.includes(c.dataset.guide) : !guideCats.length));
 }
+function guideNone() { $("guideGo").removeAttribute("aria-busy"); toast(t("guide.none")); }
+const DIRS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+let guideKey = "";
+function updateGuide() {  // with every fix; the text only when it changes
+  const r = routeData && routeData.guide ? routeData : null, s = r && r.stops[r.next];
+  $("guideGo").removeAttribute("aria-busy");
+  if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
+  const dx = s ? s.x - cam.tx : 0, dy = s ? s.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? "here" : "go";
+  if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
+  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, r.name, r.next, r.count, what, dir, cfg.keys.claim].join("|");
+  if (key === guideKey) return;
+  guideKey = key;
+  $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
+  $("guideTitle").textContent = t("guide." + what, { dir: dir && t("dir." + dir), key: cfg.keys.claim, name: r.name });
+  const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
+  $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
+    : [s.waypoint && s.place, t("guide.stop", { type: pin.type, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · ");
+  $("guideGot").hidden = $("guideSkip").hidden = !s || s.waypoint; $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
+}
+function fillSteps() {  // every walk still to come, the current one with its stops
+  const r = routeData, box = $("guideSteps");
+  if (!r || !r.guide || box.hidden) return;
+  const cur = r.stops[r.next], rows = [];
+  if (!cur) { box.hidden = true; $("guideStepsBtn").setAttribute("aria-expanded", "false"); return; }
+  const row = (cls, num, text, s) => {
+    const li = document.createElement("li"), b = document.createElement("button"), i = document.createElement("i");
+    b.className = cls; i.textContent = num; b.append(i, text); if (s === cur) b.setAttribute("aria-current", "step");
+    b.addEventListener("click", () => showStop(s)); li.append(b); rows.push(li);
+  };
+  const size = new Map();
+  for (const s of r.stops) if (!s.waypoint && !gone(s.id)) size.set(s.walk, (size.get(s.walk) || 0) + 1);
+  r.stops.forEach((s, k) => {
+    if (s.walk < cur.walk || k < r.next && !s.waypoint) return;
+    if (s.waypoint && size.has(s.walk)) row("way" + (k < r.next ? " past" : ""), "", t("guide.walk", { place: s.place || r.name, n: size.get(s.walk) }), s);
+    else if (!s.waypoint && s.walk === cur.walk && !gone(s.id)) row("", s.n, s.type + (s.ug ? " · " + t("underground") : ""), s);
+  });
+  box.replaceChildren(...rows);
+}
+function showStop(s) { guideFollow = false; setFollow(false); centerOn(ll(s.x, s.y), Math.max(map.getZoom(), maxZoom - .5)); }
 function routeFailed() { $("routeInfo").textContent = t("route.failed"); }
 function viewCentre() {  // middle of the part of the map the panel doesn't cover, in map px
   const size = map.getSize(), x = rtl() ? (size.x - panelW()) / 2 : (panelW() + size.x) / 2;
@@ -1793,11 +1941,21 @@ $("unskip").addEventListener("click", () => bridge.unskipAll());
 $("undo").addEventListener("click", () => bridge.undo());
 $("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
 $("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
-$("regRoute").addEventListener("click", () => {
-  if (!$("region").value) return;
-  $("regInfo").textContent = t("route.planning"); bridge.routeRegion($("region").value);
+$("guideArea").addEventListener("change", fillGuide);
+for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener("click", () => {
+  const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();
 });
-$("regClear").addEventListener("click", () => bridge.clearRoute());
+$("guideGo").addEventListener("click", () => {
+  $("guideGo").setAttribute("aria-busy", "true"); bridge.startGuide(JSON.stringify({ ...guideArea(), cats: guideCats.length ? guideCats : CATS }));
+});
+const guideStop = () => routeData.stops[routeData.next];
+$("guideEnd").addEventListener("click", () => bridge.clearRoute());
+$("guideGot").addEventListener("click", () => bridge.claim(guideStop().id));
+$("guideSkip").addEventListener("click", () => bridge.setSkipped(guideStop().id, true));
+$("guideShow").addEventListener("click", () => showStop(guideStop()));
+$("guideStepsBtn").addEventListener("click", () => {
+  const open = $("guideSteps").hidden; $("guideSteps").hidden = !open; $("guideStepsBtn").setAttribute("aria-expanded", String(open)); fillSteps();
+});
 $("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
 $("charOff").addEventListener("click", () => { pickCharacter(""); $("routeChar").focus(); });
 $("routeSearch").addEventListener("input", () => fillRouteItems());

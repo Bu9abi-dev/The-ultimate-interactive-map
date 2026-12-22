@@ -86,6 +86,7 @@ def test_claim_keys_stay_put_while_tracking_jitters():
     assert ids(["a", "b"], [(b, 5), (c, 9)], 40) == ["c", "b"]
     assert ids(["a"], [(b, 3), (a, 9)], 40) == ["a", "b"]
     assert ids(["a", "b"], [(c, 2), (b, 20), (a, 30)], 40) == ["c", "b"]  # walked over to c
+    assert ids(["a", "b"], [(b, 30), (a, 2), (c, 3)], 40, "b") == ["b", "a"]  # b is the route's stop: first key, whatever is closer
 
 
 def test_skipped_for_now_stays_unclaimed_but_is_no_target(tmp_path):
