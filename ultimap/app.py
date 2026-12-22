@@ -62,7 +62,8 @@ CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing ne
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
-LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
+LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
+         "tip": "https://ko-fi.com/bu9abidev"}
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
 SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; main() deletes it on the next start
 
