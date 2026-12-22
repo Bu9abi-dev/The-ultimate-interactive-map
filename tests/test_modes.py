@@ -47,7 +47,7 @@ def test_a_picked_character_comes_before_the_items_you_switched_on():
 
 def test_nothing_is_right_here_while_the_position_may_be_old():
     from unittest.mock import MagicMock
-    w = MagicMock(pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, opts={"radius": 40, "spot": "minimap"}, cap={"state": "tracking", "fixAt": 1.0})
+    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, opts={"radius": 40, "spot": "minimap"}, cap={"state": "tracking", "fixAt": 1.0})
     w.db.nearby_unclaimed.return_value = [({"id": "a", "type": "Common Chest", "x": 1, "y": 1}, 1.4)]
     w.route_pin.return_value, w.shows = None, lambda key: False
     w.set_stale = lambda: MainWindow.set_stale(w)
