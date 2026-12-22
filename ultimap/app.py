@@ -254,13 +254,14 @@ class PointInfo(QObject):
         try:
             d.mkdir(parents=True, exist_ok=True)
             meta = d / (f"{pid}.json" if lang == "en-us" else f"{pid}.{lang}.json")  # en-us: name older caches used
-            if meta.exists():
-                info = json.loads(meta.read_text(encoding="utf-8"))
-            else:
-                info = importer.point_info(int(pid), lang=lang, map_id=map_id)
-                if lang != "en-us" and not info["content"]:  # many hints are only written in English
-                    info["content"] = importer.point_info(int(pid), map_id=map_id)["content"]
-                meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+            info = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
+            if not info.get("img") and not info.get("allLangs"):  # caches from before photos came from every language
+                try:
+                    info = importer.point_info(int(pid), lang=lang, map_id=map_id) | {"allLangs": True}
+                    meta.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+                except OSError:
+                    if not info:  # offline with an old cache: its hint still helps
+                        raise
             img = ""
             if info.get("img"):
                 ext = Path(info["img"].split("?")[0]).suffix.lower()
