@@ -13,10 +13,10 @@
 - **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Once per start it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns it off. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
-- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. See [docs/SIGNING.md](docs/SIGNING.md) for the plan to sign it.
+- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [docs/SIGNING.md](docs/SIGNING.md).
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
-The same text is in the app under *About & safety* (panel footer).
+The same text is in the app under *About & safety* (panel footer). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## What it does
 
@@ -140,6 +140,8 @@ RANSAC fits a similarity transform; the minimap centre mapped through it is your
 ## Build the .exe
 
 GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. Neither asks for administrator: the exe runs as a normal user and the installer installs per user.
+
+`installer/store/pack.ps1` packs the same build for the Microsoft Store (`UltimateMap-Store.msix`, under *Artifacts* of each `main` run): [docs/STORE.md](docs/STORE.md).
 
 ## Tests
 

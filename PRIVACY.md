@@ -1,0 +1,27 @@
+# Privacy policy: Ultimate Map
+
+Last updated: 22 December 2026
+
+Ultimate Map has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
+
+**What it reads.** While tracking is on, it looks at the picture of the game window you picked, to find your position on
+the map. The pictures are used in memory and thrown away. They never leave your PC.
+
+**What it keeps on your PC.** The pins you marked, your settings, the downloaded map, and a log file for finding
+problems. If you choose a backup folder, it copies your marked pins there. If that folder belongs to a cloud service
+such as OneDrive, that service's own privacy policy covers the copy.
+
+**What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. The version
+from GitHub (not the one from the Microsoft Store) also asks GitHub once per start for the number of the newest version;
+you can switch that off under *About & safety*. Like any website, those servers see your IP address. The app adds
+nothing about you to these requests.
+
+**Diagnostics.** Only when you press the button, it saves a zip file where you choose, with the log, technical details
+and the last minimap picture (and the game picture, if you tick that). It is not sent anywhere. You decide who gets it.
+
+**Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. For the version from
+GitHub, delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`. Copies in your backup folder stay
+until you delete them.
+
+**Contact.** Use the support contact on the app's Microsoft Store page, or open an issue on
+[GitHub](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues).

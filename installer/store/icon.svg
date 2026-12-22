@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34"><!-- the panel's logo (ultimap/web/index.html) on a dark tile; Assets/*.png are this at 50, 150, 44 and 256 px -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7D58B"/><stop offset="1" stop-color="#4FD1C5"/></linearGradient></defs>
+  <rect width="34" height="34" rx="7.5" fill="#10121A"/>
+  <circle cx="17" cy="17" r="11.5" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 8.5l3.4 8.5-3.4 8.5-3.4-8.5z" fill="url(#g)"/>
+</svg>
