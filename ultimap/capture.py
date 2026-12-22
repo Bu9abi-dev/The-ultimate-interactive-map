@@ -86,6 +86,21 @@ def find_window(title: str) -> int:
     return user32.FindWindowW("UnityWndClass", title) or user32.FindWindowW(None, title)
 
 
+def open_game() -> str | None:
+    """Title of the running game's window, if it's there and not minimised. Only Genshin's own window class counts, as
+    nobody confirms this one: a folder can be called "Genshin Impact" too."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    for title in GAME_TITLES:
+        hwnd = user32.FindWindowW("UnityWndClass", title)
+        if hwnd and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
+            return title
+    return None
+
+
 class WindowSource:
     """Windows Graphics Capture keeps delivering frames even when the game is behind
     other windows (not when minimised), which is what lets you alt-tab to the map."""

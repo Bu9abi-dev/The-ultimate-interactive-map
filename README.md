@@ -8,7 +8,7 @@
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
 - **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). No account, no sign-in, no analytics, and no update checks: new versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
-- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So F6–F10 only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
+- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
 - **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. See [docs/SIGNING.md](docs/SIGNING.md) for the plan to sign it.
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
 
@@ -23,9 +23,12 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Exploration badge** (F7): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
-- **Undo** (F9): unclaim the last thing you claimed.
+- **Undo** (F9): take back the last claim or skip.
+- **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
-- **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
+- **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
+- **Finish a region**: *Route what's left* under *Regions* plans a walk through everything unclaimed there that your filters show, starting with the waypoint to teleport to. Claimed and skipped pins drop off as you go.
+- **Filters**: show or hide chests, oculi and everything else, hide what you've already claimed, and narrow it down to chest kinds (Common to Luxurious) or HoYoLAB's difficulty rating.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
 - **Import from HoYoLAB** without signing in to this app: a bookmark ([`ultimap/web/bookmarklet.js`](ultimap/web/bookmarklet.js)) runs on the HoYoLAB map page in your own browser, saves the points you marked as found there to `ultimap-hoyolab.json`, and the app adds them as claims. Importing never removes a claim.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
@@ -50,7 +53,7 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
 4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
 
-The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json`. Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
+The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json` (skipped pins next to it in `skipped.json`). Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
 
 ## Run from source
 
@@ -67,21 +70,22 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 ### With the game
 
 1. Genshin settings: **Display Mode** = borderless (windowed fullscreen), **Other > Minimap Lock** = *Lock direction*.
-2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. Click *Restart as administrator* in the panel if you want F6–F10 in game; otherwise use the panel's buttons (✓ in *Nearby*, *Undo last claim*, the switches, *Follow me*).
-3. Pick the game window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
+2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. Click *Restart as administrator* in the panel if you want hotkeys in game; otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
+3. Tracking starts by itself once the game is open (a switch under *Game window*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
 
 Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised.
 
 ### Hotkeys
 
-They work in game only when the app runs as administrator (see above); each one has a button in the panel too.
+They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
 | Key | Action | Button in the panel |
 |---|---|---|
 | F8 | Claim the nearby marker shown in the popup | ✓ next to it in *Nearby* |
 | F7 | Toggle the exploration badge | *Exploration badge* switch |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
-| F9 | Undo the last claim | *Undo last claim* (footer) |
+| F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |
+| F9 | Undo the last claim or skip | *Undo last change* (footer) |
 | F10 | Toggle icons on the in-game minimap | *Icons on in-game minimap* switch |
 
 ## Map data
@@ -144,3 +148,6 @@ Credit to the projects that showed this was possible and shaped the idea:
 
 Credit only: this project isn't affiliated with or endorsed by any of them.
 
+## License
+
+[MIT](LICENSE) for this project's code. The map art, pins, icons, hints and photos the app downloads belong to HoYoverse and aren't covered by it. Leaflet, in `ultimap/web/vendor`, has [its own license](ultimap/web/vendor/LEAFLET_LICENSE).
