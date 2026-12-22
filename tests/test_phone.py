@@ -127,3 +127,13 @@ def test_address_prefers_the_home_network():
     for name in ("vEthernet (WSL)", "VirtualBox Host-Only Network", "VMware Network Adapter VMnet8", "Radmin VPN", "Tailscale"):
         assert phone.VIRTUAL.search(name), name
     assert not phone.VIRTUAL.search("Wi-Fi") and not phone.VIRTUAL.search("Ethernet 2")
+
+
+def test_a_phone_that_joins_gets_the_photo_of_what_is_next_to_you():
+    from types import SimpleNamespace
+    from ultimap.app import MainWindow
+    joined, wanted = [], []
+    w = SimpleNamespace(db=None, phone=SimpleNamespace(state={}, join=joined.append), asked={"hoyolab-1"},
+                        info=SimpleNamespace(want=wanted.append))
+    MainWindow.on_phone_joined(w, "events")
+    assert joined == ["events"] and wanted == ["hoyolab-1"]
