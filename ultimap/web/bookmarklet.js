@@ -9,7 +9,7 @@
     alert("Ultimate Map: open the HoYoLAB interactive map, sign in there, then click this bookmark again.");
     return;
   }
-  // shortcut: the reply's shape isn't documented, so take any point_id, the id of an object with map
+  // HoYoLAB sends {list: [{point_id, map_id, id, label_id, ...}]} (seen 2026-12-22), but it isn't documented, so take any point_id, the id of an object with map
   // coordinates, or a plain list of numbers under a "list" or "...point..." key; fix here if HoYoLAB differs
   const ids = new Set();
   const isId = x => /^\d+$/.test(String(x));
@@ -41,5 +41,5 @@
   const blob = new Blob([JSON.stringify([...ids].sort().map(i => "hoyolab-" + i))], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "ultimap-hoyolab.json" });
   document.body.appendChild(a); a.click(); a.remove();
-  alert("Ultimate Map: saved " + ids.size + " found points to ultimap-hoyolab.json. In the app, click Restore and pick that file.");
+  alert("Ultimate Map: saved " + ids.size + " found points to ultimap-hoyolab.json. Now go back to Ultimate Map for step 5.");
 })();
