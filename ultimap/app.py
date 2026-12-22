@@ -2245,10 +2245,12 @@ class MainWindow(QMainWindow):
         self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
         if self.opts["autoCollect"] and self.db and not self.setup_open:
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
-            near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
-                    if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
             offer = self.offered()
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed and wanted(m, **offer)]
+            near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **({} if "ids" in offer else offer))
+                    if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
+            mine = [n for n in near if wanted(n[0], **offer)]  # on a route: only its stops...
+            near = mine if mine[:1] == near[:1] else []  # ...and not while you stand at something else
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
