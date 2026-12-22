@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from urllib.parse import quote
 import os
 import re
@@ -14,11 +15,12 @@ import sys
 import threading
 import time
 import zipfile
+from collections import OrderedDict
 from pathlib import Path
 
 import cv2
 from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -34,6 +36,7 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_
 from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, skip_file, wanted
 from .routes import REACH, next_stop, path_length, plan_route, region_route
+from .tiles import TILE, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +48,13 @@ KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
+LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+
+
+def newer(tag: str, current: str) -> bool:
+    """Is release tag "v0.1.20" newer than this build's "0.1.18"? A build from source ("dev") never is."""
+    num = lambda s: tuple(int(n) for n in re.findall(r"\d+", s))
+    return current != "dev" and bool(num(tag)) and num(tag) > num(current)
 
 
 def is_admin() -> bool:
@@ -133,7 +143,7 @@ def peek_tracker(map_id: int) -> MinimapTracker | None:
 class ImportWorker(QThread):
     """First launch (or 'Update map'): download map art + pins from HoYoLAB, with progress."""
     progress = Signal(str, float)
-    failed = Signal(str)
+    failed = Signal(str, str)  # importer.error_kind, error text
 
     def __init__(self, map_id: int, lang: str = "en-us"):
         super().__init__()
@@ -147,7 +157,28 @@ class ImportWorker(QThread):
             self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
             log.exception("map download failed")
-            self.failed.emit(str(e))
+            self.failed.emit(importer.error_kind(e), f"{type(e).__name__}: {e}")
+
+
+class UpdateWorker(QThread):
+    """Asks GitHub for the latest release tag. Sends nothing about you; done(None) when it can't tell
+    (offline, or the repository is private)."""
+    done = Signal(object, bool)  # tag or None, asked from the About dialog
+
+    def __init__(self, manual: bool):
+        super().__init__()
+        self.manual = manual
+
+    def run(self):
+        import urllib.request
+        try:
+            req = urllib.request.Request(LATEST, headers={"User-Agent": "UltimateMap", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                tag = json.load(r).get("tag_name")
+        except (OSError, ValueError) as e:
+            log.info("update check failed: %s", e)
+            tag = None
+        self.done.emit(tag if isinstance(tag, str) else None, self.manual)
 
 
 class IndexWorker(QThread):
@@ -166,31 +197,33 @@ class IndexWorker(QThread):
 class IconWorker(QThread):
     """Fetches pin icons an earlier import missed, so pins stop showing letters, and underground layers
     (floor tags, overlay images) an older import never had. Silent on failure."""
-    done = Signal(int)
+    done = Signal(int, int)  # map id, how many things were added
 
     def __init__(self, lang: str = "en-us"):
         super().__init__()
         self.lang = lang  # the language the map's pins were downloaded in, so additions match them
+        self.map_id = MAP_ID  # fixed at start: a map switch mid-run mustn't mix two maps' files
 
     def run(self):
-        n, lang = 0, self.lang
+        n, lang, m = 0, self.lang, self.map_id
+        out = str(map_dir(m))
         try:
-            n += importer.ensure_puzzles(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_puzzles(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("puzzle download failed: %s", e)
         try:
-            n += importer.ensure_icons(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_icons(out, lang=lang, map_id=m)
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
             log.warning("icon refresh failed: %s", e)
         try:
-            n += importer.ensure_floors(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_floors(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("underground layers refresh failed: %s", e)
         try:
-            n += importer.ensure_regions(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_regions(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("region refresh failed: %s", e)
-        self.done.emit(n)
+        self.done.emit(m, n)
 
 
 class PointInfo(QObject):
@@ -481,6 +514,9 @@ class Bridge(QObject):
     def updateMap(self): self.w.start_import()
 
     @Slot()
+    def checkUpdates(self): self.w.check_updates(manual=True)
+
+    @Slot()
     def exportClaims(self): self.w.export_claims()
 
     @Slot()
@@ -707,6 +743,35 @@ def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:
     return cache[key]
 
 
+def marker_color(m: dict) -> QColor:
+    return ROUTE_COLOR if m.get("route") else CAT_COLORS[category(m)]
+
+
+def paint_marker(p: QPainter, pt: QPointF, m: dict, ico: int, icons: dict, near_id):
+    """A marker as the overlays draw it: icon on a dark disc, ringed in its colour (gold for the claimable one)."""
+    stop = m.get("route")  # farming route: 1 = next stop, 2, 3 = the ones after
+    ring = ico / 2 + (4 if m["id"] == near_id or stop == 1 else 2)
+    p.setPen(QPen(QColor("#F2C46D") if m["id"] == near_id else marker_color(m), 2.5 if stop == 1 else 2))
+    p.setBrush(QColor(7, 8, 12, 150))
+    p.drawEllipse(pt, ring, ring)
+    pm = icon_pixmap(icons, m.get("icon"), ico)
+    if not pm.isNull():
+        p.drawPixmap(int(pt.x() - pm.width() / 2), int(pt.y() - pm.height() / 2), pm)
+    if m.get("floorId"):  # underground: small gold ▼ at the lower right, "go down to reach it"
+        t, k = pt + QPointF(ring * 0.75, ring * 0.75), max(4.0, ico * 0.28)
+        p.setPen(QPen(QColor(7, 8, 12, 230), 1.5))
+        p.setBrush(QColor("#F2C46D"))
+        p.drawPolygon(QPolygonF([t + QPointF(-k, -k * 0.6), t + QPointF(k, -k * 0.6), t + QPointF(0, k * 0.8)]))
+
+
+def paint_arrow(p: QPainter, tip: QPointF, ux: float, uy: float, col: QColor):
+    """Small arrow on a rim, pointing (ux, uy) at something just out of view."""
+    back, side = tip - QPointF(ux * 11, uy * 11), QPointF(-uy * 6, ux * 6)
+    p.setPen(QPen(QColor(7, 8, 12, 200), 1.5))
+    p.setBrush(col)
+    p.drawPolygon(QPolygonF([tip, back + side, back - side]))
+
+
 class MinimapOverlay(QWidget):
     """Draws marker icons on top of the game's own minimap, plus rim arrows toward things just off it.
 
@@ -751,35 +816,235 @@ class MinimapOverlay(QWidget):
             # map px -> minimap physical px -> our logical px
             px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
             dist = (px * px + py * py) ** 0.5
-            stop = m.get("route")  # farming route: 1 = next stop, 2, 3 = the ones after
-            col = ROUTE_COLOR if stop else CAT_COLORS[category(m)]
+            stop = m.get("route")
             if dist <= r - ico / 2:
                 p.save()
                 p.setClipPath(clip)
-                pt = c + QPointF(px, py)
-                ring = ico / 2 + (4 if m["id"] == self.near_id or stop == 1 else 2)
-                p.setPen(QPen(QColor("#F2C46D") if m["id"] == self.near_id else col, 2.5 if stop == 1 else 2))
-                p.setBrush(QColor(7, 8, 12, 150))
-                p.drawEllipse(pt, ring, ring)
-                pm = icon_pixmap(self._icons, m.get("icon"), ico)
-                if not pm.isNull():
-                    p.drawPixmap(int(pt.x() - pm.width() / 2), int(pt.y() - pm.height() / 2), pm)
-                if m.get("floorId"):  # underground: small gold ▼ at the lower right, "go down to reach it"
-                    t, k = pt + QPointF(ring * 0.75, ring * 0.75), max(4.0, ico * 0.28)
-                    p.setPen(QPen(QColor(7, 8, 12, 230), 1.5))
-                    p.setBrush(QColor("#F2C46D"))
-                    p.drawPolygon(QPolygonF([t + QPointF(-k, -k * 0.6), t + QPointF(k, -k * 0.6), t + QPointF(0, k * 0.8)]))
+                paint_marker(p, c + QPointF(px, py), m, ico, self._icons, self.near_id)
                 p.restore()
             elif (stop == 1 or not stop and arrows < 3) and dist > 0:  # route: arrow to the next stop only  # off the minimap: small arrow on the rim pointing at it
                 arrows += not stop
                 ux, uy = px / dist, py / dist
-                tip = c + QPointF(ux * (r - 2), uy * (r - 2))
-                back = c + QPointF(ux * (r - 13), uy * (r - 13))
-                side = QPointF(-uy * 6, ux * 6)
-                p.setPen(QPen(QColor(7, 8, 12, 200), 1.5))
-                p.setBrush(col)
-                p.drawPolygon(QPolygonF([tip, back + side, back - side]))
+                paint_arrow(p, c + QPointF(ux * (r - 2), uy * (r - 2)), ux, uy, marker_color(m))
         p.end()
+
+
+class PopoutMap(QWidget):
+    """Small always-on-top map around you, for windowed play or a second screen: north up, you in the middle.
+
+    Drawn from the map's own tiles. Drag to move, drag the lower right corner to resize, scroll to zoom."""
+    ZOOMS = (0.5, 0.7, 1.0, 1.4, 2.0)  # map px per screen px
+    BG = QColor(15, 15, 35)  # the colour the tiles are padded with, so the map's edge blends in
+    closed = Signal()
+
+    def __init__(self, settings: QSettings):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TranslucentBackground)  # for the rounded corners
+        self.setMouseTracking(True)
+        self.setMinimumSize(160, 160)
+        self.setMaximumSize(1200, 1200)
+        self.settings = settings
+        zoom = float(settings.value("popoutZoom", 1.0))
+        self.scale = min(self.ZOOMS, key=lambda z: abs(z - zoom))
+        geo = settings.value("popoutGeometry")
+        if not (geo and self.restoreGeometry(geo)):
+            g = QGuiApplication.primaryScreen().availableGeometry()
+            self.setGeometry(g.right() - 280 - 24, g.top() + 96, 280, 280)
+        self.at: tuple[float, float] | None = None  # player in map px; None: show the hint
+        self.hd: float | None = None
+        self.items: list[tuple[dict, float, float]] = []  # same as the overlay's: marker, dx, dy
+        self.near_id = None
+        self.hint = "popout.hint"
+        self._tiles: OrderedDict = OrderedDict()  # (z, x, y) -> QPixmap, least recently drawn first
+        self._layer = (None, None)  # (z, tiles) it shows, QPixmap
+        self._icons = {}
+        self._meta = None
+        self._drag = None  # what the left button went down on ("move", "size", "close"), where, and our geometry then
+        self._wheel = 0
+        self._hover = self._over_close = False
+
+    def update_view(self, at, heading, items, near_id):
+        self.at, self.items, self.near_id = at, items, near_id
+        if heading is not None:  # turn half-way each fix, the short way round, like the page's arrow
+            self.hd = heading if self.hd is None else (self.hd + ((heading - self.hd + 540) % 360 - 180) * 0.5) % 360
+        self.show()
+        self.update()
+
+    def show_hint(self, key):
+        self.at, self.hint = None, key
+        self.show()
+        self.update()
+
+    def clear(self):
+        """Another map, or new art: drop cached tiles and icons."""
+        self._tiles.clear()
+        self._icons.clear()
+        self._meta, self._layer, self.hd = None, (None, None), None
+
+    def tile(self, z, x, y) -> QPixmap:
+        key = (z, x, y)
+        if key in self._tiles:
+            self._tiles.move_to_end(key)
+        else:
+            self._tiles[key] = QPixmap(str(map_dir() / "tiles" / str(z) / f"{x}_{y}.jpg"))
+            if len(self._tiles) > 64:
+                self._tiles.popitem(last=False)
+        return self._tiles[key]
+
+    def layer(self, z, tiles) -> QPixmap:
+        """The view's tiles in one pixmap: drawn separately at a fraction of a pixel, their edges show as seams.
+        Rebuilt only when the view crosses into other tiles."""
+        if self._layer[0] != (z, tiles):
+            (x0, y0), (x1, y1) = tiles[0], tiles[-1]
+            pm = QPixmap((x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE)
+            pm.fill(self.BG)
+            q = QPainter(pm)
+            for tx, ty in tiles:
+                q.drawPixmap((tx - x0) * TILE, (ty - y0) * TILE, self.tile(z, tx, ty))
+            q.end()
+            self._layer = ((z, tiles), pm)
+        return self._layer[1]
+
+    def meta(self) -> dict:
+        if self._meta is None:
+            try:
+                self._meta = json.loads((map_dir() / "tiles" / "meta.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self._meta = {}
+        return self._meta
+
+    def close_rect(self) -> QRectF:
+        return QRectF(self.width() - 32, 8, 24, 24)
+
+    def grip_rect(self) -> QRectF:
+        return QRectF(self.width() - 20, self.height() - 20, 20, 20)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), self.BG)
+        if self.at:
+            self.paint_map(p, w, h)
+        else:
+            f = QFont("Segoe UI")
+            f.setPixelSize(13)
+            p.setFont(f)
+            p.setPen(QColor("#9AA3B5"))
+            p.drawText(QRectF(24, 0, w - 48, h), Qt.AlignCenter | Qt.TextWordWrap, tr(self.hint))
+        p.setRenderHint(QPainter.Antialiasing)
+        panel = QPainterPath()
+        panel.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        corners = QPainterPath()
+        corners.addRect(QRectF(self.rect()))
+        p.setCompositionMode(QPainter.CompositionMode_DestinationOut)  # cut the corners round, antialiased
+        p.fillPath(corners.subtracted(panel), Qt.black)
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(panel)
+        if self._hover:
+            r = self.close_rect()
+            p.setPen(QPen(QColor(255, 255, 255, 40), 1))
+            p.setBrush(QColor(7, 8, 12, 235 if self._over_close else 190))
+            p.drawEllipse(r)
+            p.setPen(QPen(QColor("#F2C46D") if self._over_close else QColor("#EEF1F7"), 1.8, Qt.SolidLine, Qt.RoundCap))
+            c, d = r.center(), 4.0
+            p.drawLine(c + QPointF(-d, -d), c + QPointF(d, d))
+            p.drawLine(c + QPointF(d, -d), c + QPointF(-d, d))
+            for pen in (QPen(QColor(7, 8, 12, 170), 4, Qt.SolidLine, Qt.RoundCap), QPen(QColor("#EEF1F7"), 1.5, Qt.SolidLine, Qt.RoundCap)):
+                p.setPen(pen)  # resize grip, outlined so it shows on snow too
+                for i in (4, 8):
+                    p.drawLine(QPointF(w - 7 - i, h - 7), QPointF(w - 7, h - 7 - i))
+        p.end()
+
+    def paint_map(self, p: QPainter, w: int, h: int):
+        (cx, cy), s, meta = self.at, self.scale, self.meta()
+        top = meta.get("maxZoom", 0)
+        z = tile_level(s / self.devicePixelRatioF(), top)
+        tiles = meta and view_tiles(cx, cy, w, h, s, z, top, meta["width"], meta["height"])
+        if tiles:
+            k = TILE * 2 ** (top - z)  # map px per tile
+            (x0, y0), (x1, y1) = tiles[0], tiles[-1]
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.drawPixmap(QRectF(*to_view(x0 * k, y0 * k, cx, cy, s, w, h), (x1 - x0 + 1) * k / s, (y1 - y0 + 1) * k / s),
+                         self.layer(z, tiles), QRectF(0, 0, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE))
+        p.setRenderHint(QPainter.Antialiasing)
+        c, ico, view = QPointF(w / 2, h / 2), 20, QRectF(0, 0, w, h)
+        for m, dx, dy in reversed(self.items):  # nearest first in the list: draw it last, on top
+            pt = c + QPointF(dx / s, dy / s)
+            if view.adjusted(-ico, -ico, ico, ico).contains(pt):
+                paint_marker(p, pt, m, ico, self._icons, self.near_id)
+        # out of view: an arrow on the rim toward the next route stop and the nearest target
+        firsts = (next((i for i in self.items if i[0].get("route") == 1), None), next((i for i in self.items if not i[0].get("route")), None))
+        for m, dx, dy in filter(None, firsts):
+            if not view.contains(c + QPointF(dx / s, dy / s)):
+                d = (dx * dx + dy * dy) ** 0.5
+                ux, uy = dx / d, dy / d
+                t = min((w / 2 - 6) / abs(ux) if ux else 1e9, (h / 2 - 6) / abs(uy) if uy else 1e9)
+                paint_arrow(p, c + QPointF(ux * t, uy * t), ux, uy, marker_color(m))
+        you = QPainterPath()  # an arrow along your heading, a dot until there is one
+        if self.hd is None:
+            you.addEllipse(QPointF(0, 0), 6.5, 6.5)
+        else:
+            you.addPolygon(QPolygonF([QPointF(0, -12), QPointF(9, 9), QPointF(0, 4.5), QPointF(-9, 9)]))
+            you.closeSubpath()
+        p.translate(c)
+        p.rotate(self.hd or 0)
+        p.strokePath(you, QPen(QColor(7, 8, 12, 150), 6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))  # stands out on busy art
+        p.setPen(QPen(QColor("#FFFFFF"), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(QColor("#F2C46D"))
+        p.drawPath(you)
+        p.resetTransform()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            pt = e.position()
+            kind = "close" if self.close_rect().contains(pt) else "size" if self.grip_rect().contains(pt) else "move"
+            self._drag = (kind, e.globalPosition().toPoint(), self.geometry())
+
+    def mouseMoveEvent(self, e):
+        if self._drag:
+            kind, start, geo = self._drag
+            d = e.globalPosition().toPoint() - start
+            if kind == "move":
+                self.move(geo.topLeft() + d)
+            elif kind == "size":
+                self.resize(geo.width() + d.x(), geo.height() + d.y())
+            return
+        pt = e.position()
+        over = self.close_rect().contains(pt)
+        self.setCursor(Qt.PointingHandCursor if over else Qt.SizeFDiagCursor if self.grip_rect().contains(pt) else Qt.ArrowCursor)
+        if over != self._over_close:
+            self._over_close = over
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        kind = self._drag and self._drag[0]
+        self._drag = None
+        if kind == "close" and self.close_rect().contains(e.position()):
+            self.hide()
+            self.closed.emit()
+        elif kind:
+            self.settings.setValue("popoutGeometry", self.saveGeometry())
+
+    def wheelEvent(self, e):
+        self._wheel += e.angleDelta().y()  # touchpads send small steps: add them up to whole notches
+        steps = int(self._wheel / 120)
+        if steps:
+            self._wheel -= steps * 120
+            i = min(len(self.ZOOMS) - 1, max(0, self.ZOOMS.index(self.scale) - steps))  # up: closer
+            self.scale = self.ZOOMS[i]
+            self.settings.setValue("popoutZoom", self.scale)
+            self.update()
+
+    def enterEvent(self, _):
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, _):
+        self._hover = self._over_close = False
+        self.update()
 
 
 class HotkeyRelay(QObject):
@@ -832,11 +1097,14 @@ class MainWindow(QMainWindow):
             MAP_ID = 2
         self.resume_title: str | None = None  # game window to track again after an automatic map switch
         self.after_load: str | None = None  # toast to show once the reloaded page is up
+        self.import_error: dict | None = None  # failed "Update map", shown once the page is back
+        self.update_asked = False
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
-        self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+        self.opts = {"updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
+                     "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
@@ -850,6 +1118,7 @@ class MainWindow(QMainWindow):
         self.pending_source = None
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
+        self.heading: float | None = None  # degrees clockwise from north, from the last fix
         # capture screen: mode (window / screen / file / None), last error, when we last matched
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
         self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
@@ -865,6 +1134,8 @@ class MainWindow(QMainWindow):
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
+        self.popout = PopoutMap(self.settings)
+        self.popout.closed.connect(lambda: self.set_option("popout", "false"))
         self.info = PointInfo()
         self.hd = HdArt()
         self.hd.started.connect(lambda mid: mid == MAP_ID and self.js("toast", msg("msg.hdStart")))
@@ -952,6 +1223,7 @@ class MainWindow(QMainWindow):
         self.routes.load_items(MAP_ID)  # farming item names in the new language
         self.badge.marker_id = None  # re-fetch the badge's hint in the new language
         self.card_id = None
+        self.popout.update()  # its hint
         self.update_nearby()
 
     # ---------- page setup ----------
@@ -964,6 +1236,25 @@ class MainWindow(QMainWindow):
             self.load_map()
         else:
             self.start_import()
+        if self.import_error:  # an "Update map" that failed: the page reloaded onto the map we still have
+            self.js("importFailed", self.import_error)
+            self.import_error = None
+        if self.opts["updates"] and not self.update_asked:
+            self.check_updates(manual=False)
+
+    def check_updates(self, manual: bool):
+        self.update_asked = True  # once per launch
+        if getattr(self, "update_worker", None) and self.update_worker.isRunning():
+            return
+        self.update_worker = UpdateWorker(manual)
+        self.update_worker.done.connect(self.on_update)
+        self.update_worker.start()
+
+    def on_update(self, tag, manual):
+        if tag and newer(tag, VERSION):
+            self.js("setUpdate", tag.lstrip("v"))
+        elif manual:
+            self.js("toast", msg("update.dev" if VERSION == "dev" else "update.latest" if tag else "update.failed"))
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -1000,6 +1291,8 @@ class MainWindow(QMainWindow):
         self.route, self.spots, self.route_items = None, [], {}  # spots are per map
         self.badge._icons.clear()
         self.overlay._icons.clear()
+        self.popout.clear()
+        self.popout.hide()  # back with the first fix on the new map
         if map_ready():
             self.reload_page()
         else:
@@ -1016,14 +1309,23 @@ class MainWindow(QMainWindow):
         TRACKERS.pop(MAP_ID, None)  # the art may change: re-index
         self.import_worker = ImportWorker(MAP_ID, i18n.hoyolab_lang())
         self.import_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f * 0.999))  # 100% = fully ready
-        self.import_worker.failed.connect(lambda err: self.js("importFailed", err))
+        self.import_worker.failed.connect(self.on_import_failed)
         self.import_worker.finished.connect(self.on_imported)
         self.import_worker.start()
+
+    def on_import_failed(self, kind, err):
+        """The error screen. With a map already on disk the page reloads onto it first (on_imported), so show
+        the screen once it's back; without one, show it now over the loader."""
+        self.import_error = {"kind": kind, "error": err, "hasMap": map_ready()}
+        if not self.import_error["hasMap"]:
+            self.js("importFailed", self.import_error)
+            self.import_error = None
 
     def on_imported(self):
         w = self.import_worker
         if w.ok:
             self.settings.setValue(f"dataLang/{w.map_id}", w.lang)
+            self.popout.clear()  # the tiles were cut again
         if map_ready():
             self.reload_page()
 
@@ -1143,6 +1445,7 @@ class MainWindow(QMainWindow):
             self.js("toast", self.after_load)
             self.after_load = None
         self.start_index()
+        self.retire(getattr(self, "icon_worker", None))
         self.icon_worker = IconWorker(self.data_lang())
         self.icon_worker.done.connect(self.on_icons)
         self.icon_worker.start()
@@ -1159,7 +1462,9 @@ class MainWindow(QMainWindow):
             self.js("setArt", self.hd_art(hd))
             self.js("toast", msg("msg.hdReady"))
 
-    def on_icons(self, fetched):
+    def on_icons(self, map_id, fetched):
+        if map_id != MAP_ID:  # finished after a map switch
+            return
         try:  # icons that failed to download: the page can still load them straight from HoYoLAB
             self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
         except (OSError, ValueError):
@@ -1167,6 +1472,7 @@ class MainWindow(QMainWindow):
         if fetched and self.db:
             self.badge._icons.clear()
             self.overlay._icons.clear()
+            self.popout._icons.clear()
             self.open_db()  # puzzles/floor tags were added to markers.json on disk
             self.send_markers()
             self.send_floors()
@@ -1207,7 +1513,15 @@ class MainWindow(QMainWindow):
         titles = list_windows()
         self.js("setWindows", titles, next((t for t in titles if t in GAME_TITLES), None))
 
+    def retire(self, worker):
+        """A page reload or map switch replaces a worker that may still be running: keep it alive until it
+        ends, because Qt aborts the whole app when a running QThread is garbage-collected."""
+        if worker is not None and worker.isRunning():
+            worker.setParent(self)
+            worker.finished.connect(worker.deleteLater)
+
     def start_index(self):
+        self.retire(getattr(self, "index_worker", None))
         self.index_worker = IndexWorker(MAP_ID)
         self.index_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f))
         self.index_worker.done.connect(self.on_indexed)
@@ -1301,6 +1615,8 @@ class MainWindow(QMainWindow):
         self.pending_source = None
         self.badge.hide()
         self.overlay.hide()
+        if not self.pos:  # never found you: nothing to show (it keeps your last position otherwise)
+            self.popout.hide()
         self.cap["mode"] = None
         self.set_state("idle", msg("status.idle"))
 
@@ -1405,7 +1721,7 @@ class MainWindow(QMainWindow):
         return path
 
     def on_fix(self, x, y, scale, inliers, is_global, hd):
-        self.pos, self.scale = (x, y), scale
+        self.pos, self.scale, self.heading = (x, y), scale, hd
         self.cap["fixAt"] = time.monotonic()
         if is_global:
             log.info("global fix at %.0f, %.0f (%d inliers, scale %.2f)", x, y, inliers, scale)
@@ -1451,7 +1767,9 @@ class MainWindow(QMainWindow):
                 self.info.want(close["id"])
         else:
             self.badge.hide()
-        if self.opts["overlay"] and self.worker and in_game:
+        on_minimap = self.opts["overlay"] and self.worker and in_game
+        items = []
+        if on_minimap or self.opts["popout"]:
             shown = self.spots_around() if self.character else [m for m, _ in around]
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
@@ -1461,9 +1779,12 @@ class MainWindow(QMainWindow):
                 items = [({"id": s.get("id", f"route-{k}"), "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
+        if on_minimap:
             self.overlay.update_view(items, self.scale, close and close["id"], rect)
         else:
             self.overlay.hide()
+        if self.opts["popout"]:  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
+            self.popout.update_view(self.pos, self.heading, items, close and close["id"])
 
     # ---------- farming routes ----------
     def on_route_items(self, map_id, items):
@@ -1513,6 +1834,7 @@ class MainWindow(QMainWindow):
         if map_id != MAP_ID:
             return
         self.overlay._icons.clear()
+        self.popout._icons.clear()
         if self.route:
             self.send_route()  # redraw stops with the downloaded icon
         try:  # item icons that failed to download: the page loads them straight from HoYoLAB
@@ -1603,6 +1925,10 @@ class MainWindow(QMainWindow):
             self.auto_ok = True
         if key == "gamePhoto":
             self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
+        if key == "popout" and not self.opts["popout"]:
+            self.popout.hide()
+        elif key == "popout" and not self.pos:  # update_nearby() shows the map once there is a fix
+            self.popout.show_hint("status.looking" if self.worker else "popout.hint")
         if key == "spot":  # flash a sample badge so you can see where the new spot is
             self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
             QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
@@ -1761,6 +2087,7 @@ class MainWindow(QMainWindow):
         self.stop()
         self.badge.close()
         self.overlay.close()
+        self.popout.close()
         super().closeEvent(e)
 
 
@@ -1777,7 +2104,12 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     w = MainWindow()
     w.show()
-    sys.exit(app.exec())
+    code = app.exec()
+    # A download or the map index may still be running in a worker thread, and Qt aborts the process when a
+    # running QThread is destroyed. Claims are saved on every change, so save settings and logs, then leave.
+    w.settings.sync()
+    logging.shutdown()
+    os._exit(code)
 
 
 if __name__ == "__main__":

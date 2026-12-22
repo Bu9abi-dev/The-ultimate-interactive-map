@@ -17,6 +17,7 @@ import time
 import os
 import re
 import shutil
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -51,6 +52,18 @@ def get(url: str) -> bytes | None:
         if e.code in (403, 404):  # tiles outside the land mass don't exist
             return None
         raise
+
+
+def error_kind(e: BaseException) -> str:
+    """Why a download failed, for the error screen. "offline": HoYoLAB unreachable or down, try later.
+    "disk": couldn't save on this PC. "changed": HoYoLAB's data isn't what this version reads."""
+    if isinstance(e, urllib.error.HTTPError):
+        return "offline" if e.code >= 500 or e.code == 429 else "changed"
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return "offline"
+    if isinstance(e, OSError):
+        return "disk"
+    return "changed"  # KeyError, TypeError, a non-zero retcode...: the API moved
 
 
 def api(path: str, **params) -> dict:
