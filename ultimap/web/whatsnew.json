@@ -33,5 +33,10 @@
     "en": ["What's next to you, on your phone too", "Its photo and instructions open under the map on the phone, with a Claim button for each thing in reach."],
     "ar": ["ما بجانبك يظهر على هاتفك أيضًا", "تظهر صورته وتعليماته تحت الخريطة على الهاتف، مع زر «تحديد كمُجمَّع» لكل عنصر في متناولك."],
     "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."]
+  },
+  {
+    "en": ["A better map on your phone", "Nearby, Routes and Filters are tabs now. Drag the sheet up for more list or down for more map, and tap any pin to see its photo large."],
+    "ar": ["خريطة أفضل على هاتفك", "أصبحت «بالقرب منك» و«المسارات» و«التصفية» علامات تبويب. اسحب اللوحة للأعلى لقائمة أكبر أو للأسفل لخريطة أكبر، والمس أي علامة لترى صورتها كبيرة."],
+    "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
   }
 ]
