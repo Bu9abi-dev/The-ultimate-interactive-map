@@ -9,7 +9,7 @@
 ## What this app touches
 
 - **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture), in every overlay mode. If Windows refuses that, it copies the part of the screen where the game is, and then anything lying over the game is in the picture too. It uses the pictures in memory and throws them away. To find the game it reads the names of your open windows.
-- **Over the game:** in the default mode, *Safest*, it draws nothing there; *Medium* and *Experimental* draw in the app's own separate windows on top.
+- **Over the game:** in the default mode, *Safest*, it draws nothing there; the other modes draw in the app's own separate windows on top.
 - **The keyboard, for its hotkeys.** While the game or this app is the window in front, it sees every key you press, acts on its own hotkeys and drops the rest: nothing is saved, logged or sent. While you type in any other app it doesn't listen (it checks which window is in front four times a second). *Settings > Hotkeys* switches it off completely; every hotkey has a button too. The code is `HotkeyRelay` and `keys_on` in [`ultimap/app.py`](ultimap/app.py).
 - **The clipboard, only when you press *Import what I copied*** in *Import from HoYoLAB*.
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
@@ -24,17 +24,20 @@ The app says the same under *About & safety* (panel footer), and its very first 
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it. The map itself shows the location photo and instructions large, with you on the map below.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In every mode but *Safest*, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it. The map itself shows the location photo and instructions large, with you on the map below.
 
 ### Overlay modes
 
-Pick one in *Settings* or in setup. All three read the screen the same way; they differ in what is drawn over the game.
+Pick one in *Settings* or in setup. All of them read the screen the same way; they differ in what is drawn over the game.
 
 | Mode | Over the game | For |
 |---|---|---|
 | **Safest** (default) | Nothing | The map on a second screen |
-| **Medium** | Only the exploration badge, when something is close | One screen, as little as possible on it |
-| **Experimental** | Everything you switch on: badge, location photo, minimap icons, pop-out map | The full overlay, at the highest risk of the three |
+| **Medium** (recommended) | Only the exploration badge, when something is close | One screen, as little as possible on it |
+| **Experimental** | Badge, location photo, minimap icons and route path | The full overlay |
+| **Custom** | Only what you switch on: badge, location photo, minimap icons, route path, pop-out map, each with its own switch | For example the route path without the icons |
+
+*Experimental* and *Custom* work like the Discord or Xbox Game Bar overlay: the app's own window on top of the game, which doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat, and the risk is never zero.
 
 ### Phone as a second screen
 
@@ -49,25 +52,25 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 ### Features
 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
-- **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
-- **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
+- **Icons on the in-game minimap** (F10, *Experimental* or *Custom*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
+- **Pop-out map** (*Custom*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
 - **Settings**: a tab at the top of the panel for what you choose once: language, overlay mode, sizes, hotkeys, profile and backup folder. *Map* next to it has what you use while playing.
 - **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in *Settings* has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
-- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* its photo and instructions show under it too. A claimed one blinks twice and fades.
+- **Exploration badge** (F7, every mode but *Safest*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* and *Custom* its photo and instructions show under it too. A claimed one blinks twice and fades.
 - **Next to you**: in every mode, the map page shows the photo and instructions of what you're next to, as large as fits with the map still visible below. Esc or ✕ hides it until you walk away.
 - **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
 - **Undo** (~, the key left of 1): take back the last claim or skip.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
-- **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Until it ends, only its stops are offered to claim and drawn on the in-game minimap; the map itself still shows everything. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. It works on your phone too. In *Experimental* mode the path and the teleport cue are also on the in-game minimap (F10) and the pop-out map. The line is straight: it doesn't know cliffs, walls, or which waypoints you have unlocked. Rarity and difficulty filters count here too.
+- **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Until it ends, only its stops are offered to claim and drawn on the in-game minimap; the map itself still shows everything. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. It works on your phone too. In *Experimental* the path and the teleport cue are also on the in-game minimap; in *Custom* they have their own switch, so you can have the path without the icons, and the pop-out map shows them too. The line is straight: it doesn't know cliffs, walls, or which waypoints you have unlocked. Rarity and difficulty filters count here too.
 - **Underground**: the app finds you in caves, palaces and tunnels too. The surface goes dim, like in the game, and the floor you're on stands out with its name. Nearby and auto-collect then only count things on your floor, and routes go through the cave's entrance or the passage to the right level first. Entrances come from HoYoLAB; where it lists none, the line goes straight.
 - **Filters**: the map starts with chests, oculi and puzzles. Everything else is up to you: enemies, flowers, ores, wood, fish, animals, waypoints and more, each picked from a list of pictures and shown on the map as its picture. Hide what you've already claimed, and narrow it down to chest kinds (Common to Luxurious) or HoYoLAB's difficulty rating.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
 - **Import from HoYoLAB** without signing in to this app: HoYoLAB shows the list of points you marked as found in your own browser, you copy it, and the app reads the clipboard. It shows what it found before it claims anything, and *Take them out again* undoes the import later without touching your own claims.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched in *Settings*.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
-- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental*).
+- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental* and *Custom*).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
 - **Farm an item**: pick anything that grows back (crystal cores, a local specialty, a material, an ore or an enemy) and a nation or the whole map. It works like the guided route, through every spot of that item, and the places with the most for the time come first, so stop when you have enough. There's nothing to claim: a spot is ticked off once you've been there and walk on. No waypoint there yet? Skip that place.
 - **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
@@ -124,11 +127,11 @@ They work while the game or the app is in front, and in game only when the app r
 |---|---|---|
 | F8 | Claim the marker next to you | *Claim* on its card, or ✓ next to it in *Nearby* |
 | F9 | Claim the second one, when two are close | *Claim* on its card |
-| F7 | Toggle the exploration badge | *Exploration badge* switch |
+| F7 | Toggle the exploration badge (the mode becomes *Custom*) | *Exploration badge* switch in *Custom* |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
 | F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |
 | ~ (left of 1) | Undo the last claim or skip | *Undo last change* (footer) |
-| F10 | Toggle icons on the in-game minimap | *Icons on in-game minimap* switch |
+| F10 | Toggle icons on the in-game minimap, not the route path (the mode becomes *Custom*) | *Icons on in-game minimap* switch in *Custom* |
 
 ## Map data
 
