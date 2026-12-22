@@ -169,6 +169,7 @@
   .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
     background: #07080C; border: 1px solid var(--gold); color: var(--gold); font: 700 9px/12px "Segoe UI", sans-serif; }
   .nearby .ug { position: static; flex: none; font-size: 10px; line-height: 14px; padding: 0 4px; }
+  .popup .pic { display: block; width: 112px; height: 112px; margin: 0 auto 8px; object-fit: contain; border-radius: 12px; }
   .popup .floor { display: block; margin: -4px 0 8px; color: var(--gold); font-size: 12px; }
   .floor-label { width: max-content !important; height: auto !important; padding: 2px 8px; border-radius: 8px; white-space: nowrap;
     background: rgba(7,8,12,.85); border: 1px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 600; pointer-events: none; }
@@ -218,6 +219,17 @@
   .chip.pick[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
   .chip.pick[aria-pressed=true]::before { content: "✓"; }
   .chips + .label, details > .label { margin-top: 10px; }
+  /* picture tiles: enemies, flowers, ores... (itemGrid) */
+  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 330px; margin-top: 8px; padding: 3px;
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.25; transition: border-color .15s, background .15s; }
+  .item:hover { border-color: var(--line-hi); color: var(--fg); }
+  .item img { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; }
+  .items .item span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-align: center; }
+  .item[aria-pressed=true] { color: var(--fg); background: color-mix(in srgb, var(--gold) 12%, transparent); border-color: var(--gold); }
+  .item[aria-pressed=true]::after { content: "✓"; position: absolute; top: 4px; inset-inline-end: 4px; width: 18px; height: 18px; border-radius: 50%;
+    font: 700 12px/18px "Segoe UI", sans-serif; text-align: center; background: var(--gold); color: var(--gold-ink); }
   .hint { margin: 8px 0; color: var(--muted); font-size: 12px; }
   summary span { flex: none; }
   summary b { color: var(--gold); font-weight: 600; }
@@ -427,9 +439,8 @@
   .search { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
   .search::placeholder { color: var(--dim); }
   .search:hover { border-color: var(--line-hi); }
-  #routeChar, #routeItem { height: 44px; }
-  #routeChar { margin-bottom: 8px; }
-  #routeItem { margin-top: 8px; }
+  #routeChar, #routeArea { height: 44px; margin-top: 8px; }
+  #routeItems { max-height: 240px; }
   .ghost.tall { min-height: 44px; }
   .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
   .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
@@ -474,7 +485,7 @@
   body.guiding .rstop.way.next { transform: scale(2); background: #07080C; box-shadow: 0 0 0 5px rgba(45,212,191,.45); }
   body.guiding:not(.isnear) .toast { top: auto; bottom: 88px; }  /* the directions have its place */
   #guideArea { height: 44px; margin-bottom: 8px; }
-  #guideGo[aria-busy] { opacity: .6; pointer-events: none; }
+  [aria-busy] { opacity: .6; pointer-events: none; }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70%, 100% { transform: scale(2.4); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -582,15 +593,16 @@
   </section>
 
   <section data-in="map" data-phone="routes">
-    <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
+    <p class="label" id="routeLabel" data-i18n="route.label">Farm an item</p>
+    <input type="search" class="search" id="routeSearch" placeholder="Search: Crystal Core, Cecilia, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
-    <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
-    <select id="routeItem" aria-labelledby="routeLabel"><option value="" data-i18n="route.loading">Items load after the map…</option></select>
+    <div class="items" id="routeItems" role="group" aria-labelledby="routeLabel"></div>
+    <p class="route-info" id="routeInfo" role="status" aria-live="polite" data-i18n="route.loading">Items load after the map…</p>
+    <select id="routeArea" aria-label="Where to farm" data-i18n-aria="route.area"></select>
     <div class="row" style="margin-top:8px">
-      <button class="ghost tall" id="routeGo" disabled title="Plan a short route through the nearest spots (from you, or the middle of the map view)" data-i18n="route.show" data-i18n-title="route.showHint">Show route</button>
-      <button class="ghost tall" id="routeClear" disabled data-i18n="route.clear">Clear</button>
+      <button class="ghost tall" id="routeGo" disabled data-i18n="guide.start">Start route</button>
     </div>
-    <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
+    <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on.</p>
   </section>
 
   <section class="card" data-in="settings">
@@ -676,6 +688,14 @@
       <button class="chip" data-cat="puzzles" style="--c:#F472B6"><i></i><span data-i18n="cat.puzzles">Puzzles</span></button>
       <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i><span data-i18n="cat.other">Other</span></button>
     </div>
+    <details>
+      <summary><span data-i18n="items.title">Enemies, flowers and more</span> <b id="itemsOn"></b></summary>
+      <input type="search" class="search" id="itemSearch" placeholder="Search: Cecilia, Slime…" aria-label="Search enemies, flowers and more" data-i18n-ph="items.search" data-i18n-aria="items.searchAria" autocomplete="off" spellcheck="false">
+      <select id="itemGroup" aria-label="Kind" data-i18n-aria="items.kind" style="margin-top:8px"></select>
+      <div class="items" id="items"></div>
+      <p class="hint" id="itemsNone" role="status"></p>
+      <button class="link" id="itemsOff" data-i18n="items.off" hidden>Turn all of these off</button>
+    </details>
     <label class="switch" style="margin-top:8px"><span data-i18n="opt.hideClaimed">Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
     <label class="switch"><span data-i18n="opt.floors">Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
     <details>
@@ -1049,9 +1069,9 @@ const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
-const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA", farm: "#F472B6", foe: "#A78BFA" };
+const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA", farm: "#A3E635", foe: "#F87171" };
 const CAT = m => COLORS[catOf(m)], CATS = ["chests", "oculi", "puzzles", "other"];
-const picked = k => (cfg.opts[k] || "").split(" ").filter(Boolean);  // rarity or difficulty chips that are on
+const picked = k => (cfg.opts[k] || "").split(" ").filter(Boolean);  // rarity or difficulty chips, or items, that are on
 const shown = m => m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id)) && narrow(m);
 let rarities = [], diffs = [];
 const narrow = m => (!rarities.length || catOf(m) !== "chests" || rarities.includes((m.icon || "").slice(6, -4)))  // same rule as markers.wanted
@@ -1214,18 +1234,21 @@ const Pins = L.Renderer.extend({
   retry() { for (const [k, v] of this.imgs) if (!v) this.imgs.delete(k); this.redraw(); },  // icons may have been downloaded since
   _draw() {
     this.hits = [];
-    const z = map.getZoom(), icons = z >= iconZoom();
-    if (!icons && !character && z < dotZoom()) return;
+    const z = map.getZoom(), icons = z >= iconZoom(), far = z < dotZoom();
+    if (far && !spots.length) return;
     const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
+    const few = spots.length <= 300;  // then their pictures fit at any zoom
     const size = Math.round(30 * Math.min(1, Math.max(.55, 2 ** ((z - maxZoom) / 2)))), late = [];  // smaller further out, where they crowd
     const put = (m, x, y) => {
-      const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), sp = icons ? this._icon(m, size, done, near, skip) : this._dot(m);
-      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : icons ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1);
+      const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), pic = icons || m.item && few;
+      const sp = pic ? this._icon(m, m.item ? size * 1.3 : size, done, near, skip) : this._dot(m);
+      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1);
       g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
       if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
-      if (icons) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
+      if (pic) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
     };
     for (const m of this.list) {
+      if (far && !m.item) continue;
       const x = m.x * s - o.x, y = m.y * s - o.y;
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20 || !shown(m)) continue;
       nearIds.has(m.id) ? late.push([m, x, y]) : put(m, x, y);
@@ -1263,8 +1286,9 @@ const Pins = L.Renderer.extend({
       const k = size / 30 * (near ? 1.15 : 1); g.scale(k, k);
       if (done) g.filter = "grayscale(1)";
       if (near) { g.beginPath(); g.arc(0, 0, 16.5, 0, 7); g.strokeStyle = "rgba(242,196,109,.35)"; g.lineWidth = 3; g.stroke(); }
-      g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.fillStyle = "rgba(7,8,12,.55)"; g.fill();
-      if (img) g.drawImage(img, -12, -12, 24, 24);
+      g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.fillStyle = m.item ? "#2B3142" : "rgba(7,8,12,.55)"; g.fill();
+      if (img && m.item) { g.save(); g.clip(); g.drawImage(img, -14.25, -14.25, 28.5, 28.5); g.restore(); }  // its picture fills the pin
+      else if (img) g.drawImage(img, -12, -12, 24, 24);
       else { g.fillStyle = "#EEF1F7"; g.font = "700 12px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(m.type[0], 0, .5); }
       g.strokeStyle = near ? "#F2C46D" : CAT(m); g.lineWidth = 1.5; if (skip) g.setLineDash([4, 3.5]); g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.stroke();
     });
@@ -1306,11 +1330,11 @@ function setSkipped(ids) {
 }
 function redrawPins() {
   if (!pins) return;
-  pins.list = character ? spots : markers.slice().sort((a, b) => a.y - b.y);  // lower on the map draws on top; spots come in drawing order
+  pins.list = [...character ? [] : markers.slice().sort((a, b) => a.y - b.y), ...spots];  // lower on the map draws on top; then what you asked for, in drawing order
   pins.retry();
 }
 
-const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && (cfg.iconUrls || {})[id[1]]; };
+const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && ((cfg.iconUrls || {})[id[1]] || (routeItems.find(i => i.id == id[1]) || {}).url); };
 
 function setIconUrls(u) {
   const had = Object.keys(cfg.iconUrls || {}).length; cfg.iconUrls = u; nearKey = "";
@@ -1331,7 +1355,10 @@ function popup(m) {
   btn.textContent = t(claimed.has(m.id) ? "popup.unclaim" : "popup.claim");
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
   div.dataset.id = m.id; div.append(b);
-  if (m.item) return div;  // respawns: nothing to claim, no hint
+  if (m.item) {  // nothing to claim, no hint: just what it looks like
+    const pic = picture(remoteIcon(m.icon), cfg.dataUrl + m.icon); pic.className = "pic"; div.prepend(pic);
+    return div;
+  }
   if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
   const acts = document.createElement("div"); acts.className = "acts"; acts.append(btn); div.append(info, acts);
   if (!claimed.has(m.id)) {
@@ -1568,7 +1595,7 @@ function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player
 // dashed line from you to the nearest unclaimed thing
 function drawRoute() {
   const m = target && markers[byId.get(target)];
-  const busy = routeData && routeData.guide && routeData.next < routeData.stops.length;  // the guided route says where to go
+  const busy = routeData && routeData.next < routeData.stops.length;  // the route says where to go
   if (!m || busy || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
   const pts = [player.getLatLng(), ll(m.x, m.y)];
   if (route) route.setLatLngs(pts);
@@ -1610,10 +1637,45 @@ function setNearby(list, close) {
   }
 }
 
-// ---------- farming routes: one item's nearest spots in walking order, the next stop highlighted ----------
-const ROUTE_GROUPS = ["Specialties", "Materials", "Ores", "Enemies"];
+// ---------- enemies, flowers and more: off until you pick them ----------
+const ITEM_GROUPS = ["Enemies", "Specialties", "Ores", "Materials", "Wood", "Fishing", "Animals", "Waypoints", "Landmarks", "Experience"];
+function picture(url, backup) {
+  const img = new Image(); img.alt = ""; img.loading = "lazy"; img.src = url || backup;
+  img.onerror = () => { img.onerror = () => { img.style.visibility = "hidden"; }; img.src = backup || ""; };  // both failed: no broken-picture sign
+  return img;
+}
+// A tile with picture and name for each item. isOn(item): is it picked? onPick(item): it was clicked. After a pick, markGrid() is enough
+function itemGrid(box, items, isOn, onPick) {
+  box.replaceChildren(...items.map(it => {
+    const b = document.createElement("button"), name = document.createElement("span");
+    b.className = "item"; b.item = it; b.title = name.textContent = it.name; name.dir = "auto";  // imported names: textContent only
+    b.append(picture(cfg.dataUrl + it.icon, it.url), name); b.addEventListener("click", () => onPick(it));
+    return b;
+  }));
+  markGrid(box, isOn);
+}
+function markGrid(box, isOn) { for (const b of box.children) b.setAttribute("aria-pressed", !!isOn(b.item)); }
+
+const itemOn = it => picked("items").includes(String(it.id));
+function pickItem(it) {
+  if (character) pickCharacter("");  // that filter would hide it
+  const on = picked("items"), id = String(it.id);
+  setItems((itemOn(it) ? on.filter(i => i !== id) : [...on, id]).join(" "));
+}
+const setItems = v => bridge.setOption("items", cfg.opts.items = v);  // kept here too: a second tap may come before the app answers
+function fillItems() {
+  const sel = $("itemGroup"), group = sel.value, q = $("itemSearch").value.trim().toLowerCase(), has = new Set(routeItems.map(i => i.group));
+  sel.replaceChildren(new Option(t("items.all"), ""), ...ITEM_GROUPS.filter(g => has.has(g)).map(g => new Option(t("route.group." + g), g)));
+  sel.value = has.has(group) ? group : "";
+  const list = ITEM_GROUPS.flatMap(g => sel.value && g !== sel.value ? [] : routeItems.filter(i => i.group === g && (!q || i.name.toLowerCase().includes(q))));
+  itemGrid($("items"), list, itemOn, pickItem);
+  $("itemsNone").textContent = list.length ? "" : t(routeItems.length ? "route.noMatch" : "route.loading");
+}
+
+// ---------- routes: which item to farm, and any route's stops and line on the map ----------
+const ROUTE_GROUPS = ["Specialties", "Materials", "Ores", "Enemies", "Wood", "Fishing", "Animals"];
 let routeItems = [], routeData = null, routeLayer = null;
-let characters = [], character = "", spots = [];  // character: id, or "" for no filter; spots: only what they need
+let characters = [], character = "", spots = [];  // character: id, or "" for no filter; spots: what they need, else the items you switched on
 const charName = () => { const c = characters.find(c => c.id === character); return c ? c.name[I18N.lang] || c.name.en : ""; };
 const charNeeds = () => (characters.find(c => c.id === character) || { needs: [] }).needs;
 function setCharacters(list, current) {
@@ -1631,24 +1693,25 @@ function pickCharacter(id) {
 }
 function setSpots(list) { spots = list; redrawPins(); }
 function setRouteItems(items, current) {
-  routeItems = items.slice().sort((a, b) => a.name.localeCompare(b.name)); fillRouteItems(current);
+  routeItems = items.slice().sort((a, b) => a.name.localeCompare(b.name)); fillRouteItems(current); fillItems();
 }
+let farmId = 0;  // the item to farm
+const farmOn = it => it.id === farmId;
 function fillRouteItems(keep) {
-  const sel = $("routeItem"), q = $("routeSearch").value.trim().toLowerCase();
-  const needs = charNeeds(), mine = routeItems.filter(i => needs.includes(i.id));
-  keep = String(keep || sel.value);
-  if (character && !mine.some(i => i.id == keep)) keep = String(needs.find(n => mine.some(i => i.id === n)) || "");  // their specialty first
-  const groups = new Map(ROUTE_GROUPS.map(g => { const og = document.createElement("optgroup"); og.label = t("route.group." + g); return [g, og]; }));
-  for (const it of character ? mine : routeItems)  // imported names: Option() sets them as text
-    if (!q || it.name.toLowerCase().includes(q)) groups.get(it.group).append(new Option(`${it.name} · ${it.count}`, it.id));
-  const filled = [...groups.values()].filter(g => g.children.length);
-  sel.replaceChildren(...filled);
-  if (!filled.length) sel.add(new Option(t(routeItems.length ? "route.noMatch" : "route.loading"), ""));
-  if (!routeData) $("routeInfo").textContent = character && routeItems.length && !mine.length ? t("char.none", { name: charName() }) : "";
-  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
-  $("routeGo").disabled = !sel.value;
+  const q = $("routeSearch").value.trim().toLowerCase(), needs = charNeeds(), mine = character ? routeItems.filter(i => needs.includes(i.id)) : routeItems;
+  farmId = keep || farmId;
+  if (character && !mine.some(farmOn)) farmId = needs.find(n => mine.some(i => i.id === n)) || 0;  // their specialty first
+  const list = ROUTE_GROUPS.flatMap(g => mine.filter(i => i.group === g && (!q || i.name.toLowerCase().includes(q))));
+  itemGrid($("routeItems"), list, farmOn, it => { farmId = it.id; markGrid($("routeItems"), farmOn); farmInfo(); });
+  farmInfo();
 }
-function routeStop(r, s) {  // guided routes: each stop is a pin with its own icon and type
+function farmInfo() {  // what Start route would do now
+  const it = routeItems.find(farmOn), none = !$("routeItems").children.length;
+  $("routeGo").disabled = !it || none;
+  $("routeInfo").textContent = none ? character && !$("routeSearch").value && routeItems.length ? t("char.none", { name: charName() }) : t(routeItems.length ? "route.noMatch" : "route.loading")
+    : it ? t("route.picked", { name: it.name, n: it.count }) : "";
+}
+function routeStop(r, s) {  // each stop is a pin with its own icon and type, or one of the item you farm
   const el = document.createElement("div"); el.className = "rstop";
   if (s.waypoint) {
     el.classList.add("way");
@@ -1666,11 +1729,12 @@ function routeStop(r, s) {  // guided routes: each stop is a pin with its own ic
   if (s.ug) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼"; el.append(u); }
   return el;
 }
+const over = s => s.done || gone(s.id);  // done: farming, been there
 let guideFollow = false;  // the map left you to show a waypoint: follow you again once you've teleported
 function setRoute(r, fit) {
   routeData = r;
   if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
-  $("routeClear").disabled = !r || !!r.guide; $("routeInfo").textContent = "";
+  routeBusy();
   drawRoute();
   if (!r) { if (guideFollow) { guideFollow = false; recenter(); } updateGuide(); return; }
   r.count = 0; r.walk = 0;  // number the stops, and the walks between teleports
@@ -1682,7 +1746,7 @@ function setRoute(r, fit) {
   routeLayer.edge = line({ color: "#07080C", weight: 9, opacity: .55 });
   routeLayer.line = line({ weight: 5, opacity: .95 });
   setRouteNext(r.next); drawDoor();
-  if (fit === "far" || fit && !map.hasLayer(player)) {  // new route while not tracking, or nowhere near you: show all of it
+  if (fit && !map.hasLayer(player)) {  // new route while not tracking: show all of it
     setFollow(false);
     const side = [panelW() + 32, 32], edge = [32, 32];
     map.fitBounds(L.latLngBounds(r.stops.map(s => ll(s.x, s.y))), { paddingTopLeft: rtl() ? edge : side, paddingBottomRight: rtl() ? side : edge });
@@ -1707,16 +1771,16 @@ function legs(stops, keep) {  // one line per walk: you teleport between them
   stops.forEach((s, k) => { if (!keep(s, k)) return; if (s.walk !== walk) { walk = s.walk; out.push([]); } out[out.length - 1].push(ll(s.x, s.y)); });
   return out;
 }
-function setRouteNext(i) {
+function setRouteNext(i, got = []) {  // got: farming, the stops you just reached
   if (!routeData) return;
-  const r = routeData, s = r.stops[i], n = r.count; r.next = i;
+  const r = routeData, s = r.stops[i]; r.next = i;
+  for (const k of got) r.stops[k].done = true;
   drawStops(r, (s || r.stops[r.stops.length - 1]).walk);
-  for (const [k, { el }] of routeLayer.els) { el.classList.toggle("done", k < i || gone(r.stops[k].id)); el.classList.toggle("next", k === i); }
+  for (const [k, { el }] of routeLayer.els) { el.classList.toggle("done", k < i || over(r.stops[k])); el.classList.toggle("next", k === i); }
   routeLayer.done.setLatLngs(legs(r.stops, (_, k) => k <= i));
-  routeLayer.later.setLatLngs(s ? legs(r.stops, (o, k) => k > i && o.walk !== s.walk && !gone(o.id)) : []);
+  routeLayer.later.setLatLngs(s ? legs(r.stops, (o, k) => k > i && o.walk !== s.walk && !over(o)) : []);
   drawRouteLine();
-  if (!r.guide) $("routeInfo").textContent = t(s ? "route.progress" : "route.allDone", { name: r.name, i: i + 1, n });
-  if (r.guide && s && routeLayer.at !== s) {
+  if (s && routeLayer.at !== s) {
     routeLayer.at = s;
     if (s.waypoint) {  // show where to teleport, then come back to you
       guideFollow = guideFollow || follow; setFollow(false); centerOn(ll(s.x, s.y), maxZoom - .5);
@@ -1737,7 +1801,7 @@ function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNe
 function drawRouteLine() {  // from you (when tracked) through the stops up to the next teleport
   if (!routeData) return;
   const { stops, next } = routeData, s = stops[next];
-  const rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !gone(o.id)).map(o => ll(o.x, o.y)) : [];
+  const rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !over(o)).map(o => ll(o.x, o.y)) : [];
   if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng(), ...routeData.door ? [ll(routeData.door.x, routeData.door.y)] : []);  // to the waypoint you teleport
   routeLayer.edge.setLatLngs(rest); routeLayer.line.setLatLngs(rest);
 }
@@ -1763,14 +1827,17 @@ function fillGuide() {  // the whole map, then each nation and its regions, with
   sel.replaceChildren(opt(t("guide.wholeMap"), "|*"), ...groups.values());
   sel.value = n.has(keep) ? keep : "|*";
   $("guideGo").disabled = !n.get(sel.value);
+  const farm = $("routeArea"), was = farm.value || cfg.farmArea;
+  farm.replaceChildren(new Option(t("guide.wholeMap"), ""), ...[...groups.keys()].map(area => new Option(area, area)));
+  farm.value = groups.has(was) ? was : ""; farm.hidden = groups.size < 2;
   for (const c of document.querySelectorAll("[data-guide]")) c.setAttribute("aria-pressed", String(c.dataset.guide ? guideCats.includes(c.dataset.guide) : !guideCats.length));
 }
-function guideNone() { $("guideGo").removeAttribute("aria-busy"); toast(t("guide.none")); }
+const routeBusy = id => { for (const b of ["guideGo", "routeGo"]) b === id ? $(b).setAttribute("aria-busy", "true") : $(b).removeAttribute("aria-busy"); };
+function guideNone() { routeBusy(); toast(t("guide.none")); }
 const DIRS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 let guideKey = "";
 function updateGuide() {  // with every fix; the text only when it changes
-  const r = routeData && routeData.guide ? routeData : null, s = r && r.stops[r.next];
-  $("guideGo").removeAttribute("aria-busy");
+  const r = routeData, s = r && r.stops[r.next];
   if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
@@ -1780,15 +1847,17 @@ function updateGuide() {  // with every fix; the text only when it changes
   if (key === guideKey) return;
   guideKey = key;
   $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
-  $("guideTitle").textContent = t("guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
+  $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : "guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
-    : iso([s.waypoint && s.place, way, t("guide.stop", { type: pin.type, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
-  $("guideGot").hidden = $("guideSkip").hidden = !s || s.waypoint; $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
+    : iso([s.waypoint && s.place, way, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
+  $("guideGot").hidden = !s || s.waypoint || r.farm; $("guideSkip").hidden = !s || s.waypoint && !r.farm;
+  $("guideSkip").textContent = t(s && s.waypoint ? "guide.skipPlace" : "skip.one");  // farming: a waypoint you don't have
+  $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
 }
 function fillSteps() {  // every walk still to come, the current one with its stops
   const r = routeData, box = $("guideSteps");
-  if (!r || !r.guide || box.hidden) return;
+  if (!r || box.hidden) return;
   const cur = r.stops[r.next], rows = [];
   if (!cur) { box.hidden = true; $("guideStepsBtn").setAttribute("aria-expanded", "false"); return; }
   const row = (cls, num, text, s) => {
@@ -1797,20 +1866,16 @@ function fillSteps() {  // every walk still to come, the current one with its st
     b.addEventListener("click", () => showStop(s)); li.append(b); rows.push(li);
   };
   const size = new Map();
-  for (const s of r.stops) if (!s.waypoint && !gone(s.id)) size.set(s.walk, (size.get(s.walk) || 0) + 1);
+  for (const s of r.stops) if (!s.waypoint && !over(s)) size.set(s.walk, (size.get(s.walk) || 0) + 1);
   r.stops.forEach((s, k) => {
     if (s.walk < cur.walk || k < r.next && !s.waypoint) return;
     if (s.waypoint && size.has(s.walk)) row("way" + (k < r.next ? " past" : ""), "", t("guide.walk", { place: s.place || r.name, n: size.get(s.walk) }), s);
-    else if (!s.waypoint && s.walk === cur.walk && !gone(s.id)) row("", s.n, iso(s.type + (s.ug ? " · " + t("underground") : "")), s);
+    else if (!s.waypoint && s.walk === cur.walk && !over(s)) row("", s.n, iso((s.type || r.name) + (s.ug ? " · " + t("underground") : "")), s);
   });
   box.replaceChildren(...rows);
 }
 function showStop(s) { guideFollow = false; setFollow(false); centerOn(ll(s.x, s.y), Math.max(map.getZoom(), maxZoom - .5)); }
-function routeFailed() { $("routeInfo").textContent = t("route.failed"); }
-function viewCentre() {  // middle of the part of the map the panel doesn't cover, in map px
-  const size = map.getSize(), x = rtl() ? (size.x - panelW()) / 2 : (panelW() + size.x) / 2;
-  return map.project(map.containerPointToLatLng([x, size.y / 2]), maxZoom);
-}
+function routeFailed() { routeBusy(); $("routeInfo").textContent = t("route.failed"); if (picked("items").length) toast(t("route.failed")); }
 
 // ---------- panel ----------
 function setStatus(state, sub) {
@@ -1900,6 +1965,7 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   rarities = picked("rarity"); diffs = picked("diff");
+  markGrid($("items"), itemOn); $("itemsOff").hidden = !picked("items").length; $("itemsOn").textContent = picked("items").length ? fmt(picked("items").length) : "";
   const on = [];
   for (const el of document.querySelectorAll("[data-v]")) {
     const yes = picked(el.parentElement.dataset.pick).includes(el.dataset.v); el.setAttribute("aria-pressed", yes);
@@ -2254,26 +2320,23 @@ for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener(
   const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();
 });
 $("guideGo").addEventListener("click", () => {
-  $("guideGo").setAttribute("aria-busy", "true"); bridge.startGuide(JSON.stringify({ ...guideArea(), cats: guideCats.length ? guideCats : CATS }));
+  routeBusy("guideGo"); bridge.startGuide(JSON.stringify({ ...guideArea(), cats: guideCats.length ? guideCats : CATS }));
 });
 const guideStop = () => routeData.stops[routeData.next];
 $("guideEnd").addEventListener("click", () => bridge.clearRoute());
 $("guideGot").addEventListener("click", () => bridge.claim(guideStop().id));
-$("guideSkip").addEventListener("click", () => bridge.setSkipped(guideStop().id, true));
+$("guideSkip").addEventListener("click", () => routeData.farm ? bridge.skipStop() : bridge.setSkipped(guideStop().id, true));
 $("guideShow").addEventListener("click", () => showStop(guideStop()));
 $("guideStepsBtn").addEventListener("click", () => {
   const open = $("guideSteps").hidden; $("guideSteps").hidden = !open; $("guideStepsBtn").setAttribute("aria-expanded", String(open)); fillSteps();
 });
+$("itemSearch").addEventListener("input", fillItems);
+$("itemGroup").addEventListener("change", fillItems);
+$("itemsOff").addEventListener("click", () => setItems(""));
 $("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
 $("charOff").addEventListener("click", () => { pickCharacter(""); $("routeChar").focus(); });
 $("routeSearch").addEventListener("input", () => fillRouteItems());
-$("routeItem").addEventListener("change", () => { $("routeGo").disabled = !$("routeItem").value; });
-$("routeGo").addEventListener("click", () => {
-  if (!$("routeItem").value) return;
-  const c = viewCentre(); $("routeInfo").textContent = t("route.planning");
-  bridge.showRoute(+$("routeItem").value, c.x, c.y);
-});
-$("routeClear").addEventListener("click", () => bridge.clearRoute());
+$("routeGo").addEventListener("click", () => { farmInfo(); routeBusy("routeGo"); bridge.farmItem(farmId, $("routeArea").value); });
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());
 $("export").addEventListener("click", () => bridge.exportClaims());

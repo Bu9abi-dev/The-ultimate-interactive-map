@@ -60,8 +60,23 @@
     "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
   },
   {
+    "en": ["Pick what's on the map", "It starts with chests, oculi and puzzles. Everything else is off until you switch it on: enemies, flowers, ores and more are under Show, each with its picture."],
+    "ar": ["اختر ما يظهر على الخريطة", "تبدأ الخريطة بالصناديق وOculi والألغاز. وكل ما عدا ذلك مخفي حتى تختاره: الأعداء والأزهار والخامات وغيرها تحت «إظهار»، ولكل منها صورته."],
+    "de": ["Du bestimmst, was die Karte zeigt", "Am Anfang sind es Truhen, Oculi und Rätsel. Alles andere ist aus, bis du es einschaltest: Gegner, Blumen, Erze und mehr sind unter „Anzeigen“, jeweils mit Bild."]
+  },
+  {
+    "en": ["Farming routes for any item", "Under Farm an item, pick crystal cores, a flower, an ore or an enemy, and a nation. It leads you like the guided route, the places with the most first."],
+    "ar": ["مسارات تجميع لأي عنصر", "ضمن «تجميع عنصر» اختر Crystal Core أو زهرة أو خامة أو عدوًا، ثم اختر الأمة. يقودك كالمسار الموجَّه، والأماكن الأغنى أولًا."],
+    "de": ["Farm-Routen für jeden Gegenstand", "Unter „Gegenstand farmen“ wählst du Kristallkerne, eine Blume, ein Erz oder einen Gegner und die Nation. Es führt dich wie die geführte Route, die ergiebigsten Orte zuerst."]
+  },
+  {
     "en": ["Lighter on your PC", "Following you in the game takes far less processor time and memory than before, and the app is ready sooner after you open it. The first start after this update prepares the map once more, which takes a moment."],
     "ar": ["أخف على جهازك", "تتبُّع موقعك في اللعبة يستهلك الآن أقل بكثير من المعالج والذاكرة، والتطبيق يصبح جاهزًا أسرع بعد فتحه. عند أول تشغيل بعد هذا التحديث تُجهَّز الخريطة مرة أخرى، ويستغرق ذلك لحظات."],
     "de": ["Schont deinen PC", "Dich im Spiel zu verfolgen braucht viel weniger Prozessorzeit und Speicher als bisher, und die App ist nach dem Öffnen schneller bereit. Beim ersten Start nach diesem Update wird die Karte einmal neu vorbereitet, das dauert einen Moment."]
+  },
+  {
+    "en": ["It finds you underground", "In caves, palaces and tunnels the app now follows you too, and the map above goes dim like in the game, so you see the level you're on. Guided routes lead you in through the right entrance."],
+    "ar": ["يجدك تحت الأرض", "يتتبعك التطبيق الآن في الكهوف والقصور والأنفاق أيضًا، وتخفت الخريطة من حولها كما في اللعبة، فترى الطابق الذي أنت فيه. والمسارات الموجَّهة تقودك إلى المدخل الصحيح."],
+    "de": ["Findet dich auch unter der Erde", "In Höhlen, Palästen und Tunneln folgt dir die App jetzt auch. Die Karte darüber wird dunkel wie im Spiel, sodass du die Ebene siehst, auf der du bist. Geführte Routen bringen dich durch den richtigen Eingang hinein."]
   }
 ]

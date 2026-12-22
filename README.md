@@ -58,14 +58,15 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
 - **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. It works on your phone too. In *Experimental* mode the path and the teleport cue are also on the in-game minimap (F10) and the pop-out map. The line is straight: it doesn't know cliffs, walls, or which waypoints you have unlocked. Rarity and difficulty filters count here too.
-- **Filters**: show or hide chests, oculi and everything else, hide what you've already claimed, and narrow it down to chest kinds (Common to Luxurious) or HoYoLAB's difficulty rating.
+- **Underground**: the app finds you in caves, palaces and tunnels too. The surface goes dim, like in the game, and the floor you're on stands out with its name. Nearby and auto-collect then only count things on your floor, and routes go through the cave's entrance or the passage to the right level first. Entrances come from HoYoLAB; where it lists none, the line goes straight.
+- **Filters**: the map starts with chests, oculi and puzzles. Everything else is up to you: enemies, flowers, ores, wood, fish, animals, waypoints and more, each picked from a list of pictures and shown on the map as its picture. Hide what you've already claimed, and narrow it down to chest kinds (Common to Luxurious) or HoYoLAB's difficulty rating.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
 - **Import from HoYoLAB** without signing in to this app: HoYoLAB shows the list of points you marked as found in your own browser, you copy it, and the app reads the clipboard. It shows what it found before it claims anything, and *Take them out again* undoes the import later without touching your own claims.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched in *Settings*.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental*).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
-- **Farming routes**: pick a local specialty, material, ore or enemy and get a walking route through its nearest spots, on the map and on the in-game minimap. None near you? The route starts at the closest ones, so you can teleport there.
+- **Farm an item**: pick anything that grows back (crystal cores, a local specialty, a material, an ore or an enemy) and a nation or the whole map. It works like the guided route, through every spot of that item, and the places with the most for the time come first, so stop when you have enough. There's nothing to claim: a spot is ticked off once you've been there and walk on. No waypoint there yet? Skip that place.
 - **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
@@ -151,12 +152,13 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 ## How tracking works
 
-`ultimap/tracker.py`: crop the minimap (1080p rect `59,15,218,218`, scaled by window height), mask out the player arrow, then SIFT-match it:
+`ultimap/tracker.py`: crop the minimap (1080p rect `59,15,218,218`, scaled by window height) and mask out the player arrow.
 
-- **Local**: against the indexed features around your last position (and the map image itself when those match poorly). Used every frame.
-- **Global**: against precomputed features of the whole map. Used for the first fix and after teleports.
+- **While you walk**: the minimap is laid over the map art around your last position, and the best fitting place is where you are now. This compares the whole picture, so it also works where there is little to recognise.
+- **Lost**: SIFT features against the indexed ones around your last position, then a wider look at each of the minimap's zooms (the game shows a half of the usual area in some palaces and a third of it in Mondstadt's city), then features against the whole map. A match only counts if the minimap also looks like that place.
+- **Underground**: the game draws your floor's own art over a dimmed surface. The app builds the same picture for every floor around you from HoYoLAB's floor images, and the one that looks most like your minimap is the floor you're on. With no last position it searches small pictures of all floors.
 
-RANSAC fits a similarity transform; the minimap centre mapped through it is your position.
+`ultimap/gate.py` notices menus over the minimap (its "N" is gone) and only believes a jump across the map once it repeats.
 
 ## How the phone map works
 
