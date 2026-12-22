@@ -460,5 +460,8 @@
   "phone.done": "Fertig",
   "phone.lost": "Die App auf deinem PC ist nicht erreichbar. Neuer Versuch… Falls sie läuft, scanne den Code noch einmal.",
   "phone.awake": "Tippen, damit der Bildschirm an bleibt",
-  "phone.panel": "Karte größer oder kleiner"
+  "phone.panel": "Karte größer oder kleiner",
+  "phone.routes": "Routen",
+  "phone.filters": "Filter",
+  "phone.full": "Vollbild"
 }

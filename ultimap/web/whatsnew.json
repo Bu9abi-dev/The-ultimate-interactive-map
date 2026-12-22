@@ -53,5 +53,10 @@
     "en": ["A tour of the app", "It points at each part and says how to use it. It starts by itself once; to see it again, press Show me around at the bottom of the panel."],
     "ar": ["جولة في التطبيق", "تشير إلى كل جزء وتشرح طريقة استخدامه. تبدأ تلقائيًا مرة واحدة، ولمشاهدتها مجددًا اضغط «جولة في التطبيق» أسفل اللوحة."],
     "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."]
+  },
+  {
+    "en": ["A better map on your phone", "Nearby, Routes and Filters are tabs now. Drag the sheet up for more list or down for more map, and tap any pin to see its photo large."],
+    "ar": ["خريطة أفضل على هاتفك", "أصبحت «بالقرب منك» و«المسارات» و«التصفية» علامات تبويب. اسحب اللوحة للأعلى لقائمة أكبر أو للأسفل لخريطة أكبر، والمس أي علامة لترى صورتها كبيرة."],
+    "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
   }
 ]

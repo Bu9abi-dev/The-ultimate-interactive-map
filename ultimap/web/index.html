@@ -521,7 +521,7 @@
     <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
 
-  <section id="nearBox" data-in="map" data-phone hidden>
+  <section id="nearBox" data-in="map" data-phone="near" hidden>
     <p class="label" data-i18n="nearby.label">Nearby</p>
     <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
     <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
@@ -554,7 +554,7 @@
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
-  <section data-in="map" data-phone>
+  <section data-in="map" data-phone="routes">
     <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
     <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
@@ -577,7 +577,7 @@
     </div>
   </section>
 
-  <section data-in="map" data-phone>
+  <section data-in="map" data-phone="routes">
     <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
     <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
@@ -664,7 +664,7 @@
     <button class="link" id="backup"></button>
   </section>
 
-  <section data-in="map" data-phone>
+  <section data-in="map" data-phone="show">
     <p class="label" id="showLabel" data-i18n="show.label">Show</p>
     <div class="chips" role="group" aria-labelledby="showLabel">
       <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
@@ -696,7 +696,7 @@
     <button class="link" id="unskip" hidden></button>
   </section>
 
-  <div class="foot" data-phone>
+  <div class="foot" data-phone="show">
     <div class="row" id="keys" style="flex-wrap:wrap"><span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span></div>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
     <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
@@ -1328,13 +1328,13 @@ function popup(m) {
   div.dataset.id = m.id; div.append(b);
   if (m.item) return div;  // respawns: nothing to claim, no hint
   if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
-  div.append(info, btn);
+  const acts = document.createElement("div"); acts.className = "acts"; acts.append(btn); div.append(info, acts);
   if (!claimed.has(m.id)) {
     const off = skipped.has(m.id), skip = document.createElement("button"); skip.className = "alt";
     skip.textContent = t(off ? "skip.undo" : "skip.one"); skip.title = off ? "" : t("skip.hint");
     skip.addEventListener("click", () => { bridge.setSkipped(m.id, !off); map.closePopup(); });
     if (off) { const s = document.createElement("span"); s.className = "skipped"; s.textContent = t("skip.is"); info.before(s); }
-    div.append(skip);
+    acts.append(skip);
   }
   popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
   bridge.pointInfo(m.id);
@@ -1458,7 +1458,7 @@ function fillNear(id) {
 }
 function hideNear() { nearHidden = new Set(closeIds); drawNear(); }
 new ResizeObserver(() => {  // you glide to the middle of what's left of the map
-  const n = $("near"); nearH = n.hidden || window.PHONE ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
+  const n = $("near"); if (!window.PHONE) nearH = n.hidden ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
   if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }).observe($("near"));
 new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));
@@ -1515,7 +1515,7 @@ function setPlayer(x, y, hd) {
     w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
   }
   drawRoute(); drawRouteLine(); updateGuide();
-  if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
+  if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom + (window.PHONE ? .75 : 0), { animate: true }); }  // zoom in on you once; closer where fewer pins fit
   if (!cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }
 const layerPt = (x, y) => map.project(ll(x, y), map.getZoom()).subtract(map.getPixelOrigin());  // latLngToLayerPoint, unrounded

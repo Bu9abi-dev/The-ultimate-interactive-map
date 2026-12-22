@@ -460,5 +460,8 @@
   "phone.done": "Done",
   "phone.lost": "Can't reach the app on your PC. Trying again… If it's running, scan the code again.",
   "phone.awake": "Tap to keep the screen on",
-  "phone.panel": "Bigger or smaller map"
+  "phone.panel": "Bigger or smaller map",
+  "phone.routes": "Routes",
+  "phone.filters": "Filters",
+  "phone.full": "Full screen"
 }

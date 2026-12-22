@@ -40,6 +40,8 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - The phone and the PC must be on the same home network. The first time, Windows may ask whether to allow the app: allow it on *private* networks.
 - The link holds a private code, so other people on your Wi-Fi can't open the map without it. *Make a new code* locks out phones that have the old link. The connection is plain `http`, so use it on a network you trust.
 - The phone's screen stays on while the map is open (on an iPhone, after your first tap). Scan once: the open tab reconnects by itself when the app restarts.
+- Drag the sheet under the map up or down for more list or more map. Tap a pin to see its photo and instructions.
+- To get rid of the browser's bars: on Android tap the full-screen button, on an iPhone add the page to the home screen (*Share* > *Add to Home Screen*) and open it from there.
 
 ### Features
 
