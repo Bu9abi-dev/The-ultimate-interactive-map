@@ -1,12 +1,15 @@
+import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import pytest
-from PySide6.QtCore import QSettings
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import pytest  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from ultimap.app import MODES, SIZES, MainWindow, upgrade_modes
+from ultimap.app import MODES, SIZES, THEMES, MainWindow, upgrade_modes  # noqa: E402
 
 ON = {"explore": True, "gamePhoto": True, "overlay": True, "path": True, "popout": True}
 HTML = (Path(__file__).resolve().parents[1] / "ultimap" / "web" / "index.html").read_text(encoding="utf-8")
@@ -118,3 +121,33 @@ def test_nothing_is_right_here_while_the_position_may_be_old():
     assert w.nearby == w.closest == [] and w.js.call_args.args == ("setNearby", [], [], True)
     w.update_nearby()  # something else changed while the menu is open: still nothing
     assert w.closest == []
+
+
+def test_dark_mode_is_a_choice_or_what_windows_says():
+    hints = (QApplication.instance() or QApplication([])).styleHints()
+    win = SimpleNamespace(opts={"theme": "dark"}, sent=[])
+    win.js = lambda *call: win.sent.append(call)
+    try:
+        MainWindow.apply_theme(win)
+        assert win.opts["dark"]
+        win.opts["theme"] = "light"
+        MainWindow.apply_theme(win)
+        assert not win.opts["dark"]
+        MainWindow.windows_theme_changed(win, Qt.ColorScheme.Dark)  # Windows went dark: Light stays light
+        assert not win.opts["dark"] and not win.sent
+        win.opts["theme"] = "system"
+        MainWindow.apply_theme(win)
+        assert win.opts["dark"] == (hints.colorScheme() == Qt.ColorScheme.Dark)
+        win.opts["dark"] = False
+        MainWindow.windows_theme_changed(win, Qt.ColorScheme.Dark)
+        assert win.opts["dark"] and win.sent == [("setOpts", win.opts)]
+    finally:
+        hints.setColorScheme(Qt.ColorScheme.Unknown)
+
+
+def test_dark_mode_has_every_surface_and_text_colour():
+    light, dark = (set(re.findall(r"--([\w-]+):", block)) for block in re.findall(r"\n  :root(?:\[data-theme=dark\])? \{\n(.*?)\n  \}", HTML, re.S))
+    assert dark < light, "the dark block only gives other values to the light one's names"
+    assert {"surface", "raised", "fill", "fill-hi", "fill-top", "hover", "line", "line-hi", "fg", "muted", "dim", "ink", "on-ink", "accent",
+            "teal", "on-teal", "red", "green", "amber", "shade", "shadow"} <= dark
+    assert set(re.findall(r'name="theme" value="(\w+)"', HTML)) == set(THEMES)

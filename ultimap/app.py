@@ -60,6 +60,7 @@ CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> what draws over the game in it. "safe" (the default): nothing. "custom": those of these that are switched on.
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "path"),
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
+THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
 SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
@@ -1475,7 +1476,8 @@ class MainWindow(QMainWindow):
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         upgrade_modes(self.settings)
         mode = self.settings.value("mode", "safe")
-        self.opts = {"mode": mode if mode in MODES else "safe",
+        theme = self.settings.value("theme", "system")
+        self.opts = {"mode": mode if mode in MODES else "safe", "theme": theme if theme in THEMES else "system",
                      "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "path": flag("path"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
@@ -1490,6 +1492,7 @@ class MainWindow(QMainWindow):
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c, "false" if c == "other" else "true") for c in CATS}}
+        self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
@@ -1561,7 +1564,11 @@ class MainWindow(QMainWindow):
         ch.registerObject("bridge", self.bridge)
         self.view.page().setWebChannel(ch)
         self.install_i18n()
-        self.view.load(QUrl.fromLocalFile(str(HERE / "web" / "index.html")))
+        url = QUrl.fromLocalFile(str(HERE / "web" / "index.html"))
+        if self.opts["dark"]:
+            url.setQuery("dark")  # the page reads it before its first paint
+        self.view.load(url)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(self.windows_theme_changed)
         self.setCentralWidget(self.view)
 
         self.recording = False  # the panel is waiting for a new hotkey: pressing one shouldn't also do its action
@@ -2481,8 +2488,20 @@ class MainWindow(QMainWindow):
         self.js("setRoute", None)
         self.update_nearby()
 
+    def apply_theme(self):
+        """opts["dark"]: what the Appearance choice comes to. Qt's own parts, such as the title bar, go along."""
+        hints, choice = QGuiApplication.styleHints(), self.opts["theme"]
+        hints.setColorScheme({"light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}.get(choice, Qt.ColorScheme.Unknown))
+        self.opts["dark"] = choice == "dark" or choice == "system" and hints.colorScheme() == Qt.ColorScheme.Dark
+
+    def windows_theme_changed(self, scheme):
+        dark = scheme == Qt.ColorScheme.Dark
+        if self.opts["theme"] == "system" and dark != self.opts["dark"]:
+            self.opts["dark"] = dark
+            self.js("setOpts", self.opts)
+
     def set_option(self, key, value):
-        if key == "mode" and value not in MODES:
+        if key == "mode" and value not in MODES or key == "theme" and value not in THEMES or key == "dark":  # dark is worked out, never set
             return
         if self.opts["mode"] != "custom" and (key in MODES["custom"] or (key, value) == ("mode", "custom") and not self.settings.contains("explore")):
             # a hotkey, or Custom for the first time: your own choice starts from what is drawn now
@@ -2491,8 +2510,10 @@ class MainWindow(QMainWindow):
             for k, on in was.items():
                 self.settings.setValue(k, "true" if on else "false")
             self.settings.setValue("mode", "custom")
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff", "items") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
+        if key == "theme":
+            self.apply_theme()
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()

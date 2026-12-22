@@ -115,6 +115,11 @@
     "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
   },
   {
+    "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
+    "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
+    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
+  },
+  {
     "en": ["Choose what shows over the game", "The new Custom overlay mode in Settings has a switch for each part: badge, photo, minimap icons, route path and pop-out map. So you can have the route path without the icons."],
     "ar": ["اختر ما يظهر فوق اللعبة", "وضع «مخصّص» الجديد في «الإعدادات» فيه مفتاح لكل جزء: الشارة والصورة وأيقونات الخريطة المصغّرة ومسار الطريق والخريطة المنبثقة. فيمكنك إظهار مسار الطريق من دون الأيقونات."],
     "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]

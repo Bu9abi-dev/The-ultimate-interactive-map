@@ -144,3 +144,10 @@ def test_a_phone_that_joins_gets_the_photo_of_what_is_next_to_you():
                         info=SimpleNamespace(want=wanted.append))
     MainWindow.on_phone_joined(w, "events")
     assert joined == ["events"] and wanted == ["hoyolab-1"]
+
+
+def test_page_starts_in_the_pc_look(served):
+    s, get = served
+    assert b"<html data-theme" not in get(f"/{CODE}/")[2]
+    s.send("init", ({"opts": {"dark": True}},))
+    assert b'<html data-theme="dark" lang=' in get(f"/{CODE}/")[2]
