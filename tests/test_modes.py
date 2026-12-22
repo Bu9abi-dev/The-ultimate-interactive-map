@@ -35,3 +35,11 @@ def test_size_sliders_follow_their_widget_and_start_in_range():
     for size, key in {"badgeSize": "explore", "photoSize": "gamePhoto", "iconSize": "overlay"}.items():
         modes = re.search(rf'data-modes="([\w ]+)">\s*<label for="{size}"', HTML).group(1)
         assert set(modes.split()) == {m for m, allowed in MODES.items() if key in allowed}, size
+
+
+def test_a_picked_character_comes_before_the_items_you_switched_on():
+    win = SimpleNamespace(characters=[{"id": "amber", "needs": [33, 55, 999]}], character="", opts={"items": "59 35 1000 x"},
+                          route_items={33: {}, 35: {}, 55: {}, 59: {}})
+    assert MainWindow.needs(win) == [59, 35]  # only what this map has
+    win.character = "amber"
+    assert MainWindow.needs(win) == [33, 55]

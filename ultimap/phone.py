@@ -40,7 +40,7 @@ CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str,
          "setOption": (str, str), "setCharacter": (str,), "showRoute": (int, float, float), "startGuide": (str,),
          "clearRoute": (), "findMe": (), "relocate": (float, float)}
 MARKER_CALLS = ("toggleClaim", "claim", "setSkipped", "pointInfo")  # their first argument must be a pin on this map
-OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "floors", "rarity", "diff")
+OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "floors", "rarity", "diff", "items")
 FILE = re.compile(r"(?:[a-z0-9_-][a-z0-9_.-]*/)*[a-z0-9_-][a-z0-9_.-]*\.(?:js|css|mp4|png|jpe?g|webp)", re.I)  # no "..", no drive letters
 
 
