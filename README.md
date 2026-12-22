@@ -1,4 +1,6 @@
-# The Ultimate Interactive Map
+# Catlas
+
+<img src="tools/logo.svg" width="96" alt="The Catlas logo: a cat folded out of a paper map">
 
 **A Genshin Impact map that follows you: it reads your minimap and shows the chests, oculi and puzzles around you, so you can tick them off without alt-tabbing.**
 
@@ -92,8 +94,8 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
-3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
-4. Start **Ultimate Map** from the Start menu. The first page says what the app reads and what it never does; meanwhile the HoYoLAB map downloads by itself (a few minutes, with a progress bar), then the app indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
+3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Catlas`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
+4. Start **Catlas** from the Start menu (until December 2026 it was called Ultimate Map). The first page says what the app reads and what it never does; meanwhile the HoYoLAB map downloads by itself (a few minutes, with a progress bar), then the app indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
 
 **Updates:** when a new version is out, the app says so at the next start, or when you press *Check for updates* at the top of the panel. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it and opens the new version, which shows what's new. Your claims and settings stay. The portable zip can't replace itself, so it links to the Releases page instead.
 
@@ -185,7 +187,7 @@ Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` 
 
 Releases on GitHub are **not signed yet**. The plan is free signing through [SignPath Foundation](https://signpath.org/): [docs/SIGNING.md](docs/SIGNING.md).
 
-- **What gets signed:** only files that GitHub Actions built from this repository's `main` branch, with the product name *Ultimate Map* and the release's version in them.
+- **What gets signed:** only files that GitHub Actions built from this repository's `main` branch, with the product name *Catlas* and the release's version in them.
 - **Author, reviewer and approver:** [Bu9abi-dev](https://github.com/Bu9abi-dev). Every signing is approved by hand.
 - **Privacy:** [PRIVACY.md](PRIVACY.md).
 

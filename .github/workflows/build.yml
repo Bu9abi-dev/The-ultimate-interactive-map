@@ -121,7 +121,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}
-          name: Ultimate Map 0.1.${{ github.run_number }}
+          name: Catlas 0.1.${{ github.run_number }}
           make_latest: ${{ steps.newest.outputs.latest }}
           body_path: notes/body.md
           files: out/*

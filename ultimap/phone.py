@@ -258,7 +258,7 @@ QT_SCRIPT = '<script src="qrc:///qtwebchannel/qwebchannel.js"></script>'
 HEAD = '''<link rel="stylesheet" href="phone.css">
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<meta name="apple-mobile-web-app-title" content="Ultimate Map">
+<meta name="apple-mobile-web-app-title" content="Catlas">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 '''
