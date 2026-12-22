@@ -1,5 +1,8 @@
 # Code signing: SignPath Foundation
 
+This is the second step. The Microsoft Store version ([STORE.md](STORE.md)) comes first: it never shows the warning and
+works while the repo is private. SignPath is for the installer on GitHub Releases, once the repo is public.
+
 Releases are unsigned today, so Windows SmartScreen shows "Windows protected your PC" and some antivirus tools are
 more suspicious of the exe. Until that changes, every release publishes SHA256 checksums (`SHA256SUMS.txt` and the
 release notes) so people can check what they downloaded.

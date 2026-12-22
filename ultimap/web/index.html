@@ -147,6 +147,7 @@
   .fab.round { padding: 0; }
   .fab[hidden] { display: none; }
   body.picking .leaflet-container, body.picking .leaflet-interactive { cursor: crosshair !important; }
+  body.store .not-store, body:not(.store) .in-store { display: none !important; }  /* Microsoft Store build: signed and updated by the Store, can't restart as administrator */
   body.picking #pickSpot { border-color: var(--gold); color: var(--gold); }
   .leaflet-container.overpin { cursor: pointer; }
   .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .15s linear; }
@@ -439,12 +440,13 @@
   </div>
 
   <div class="notice" id="adminNotice" role="note" hidden>
-    <div class="top"><b data-i18n="admin.notice">Hotkeys work only when running as administrator</b>
+    <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys can't reach the app while you play</b>
       <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button></div>
-    <p data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
-    <div class="row"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
+    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel; each hotkey has one.</p>
+    <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
+    <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
   <div class="notice upd" id="updNotice" hidden>
     <div class="top" role="status"><b id="updText"></b>
@@ -851,7 +853,7 @@
     </div>
     <footer>
       <button class="ghost" id="errDiag" data-i18n="cap.diag">Save diagnostics</button>
-      <button class="ghost" id="errUpdate" data-i18n="err.update">Check for app update</button>
+      <button class="ghost not-store" id="errUpdate" data-i18n="err.update">Check for app update</button>
       <button class="primary" id="errRetry" data-i18n="loader.retry">Try again</button>
     </footer>
   </div>
@@ -887,20 +889,21 @@
         <ul>
           <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and every overlay mode does that. Safest draws nothing over the game. Medium and Experimental add the app's own separate windows on top.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
-          <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to, and GitHub to check for a new version. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
+          <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
+          <li class="not-store" data-i18n="about.github">It also asks GitHub once per start if a new version is out, unless you switch that off below, and downloads it when you press Update now.</li>
           <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
         </ul>
       </section>
-      <section>
+      <section class="not-store">
         <h3 data-i18n="update.title">Updates</h3>
         <label class="check"><input type="checkbox" data-opt="updates"><span data-i18n="update.auto">Check GitHub for a new version when the app starts. It sends nothing about you.</span></label>
         <div class="row"><button class="ghost" id="updCheck" data-i18n="update.check">Check now</button></div>
       </section>
-      <section>
+      <section class="not-store">
         <h3 data-i18n="about.adminTitle">Why administrator?</h3>
         <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. Without it, everything else still works and every hotkey has a button in the panel.</p>
       </section>
-      <section>
+      <section class="not-store">
         <h3 data-i18n="about.warnTitle">Why does Windows warn about it?</h3>
         <p data-i18n="about.warn">The app isn't code-signed yet and its publisher is new, so SmartScreen calls it unrecognised. Every release lists SHA256 checksums: in PowerShell, run Get-FileHash on the download and compare.</p>
       </section>
@@ -912,7 +915,7 @@
     </div>
     <footer>
       <button class="ghost" data-link="repo" data-i18n="about.repo">Source code</button>
-      <button class="ghost" data-link="releases" data-i18n="about.releases">Releases &amp; checksums</button>
+      <button class="ghost not-store" data-link="releases" data-i18n="about.releases">Releases &amp; checksums</button>
       <button class="primary" id="aboutClose" data-i18n="about.close">Close</button>
     </footer>
   </div>
@@ -1648,7 +1651,8 @@ function renderCap() {
   $("capErr").textContent = c.error || t("cap.noError"); $("capErr").classList.toggle("bad", !!c.error);
   $("capFixes").replaceChildren(...CAP_FIXES.map(k => {
     const li = document.createElement("li"), b = document.createElement("b"), d = document.createElement("span");
-    b.textContent = t("cap.fix." + k + ".t"); d.textContent = t("cap.fix." + k + ".d"); li.append(b, d); return li;
+    b.textContent = t("cap.fix." + k + ".t"); d.textContent = t("cap.fix." + k + ".d"); li.append(b, d);
+    if (k === "admin") li.className = "not-store"; return li;
   }));
 }
 function openCap() {
@@ -1903,6 +1907,7 @@ function setAbout(a) {
   last.about = a;
   $("aboutVersion").textContent = t("about.version", { v: a.version });
   $("adminNotice").hidden = !a.adminNotice;
+  document.body.classList.toggle("store", !!a.store);  // Store build: Windows trusts it, updates it and keeps it from elevating
 }
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $("about").hidden = false; $("aboutClose").focus(); }

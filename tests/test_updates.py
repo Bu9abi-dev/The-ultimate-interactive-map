@@ -6,7 +6,7 @@ import urllib.error
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from ultimap import app, importer
-from ultimap.app import newer
+from ultimap.app import from_store, newer
 
 
 def test_newer_release():
@@ -16,6 +16,10 @@ def test_newer_release():
     assert not newer("v0.1.9", "0.1.18")  # numbers, not text
     assert not newer("v0.1.20", "dev")  # from source: git pull, not the installer
     assert not newer("latest", "0.1.18")
+
+
+def test_not_the_store_build():
+    assert not from_store()  # python.exe has no package identity
 
 
 def test_error_kind():
