@@ -31,13 +31,13 @@ CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o or 1/l/i, in case someo
 # tests/test_phone.py makes sure every function is in one of them.
 STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFloors", "setOpts", "setRouteItems", "setSpots",
          "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby")
-EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteName", "regionRouteNone", "routeFailed",
+EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
 PC_ONLY = ("setAbout", "setCapInfo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
            "importFailed", "showSetup")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
-         "setOption": (str, str), "setCharacter": (str,), "showRoute": (int, float, float), "routeRegion": (str,),
+         "setOption": (str, str), "setCharacter": (str,), "showRoute": (int, float, float), "startGuide": (str,),
          "clearRoute": (), "findMe": (), "relocate": (float, float)}
 MARKER_CALLS = ("toggleClaim", "claim", "setSkipped", "pointInfo")  # their first argument must be a pin on this map
 OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "floors", "rarity", "diff")
