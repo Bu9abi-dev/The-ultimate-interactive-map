@@ -53,7 +53,8 @@
   .row { display: flex; gap: 8px; align-items: center; }
   select { flex: 1; min-width: 0; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer;
     background: rgba(255,255,255,.04); border: 1px solid var(--line); }
-  select option { background: #151824; }
+  select option { background: #151824; color: var(--fg); }
+  select optgroup { background: #151824; color: var(--gold); }  /* unset, the popup paints group names white on white */
   .icon-btn { width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
     border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
   .icon-btn:hover, select:hover { background: rgba(255,255,255,.08); border-color: var(--line-hi); }
@@ -1093,17 +1094,23 @@ function updateCount() {
   updateRegions();
 }
 
-// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
-function updateRegions() {
-  const sel = $("region"), keep = sel.value, by = new Map();
+// "area|region" -> its claimed/total, in patch order (by name until the pins carry "ord", see ensure_regions)
+function regionCounts() {
+  const by = new Map();
   for (const m of markers) {
     if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
+    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0, ord: m.ord };
     r.n++; r.c += claimed.has(m.id); by.set(k, r);
   }
+  return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
+}
+
+// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
+function updateRegions() {
+  const sel = $("region"), keep = sel.value, by = regionCounts();
   if (!by.size) return;
   const groups = new Map();
-  for (const [k, r] of [...by].sort()) {
+  for (const [k, r] of by) {
     const [area, region] = k.split("|");
     if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || t("regions.other"); groups.set(area, g); }
     const pct = Math.floor(100 * r.c / r.n);
@@ -1521,12 +1528,7 @@ function setupStep(i) {
   f.focus();
 }
 function buildRegionList() {
-  const by = new Map();  // same grouping as updateRegions
-  for (const m of markers) {
-    if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
-    r.n++; r.c += claimed.has(m.id); by.set(k, r);
-  }
+  const by = regionCounts();
   const box = $("setupRegions"), groups = new Map();
   if (!by.size) { const p = document.createElement("p"); p.textContent = t("setup.noRegions"); box.replaceChildren(p); return; }
   const check = (text, count) => {
@@ -1535,7 +1537,7 @@ function buildRegionList() {
     if (count) { const sm = document.createElement("small"); sm.textContent = count; l.append(sm); }
     return [l, c];
   };
-  for (const [k, r] of [...by].sort()) {
+  for (const [k, r] of by) {
     const [area, region] = k.split("|");
     if (!groups.has(area)) {
       const fs = document.createElement("fieldset"), lg = document.createElement("legend"), regs = document.createElement("div");
