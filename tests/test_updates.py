@@ -114,3 +114,43 @@ def test_window_methods_are_not_overwritten():
     assigned = set(re.findall(r"self\.(\w+)(?:: [^=\n]+)? = ", src))
     called = {n for n in re.findall(r"self\.(\w+)\(", src) if hasattr(app.MainWindow, n)}
     assert "close" in called and not assigned & called, assigned & called
+
+
+def test_a_press_on_check_for_updates_is_always_answered(monkeypatch):
+    from types import SimpleNamespace
+    said, asked = [], []
+
+    class Worker:
+        running = False
+
+        def __init__(self, manual):
+            self.manual, self.done = manual, SimpleNamespace(connect=lambda f: None)
+            asked.append(self)
+
+        def isRunning(self):
+            return self.running
+
+        def start(self):
+            self.running = True
+
+    monkeypatch.setattr(app, "UpdateWorker", Worker)
+    monkeypatch.setattr(app, "VERSION", "0.1.5")
+    monkeypatch.setattr(app, "installed", lambda: False)
+    w = SimpleNamespace(upd=None, js=lambda name, arg: said.append(arg["k"]) if name == "toast" else None)
+    w.show_update = lambda **change: app.MainWindow.show_update(w, **change)
+    w.on_update = lambda release: app.MainWindow.on_update(w, {"tag_name": release} if release else {}, asked[-1].manual)
+    check = lambda manual: app.MainWindow.check_updates(w, manual)
+
+    check(False)
+    w.on_update("v0.1.5")
+    assert said == []  # the check at the start keeps quiet
+    check(True)  # pressed while that one still runs
+    assert len(asked) == 1
+    for tag, answer in (("v0.1.5", "update.latest"), (None, "update.failed"), ("v0.1.6", "update.available")):
+        w.on_update(tag)
+        assert said.pop() == answer
+    assert said == ["update.checking"] and w.upd["v"] == "0.1.6"
+    asked[-1].running = False
+    w.upd["state"] = "loading"
+    check(True)  # pressed during the download
+    assert said[-1] == "update.loading" and len(asked) == 1
