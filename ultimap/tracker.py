@@ -72,6 +72,7 @@ STEP, NEAR = 8, 20  # map px: more than you walk between two frames, and more th
 WIDE = 182  # map px across the minimap, usually
 ZOOMS = 1, 1 / 2, 1 / 3  # the game shows less of the map in some places: half in a palace, a third in Mondstadt's city
 SMALL = 54  # the minimap is this wide in the small pictures of the floors
+ROUGH = 40  # and this wide when it is laid over the whole map (see search)
 DARK = 0.52  # brightness next to the map's own (see _by_light): 0.25 to 0.45 around a cave, 0.6 to 1.2 on the surface
 
 
@@ -80,6 +81,28 @@ def even(img: np.ndarray, s: float = 6) -> np.ndarray:
     d = img.astype(np.float32)
     d -= cv2.GaussianBlur(d, (0, 0), s)
     return d / (np.sqrt(cv2.GaussianBlur(d * d, (0, 0), s)) + 3)
+
+
+def icons(minimap_bgr: np.ndarray) -> np.ndarray:
+    """255 where an icon or a pin covers the minimap: white lines, the dark next to them and whatever they enclose.
+    Hardly anything on the map is that white (0.3% of Teyvat). Always 218 px wide, which is what the sizes here are for."""
+    mm = cv2.resize(minimap_bgr, (218, 218), interpolation=cv2.INTER_AREA)
+    lo, hi = mm.min(2), mm.max(2)
+    white = (lo > 200).astype(np.uint8)
+    dark = ((hi < 100) & (hi - lo < 40)).astype(np.uint8)
+    box = lambda n: np.ones((n, n), np.uint8)
+    m = cv2.morphologyEx(white | dark & cv2.dilate(white, box(9)), cv2.MORPH_CLOSE, box(5))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, box(3))
+    outlines, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(m, [o for o in outlines if max(cv2.boundingRect(o)[2:]) < 60], -1, 1, -1)
+    return cv2.dilate(m, box(5)) * 255
+
+
+def lay_over(view: np.ndarray, seen: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """How alike `seen` looks at every place in `view` (both from even()): 1 is the same, -1 where the map is empty."""
+    r, (h, w) = cv2.matchTemplate(view, seen, cv2.TM_CCOEFF_NORMED, mask=mask), seen.shape
+    drawn = cv2.boxFilter(view * view, -1, (w, h), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)[:r.shape[0], :r.shape[1]]
+    return np.where((drawn > 0.01) & np.isfinite(r), r, np.float32(-1))  # nothing drawn there: that divides by almost 0. Calm sea has 0.02
 
 
 def _peak(v) -> float:
@@ -100,6 +123,19 @@ def blend(floor: np.ndarray, alpha: np.ndarray, under: np.ndarray) -> np.ndarray
     return (floor * a + under * (1 - a)).astype(np.uint8)
 
 
+def _best(parts, seen, mask, k: float) -> list:
+    """Where `seen` fits best in each part (x0, y0, picture), two places each: [(score, x, y, map px across)], best first.
+    k: map px per px of the pictures."""
+    spots, half = [], seen.shape[0] / 2
+    for x0, y0, img in parts:
+        r = lay_over(img, seen, mask)
+        for _ in range(2):
+            _, top, _, (px, py) = cv2.minMaxLoc(r)
+            spots.append((top, x0 + (px + half) * k, y0 + (py + half) * k, 2 * half * k))
+            cv2.circle(r, (px, py), 4, -1, -1)
+    return sorted(spots, reverse=True)
+
+
 CELL = 256  # map px: the index is sorted into a grid of these, so the features around a spot are a few slices away
 RATIO = 0.75  # Lowe's test: a match counts when it is this much closer than the runner-up
 
@@ -113,9 +149,11 @@ class MinimapTracker:
         self._progress = progress or (lambda stage, frac: None)
         self.sift = cv2.SIFT_create()
         self.last: Fix | None = None
+        self._cover = None, None  # a minimap and its icons(), so they are looked for once a frame
         self.floor_seen, self._held = 0, 0  # what the last frames looked like, and how many: a new floor has to stay
         self._missed = 0  # frames in a row without a match
         self._rest = 0  # frames until _anywhere may run again
+        self._tries, self._wait, self._found = 0, 0, None  # for search(): how often it ran, frames until it may again, what it found
         self.floors = {f["id"]: f for f in floors}
         self._art = {}  # floor id -> (gray, alpha) in map px, only for floors you've been near
         self._small = None  # every floor as a small picture: [(x0, y0, picture)], made when first needed
@@ -216,6 +254,18 @@ class MinimapTracker:
                 del self._art[i]
         return out
 
+    def _bare(self, mm_bgr: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
+        """The minimap in gray, `size` px wide, with icons and pins painted over, and the mask of what to compare."""
+        if self._cover[0] is not mm_bgr:
+            self._cover = mm_bgr, icons(mm_bgr)
+        gray = cv2.resize(cv2.cvtColor(mm_bgr, cv2.COLOR_BGR2GRAY), (size, size), interpolation=cv2.INTER_AREA)
+        cover = cv2.resize(self._cover[1], (size, size), interpolation=cv2.INTER_AREA)
+        ring = VIEW_MASK if size == VIEW else cv2.resize(VIEW_MASK, (size, size), interpolation=cv2.INTER_NEAREST)
+        mask = np.where(cover, np.float32(0), ring)
+        if mask.sum() < 0.2 * ring.sum():  # too little left to tell a place by
+            return gray, ring
+        return cv2.inpaint(gray, cover, 2, cv2.INPAINT_TELEA), mask
+
     def _see(self, mm_bgr: np.ndarray, at: Fix, reach: float) -> tuple[Fix, float, float] | None:
         """Lays the minimap over the map around `at`, up to `reach` map px each way, once for the surface and once for
         each floor there. Returns the best place as a Fix, how alike it looks there (1: the same) and how alike the
@@ -230,7 +280,7 @@ class MinimapTracker:
         def cut(img, x0=0.0, y0=0.0):  # that part of a map-px image, as the minimap would show it
             return cv2.warpAffine(img, np.column_stack([turn, corner - (x0, y0)]), (w, w), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
 
-        small = cv2.resize(cv2.cvtColor(mm_bgr, cv2.COLOR_BGR2GRAY), (VIEW, VIEW), interpolation=cv2.INTER_AREA)
+        small, mask = self._bare(mm_bgr, VIEW)
         r = int(np.hypot(w, w) / 2 * k) + 2  # the piece of the map it can show, however it is turned
         x0, y0 = int(at.x) - r, int(at.y) - r
         seen, surface = even(small), cut(self._piece(x0, y0, 2 * r, 2 * r), x0, y0)
@@ -242,7 +292,7 @@ class MinimapTracker:
                 views[i] = blend(cut(art[0], f["x0"], f["y0"]), alpha, dimmed(surface)), alpha
         best = None
         for i, (view, alpha) in views.items():
-            r = np.nan_to_num(cv2.matchTemplate(even(view), seen, cv2.TM_CCOEFF_NORMED, mask=VIEW_MASK), nan=-1, posinf=-1, neginf=-1)
+            r = lay_over(even(view), seen, mask)
             _, top, _, (px, py) = cv2.minMaxLoc(r)
             score = top + 0.03 * (i == at.floor)  # don't flicker between two that look alike
             c = py + VIEW // 2, px + VIEW // 2
@@ -300,25 +350,60 @@ class MinimapTracker:
             return None
         if self._small is None:
             self._small = self._small_floors()
-        n, gray = mm_bgr.shape[0], cv2.cvtColor(mm_bgr, cv2.COLOR_BGR2GRAY)
+        spots = []
+        for size, best in (SMALL, 6), (SMALL // 2, 16):  # shortcut: no third zoom, too few pixels; add it if a cave turns out to use it
+            gray, mask = self._bare(mm_bgr, size)
+            spots += _best(self._small, even(gray, 3), mask, WIDE / SMALL)[:best]
+        fix = self._pick(mm_bgr, spots, 6)
+        self._rest = 0 if fix else 10
+        return fix
+
+    def search(self, mm_bgr) -> Fix | None:
+        """You from nothing, on the whole surface, by how it looks: for when locate() finds nothing. Cities are drawn
+        up to 3x closer than our map's art, with other details, and pins can hide most of the rest, so no features match.
+        Takes 1 to 3 s for one zoom, so it tries one per call and then waits longer and longer."""
+        if heading(mm_bgr) is None:  # no player arrow: a menu or a loading screen. The place after it may well be on the map
+            self._tries = self._wait = 0
+            return None
+        fix = self._found and self._look(mm_bgr, self._found, NEAR, 0.35)  # it has to repeat (TeleportGuard): no need to look everywhere again
+        self._found = None
+        if not fix:
+            self._wait -= 1
+            if self._wait > 0:
+                return None
+            zoom = ZOOMS[(2, 0, 1)[self._tries % 3]]  # cities first: the usual zoom had its chance with features
+            self._tries += 1
+            self._wait = min(self._tries // 3 * 10, 60)
+            fix = self._pick(mm_bgr, self._rough(mm_bgr, zoom), 2 * WIDE * zoom / ROUGH, 0.6, 0.15)
+        if fix:
+            self.last = self._found = fix = replace(fix, is_global=True)
+            self._missed = 0
+        return fix
+
+    def _rough(self, mm_bgr, zoom: float) -> list:
+        """The six spots (score, x, y, scale) on the surface that look most like the minimap does at that zoom."""
+        k = WIDE * zoom / ROUGH  # map px per px here
+        gray, mask = self._bare(mm_bgr, ROUGH)
+        s, step = 6 * ROUGH / VIEW, int(1024 * k)
+        size = step + int((ROUGH + 8) * k)  # so that a spot on a seam is whole in one of the parts
+
+        def parts():
+            for y0 in range(-ROUGH, self.shape[0], step):
+                for x0 in range(-ROUGH, self.shape[1], step):
+                    img = self._piece(x0, y0, size, size)
+                    if img[::8, ::8].std() > 3:  # else open sea
+                        yield x0, y0, even(cv2.resize(img, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA), s)
+        return _best(parts(), even(gray, s), mask, k)[:6]
+
+    def _pick(self, mm_bgr, spots, reach: float, least: float = 0.4, lead: float = 0.12) -> Fix | None:
+        """The spot that looks like the minimap up close too, if no other comes near it."""
         found = []
-        for size in (SMALL, SMALL // 2):  # shortcut: no third zoom, too few pixels; add it if a cave turns out to use it
-            seen = even(cv2.resize(gray, (size, size), interpolation=cv2.INTER_AREA), 3)
-            mask, k, spots = cv2.resize(VIEW_MASK, (size, size), interpolation=cv2.INTER_NEAREST), WIDE / SMALL, []
-            for x0, y0, img in self._small:
-                r = np.nan_to_num(cv2.matchTemplate(img, seen, cv2.TM_CCOEFF_NORMED, mask=mask), nan=-1, posinf=-1, neginf=-1)
-                for _ in range(2):
-                    _, top, _, (px, py) = cv2.minMaxLoc(r)
-                    spots.append((top, x0 + (px + size / 2) * k, y0 + (py + size / 2) * k))
-                    cv2.circle(r, (px, py), 4, -1, -1)
-            for _, x, y in sorted(spots, reverse=True)[:16 if size < SMALL else 6]:
-                fix, score, _ = self._see(mm_bgr, Fix(x, y, k * size / n, 0, True), 6)
-                found.append((score, replace(fix, is_global=True)))
-        score, fix = max(found, key=lambda f: f[0])
+        for _, x, y, wide in spots:
+            fix, score, _ = self._see(mm_bgr, Fix(x, y, wide / mm_bgr.shape[0], 0, True), reach)
+            found.append((score, replace(fix, is_global=True)))
+        score, fix = max(found, key=lambda f: f[0], default=(0, None))
         other = max((s for s, f in found if np.hypot(f.x - fix.x, f.y - fix.y) > 12), default=0)
-        ok = score >= 0.4 and score - other >= 0.12
-        self._rest = 0 if ok else 10
-        return fix if ok else None
+        return fix if score >= least and score - other >= lead else None
 
     def _sure(self, mm_bgr, fix: Fix | None) -> Fix | None:
         """A match of a few points can be chance: it must look like the place too. Also tells the floor."""
@@ -333,6 +418,7 @@ class MinimapTracker:
     def locate(self, minimap_bgr: np.ndarray, quick: bool = False) -> Fix | None:
         """Where you were a moment ago first, then further and further away. quick: only near the last position, for when
         a menu is probably in the way."""
+        self._cover = None, None
         last = self.last
         fix = None if last is None or self._missed else self._step(minimap_bgr, last)
         if not fix:
@@ -343,6 +429,7 @@ class MinimapTracker:
                     or feats and self._sure(minimap_bgr, self._global(feats)) or self._anywhere(minimap_bgr)
         self._missed = 0 if fix else self._missed + 1
         if fix:
+            self._tries = self._wait = 0
             new = last and last.inliers and fix.floor != last.floor and np.hypot(fix.x - last.x, fix.y - last.y) < 60
             self._held = self._held + 1 if new and fix.floor == self.floor_seen else 1
             self.floor_seen = fix.floor
@@ -352,14 +439,15 @@ class MinimapTracker:
         return fix or None
 
     def reset(self):
-        self.last, self._missed = None, 0
+        self.last, self._missed, self._found = None, 0, None
+        self._tries = self._wait = 0
 
     def relocate(self, x: float, y: float, scale: float | None = None):
         """Search around (x, y) next frame, e.g. a spot the user clicked on the map. Falls back to the
         whole map by itself when nothing matches there."""
         s = scale or (self.last.scale if self.last else 0.83)  # 0.83: usual map px per 1080p minimap px
         self.last = Fix(float(x), float(y), s, 0, False)
-        self._missed, self._rest = 10, 0  # a click is not that exact: look further around it
+        self._missed, self._rest, self._tries, self._wait = 10, 0, 0, 0  # a click is not that exact: look further around it
 
     def _solve(self, src_pts, dst_pts, mm_size) -> tuple[float, float, float, int, float] | None:
         if len(src_pts) < MIN_INLIERS:

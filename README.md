@@ -156,6 +156,8 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 - **While you walk**: the minimap is laid over the map art around your last position, and the best fitting place is where you are now. This compares the whole picture, so it also works where there is little to recognise.
 - **Lost**: SIFT features against the indexed ones around your last position, then a wider look at each of the minimap's zooms (the game shows a half of the usual area in some palaces and a third of it in Mondstadt's city), then features against the whole map. A match only counts if the minimap also looks like that place.
+- **Icons and pins** on the minimap (white lines and what they enclose) are painted over and left out of the comparison.
+- **Still lost**, with the player arrow visible: the picture is laid over the whole surface, one zoom at a time. That finds you in a city or under many pins, where features don't match. It takes 1 to 3 seconds per zoom on one core, so it runs less and less often while nothing is found. It expects the minimap to point north (*Lock direction*).
 - **Underground**: the game draws your floor's own art over a dimmed surface. The app builds the same picture for every floor around you from HoYoLAB's floor images, and the one that looks most like your minimap is the floor you're on. With no last position it searches small pictures of all floors.
 
 `ultimap/gate.py` notices menus over the minimap (its "N" is gone) and only believes a jump across the map once it repeats.
