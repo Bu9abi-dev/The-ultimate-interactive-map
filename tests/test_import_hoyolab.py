@@ -44,6 +44,25 @@ def test_point_info_parses_hint_and_photo(monkeypatch):
     assert "/v1/map/point/info?" in seen[0] and "point_id=1" in seen[0] and "lang=en-us" in seen[0]
 
 
+def test_point_info_takes_the_photo_from_any_language_but_the_hint_only_from_ones_you_read(monkeypatch):
+    from ultimap import importer
+    pages = {"de-de": {"content": "", "img": ""}, "en-us": {"content": "behind the door", "img": ""},
+             "zh-tw": {"content": "\u9580\u5f8c", "img": ""}, "ja-jp": {"content": "", "img": "ja.png"}}
+    asked = []
+
+    def fake_api(path, lang, **_):
+        asked.append(lang)
+        return {"info": pages[lang]}
+
+    monkeypatch.setattr(importer, "api", fake_api)
+    assert importer.point_info(1, lang="de-de") == {"content": "behind the door", "img": "ja.png"}
+    assert asked == ["de-de", "en-us", "zh-tw", "ja-jp"]  # stops at the first photo
+    pages["en-us"] = {"content": "", "img": "en.png"}
+    asked.clear()
+    assert importer.point_info(1) == {"content": "", "img": "en.png"}
+    assert asked == ["en-us"]  # the usual pin still costs one request
+
+
 def test_ensure_icons_fetches_only_missing(monkeypatch, tmp_path):
     import json
     from ultimap import importer

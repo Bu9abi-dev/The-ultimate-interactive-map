@@ -298,10 +298,22 @@ def ensure_floors(out: str, lang: str = "en-us", map_id: int = 2) -> int:
     return tagged + download_floors(out, floors)
 
 
+PHOTO_LANGS = ("zh-tw", "ja-jp", "zh-cn", "fr-fr")  # these have the photo for the 4% of pins without one in English
+
+
 def point_info(point_id: int, lang: str = "en-us", map_id: int = 2) -> dict:
-    """Where-exactly hint and photo for one pin: {"content": str, "img": url or ""}."""
-    info = api("/v1/map/point/info", map_id=map_id, app_sn="ys_obc", lang=lang, point_id=int(point_id)).get("info") or {}
-    return {"content": (info.get("content") or "").strip(), "img": info.get("img") or ""}
+    """Where-exactly hint and photo for one pin: {"content": str, "img": url or ""}. Players write them per language:
+    the hint falls back to English, the photo to any language."""
+    content = img = ""
+    for lg in dict.fromkeys((lang, "en-us", *PHOTO_LANGS)):
+        readable = lg in (lang, "en-us")
+        if img and (content or not readable):
+            break
+        info = api("/v1/map/point/info", map_id=map_id, app_sn="ys_obc", lang=lg, point_id=int(point_id)).get("info") or {}
+        img = img or info.get("img") or ""
+        if readable:
+            content = content or (info.get("content") or "").strip()
+    return {"content": content, "img": img}
 
 
 PUZZLES = "186"  # HoYoLAB's "Puzzle Chest" group: shrines, seelies, monuments, puzzles
