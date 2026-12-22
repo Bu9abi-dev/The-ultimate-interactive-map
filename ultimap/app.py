@@ -390,7 +390,8 @@ class RouteData(QObject):
     def _farm(self, map_id, item, area, pins, start, lang):
         spots = self._run(None, map_id, importer.route_points, (item["id"],), lang)
         if spots is not None:
-            spots = [{**s, "id": f"stop-{k}"} for k, s in enumerate(located(spots, pins)) if area in ("", s["area"])]
+            spots = [{**s, "id": f"stop-{k}"} for k, s in enumerate(located(spots, pins))]
+            spots = [s for s in spots if area in ("", s["area"])] or spots  # it doesn't grow there: go where it does
             self._guide(map_id, item["name"], spots, start, lang, item["id"])
 
     def _guide(self, map_id, name, left, start, lang, item=0):
