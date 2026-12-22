@@ -121,7 +121,7 @@
   "nearby.start": "Hier erscheint, was um dich herum ist.",
   "nearby.none": "Nichts Offenes in der Nähe.",
   "nearby.route": "Während einer Route stehen hier nur ihre Stopps.",
-  "nearby.stale": "Kommt wieder, sobald du gefunden bist.",
+  "nearby.stale": "Wo du zuletzt warst",
   "nearby.here": "Genau hier",
   "nearby.close": "Nah",
   "nearby.near": "In der Nähe",

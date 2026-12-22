@@ -2,6 +2,7 @@ import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt  # noqa: E402
@@ -93,3 +94,27 @@ def test_dark_mode_has_every_surface_and_text_colour():
     assert {"surface", "raised", "fill", "fill-hi", "fill-top", "hover", "line", "line-hi", "fg", "muted", "dim", "ink", "on-ink", "accent",
             "teal", "on-teal", "red", "green", "amber", "shade", "shadow"} <= dark
     assert set(re.findall(r'name="theme" value="(\w+)"', HTML)) == set(THEMES)
+
+
+def test_the_panel_stays_calm_while_you_walk():
+    """What the app sends ten times a second must not make the panel blink: see on_lost, set_state and update_nearby."""
+    from unittest.mock import MagicMock
+    now = 100.0
+    w = MagicMock(cap={"state": "searching", "fixAt": now, "shownAt": 0.0}, nearby=[], closest=[], asked=set(), title="", pos=(0, 0), floor=0, stale=False,
+                  opts={"radius": 40, "spot": "minimap"})
+    w.set_state = lambda *a: MainWindow.set_state(w, *a)
+    with patch("ultimap.app.time.monotonic", lambda: now):
+        for n in range(30, 40):  # the number of matches differs in every frame
+            w.set_state("tracking", {"k": "status.matches", "p": {"n": n}})
+        MainWindow.on_lost(w, False)  # one frame without a match
+        assert w.js.call_count == 1 and w.cap["state"] == "tracking"
+        now += 1.1
+        w.set_state("tracking", {"k": "status.matches", "p": {"n": 41}})
+        MainWindow.on_lost(w, False)
+        assert [c.args[1] for c in w.js.call_args_list] == ["tracking", "tracking", "searching"]
+    w.route_pin.return_value, w.shows = None, lambda key: False
+    pins = [{"id": i, "type": "Common Chest", "x": 0, "y": 0} for i in "ab"]
+    for a, b, first in ((50, 51, "a"), (51, 50, "a"), (50, 51, "a"), (56, 50, "b"), (50, 51, "b")):  # halfway between two of them
+        w.db.nearby_unclaimed.return_value = sorted(zip(pins, (a, b)), key=lambda n: n[1])
+        MainWindow.update_nearby(w)
+        assert w.nearby[0][0]["id"] == first
