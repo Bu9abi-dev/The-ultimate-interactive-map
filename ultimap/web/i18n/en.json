@@ -116,6 +116,7 @@
   "nearby.photoAlt": "Where the nearest one is",
   "nearby.start": "What's around you shows up here.",
   "nearby.none": "Nothing unclaimed nearby.",
+  "nearby.stale": "Shows again as soon as you're found.",
   "nearby.here": "Right here",
   "nearby.close": "Close",
   "nearby.near": "Nearby",

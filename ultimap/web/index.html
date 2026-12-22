@@ -1603,10 +1603,12 @@ function drawRoute() {
 }
 
 let nearKey = "";
-function setNearby(list, close) {
-  last.nearby = [list, close];
+let stale = false;  // paused or lost: you may be elsewhere by now
+function setNearby(list, close, old = false) {
+  last.nearby = [list, close, old];
+  if (old !== stale) { stale = old; updateGuide(); }
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
-  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, old, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
@@ -1614,7 +1616,7 @@ function setNearby(list, close) {
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
-  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("nearby.none"); ul.append(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(old ? "nearby.stale" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
     b.className = "go"; c.className = "claim";
@@ -1840,7 +1842,7 @@ function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
   if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
+  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
   const way = door && t(!deep ? "door.in" : s.ug ? "door.level" : "door.out");
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
   const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, cfg.keys.claim].join("|");

@@ -116,6 +116,7 @@
   "nearby.photoAlt": "مكان أقرب عنصر",
   "nearby.start": "يظهر هنا ما حولك.",
   "nearby.none": "لا شيء غير مُجمَّع بالقرب منك.",
+  "nearby.stale": "يظهر من جديد فور العثور عليك.",
   "nearby.here": "هنا تمامًا",
   "nearby.close": "قريب",
   "nearby.near": "في الجوار",

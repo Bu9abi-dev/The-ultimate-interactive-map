@@ -1464,6 +1464,7 @@ class MainWindow(QMainWindow):
         self.snap = (None, None)  # last minimap crop and whole frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
+        self.stale = False  # paused, or lost for a while: you may be elsewhere by now, so nothing is "right here"
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard or walkthrough showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
@@ -2048,6 +2049,13 @@ class MainWindow(QMainWindow):
 
     def on_lost(self, checking):
         self.set_state("searching", msg("status.checking" if checking else "status.looking"))
+        if self.cap["fixAt"] and time.monotonic() - self.cap["fixAt"] > 2:  # not for a frame or two
+            self.set_stale()
+
+    def set_stale(self):
+        if not self.stale:
+            self.stale = True
+            self.update_nearby()
 
     def on_paused(self):
         if self.cap["state"] != "paused":
@@ -2056,6 +2064,7 @@ class MainWindow(QMainWindow):
         self.badge.hide()
         self.overlay.hide()
         self.set_state("paused", msg("status.menuOpen"))
+        self.set_stale()
 
     def on_stats(self, st):
         self.cap["stats"] = st
@@ -2148,7 +2157,7 @@ class MainWindow(QMainWindow):
             return None
 
     def on_fix(self, x, y, scale, inliers, is_global, hd, floor=0):
-        self.pos, self.scale, self.heading = (x, y), scale, hd
+        self.pos, self.scale, self.heading, self.stale = (x, y), scale, hd, False
         if floor != self.floor:
             self.floor = floor
             self.auto.reset()  # leaving the level isn't walking away from a chest
@@ -2188,14 +2197,14 @@ class MainWindow(QMainWindow):
         if not self.pos:
             return
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())
-        stop = self.route_pin()
+        stop = None if self.stale else self.route_pin()
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
-        self.nearby = around[:4]
+        self.nearby = [] if self.stale else around[:4]
         self.closest = claimable([m["id"] for m in self.closest], self.nearby, self.opts["radius"], stop and stop[0]["id"])
         ids = [m["id"] for m in self.closest]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
-                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids)
+                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids, self.stale)
         want = {*ids, *(m["id"] for m, _ in self.nearby[:1])}  # photo + hint: what's next to you, and the nearest thing
         for mid in want - self.asked:
             self.info.want(mid)
@@ -2210,7 +2219,7 @@ class MainWindow(QMainWindow):
         elif not flash:
             self.badge.hide()
         near_id = ids[0] if ids else None
-        on_minimap = self.shows("overlay") and self.worker and in_game
+        on_minimap = self.shows("overlay") and self.worker and in_game and not self.stale
         items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
             shown = [] if self.character else [m for m, _ in around]
