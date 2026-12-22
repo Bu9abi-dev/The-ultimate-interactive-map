@@ -20,6 +20,7 @@
     font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
   /* Arabic: Segoe UI / Tahoma carry Arabic on Windows; letter-spacing would break the joined letters */
   html[lang=ar] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
+  html[dir=ltr] [dir=auto] { text-align: left; }  /* Arabic in the left-to-right layout: lines up with the rest */
   html[lang=ar] .label, html[lang=ar] .brand h1 { letter-spacing: 0; text-transform: none; }
   #map { position: absolute; inset: 0; background: #10181E;  /* the art's own colour past the map's edge */ direction: ltr; }  /* Leaflet lays out in ltr */
   [dir=rtl] .leaflet-popup-content { direction: rtl; }
@@ -40,7 +41,12 @@
   .brand svg { flex: none; }
   .brand h1 { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
   .brand small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
-  .brand .lang { flex: none; width: auto; max-width: 104px; height: 32px; padding: 0 6px; font-size: 12px; }
+  .brand .lang { flex: none; display: flex; align-items: center; height: 36px; padding-inline-start: 9px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,.06); border: 1px solid var(--line-hi); }
+  .brand .lang:hover { border-color: var(--gold); }
+  .brand .lang select { width: auto; max-width: 92px; height: 34px; padding: 0 4px; border: 0; background: none; font-size: 13px; }
+  .globe { flex: none; color: var(--gold); fill: none; stroke: currentColor; stroke-width: 2; }
+  .panel[data-tab=map] > [data-in=settings], .panel[data-tab=settings] > [data-in=map] { display: none; }
 
   .status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
     background: var(--glass-hi); border: 1px solid var(--line); }
@@ -217,7 +223,7 @@
   .key button:hover { border-color: var(--gold); }
   .key button.on { color: var(--gold); border-color: var(--gold); }
   .switch + .switch { margin-top: 6px; }
-  [data-modes][hidden] { display: none; }
+  [data-modes][hidden], .switch[hidden] { display: none; }
   .seg { display: grid; grid-template-columns: auto auto auto; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
   .seg label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 2px; border-radius: 9px; cursor: pointer;
     color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; transition: background .15s, color .15s; }
@@ -226,6 +232,9 @@
   .seg label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
   .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .setup .seg label { min-height: 44px; }
+  .tabs { grid-template-columns: 1fr 1fr; flex: none; }
+  .tabs label { display: flex; justify-content: center; gap: 8px; }
+  .tabs label:has(:checked) { background: rgba(255,255,255,.12); color: var(--fg); }  /* gold stays for the main button below */
   .mode-help .hint.warn { color: var(--gold); }
   .setup .mode-help .hint { margin: 8px 0; }
   details { margin-top: 8px; }
@@ -297,7 +306,6 @@
   .setup .body > section { display: flex; flex-direction: column; gap: 12px; animation: fade .18s var(--ease); }
   .setup .body > section[hidden] { display: none; }
   .setup p { margin: 0; color: var(--muted); }
-  .setup select.txt { flex: none; width: 100%; }
   .setup .txt { height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line-hi); }
   .setup .txt:focus-visible { border-color: var(--gold); }
   .setup .path { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line);
@@ -471,12 +479,18 @@
 <body>
 <div id="map" role="application" aria-label="Interactive map" data-i18n-aria="map.aria"></div>
 
-<aside class="panel" aria-label="Controls" data-i18n-aria="panel.aria">
+<aside class="panel" data-tab="map" aria-label="Controls" data-i18n-aria="panel.aria">
   <div class="brand">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7D58B"/><stop offset="1" stop-color="#4FD1C5"/></linearGradient></defs>
       <circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
     <h1><span data-i18n="brand.name">Ultimate Map</span><small data-i18n="brand.tagline">Genshin minimap sync</small></h1>
-    <select class="lang" data-lang aria-label="Language" data-i18n-aria="lang.label" data-i18n-title="lang.label"></select>
+    <label class="lang" title="Language" data-i18n-title="lang.label"><svg class="globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g id="globe"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></g></svg>
+      <select id="langTop" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></label>
+  </div>
+
+  <div class="seg tabs" role="radiogroup" aria-label="Controls" data-i18n-aria="panel.aria">
+    <label><input type="radio" name="tab" value="map" id="tabMap" checked><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-i18n="mapSel.label">Map</span></label>
+    <label><input type="radio" name="tab" value="settings" id="tabSettings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="7"/><path stroke-width="3.5" stroke-linecap="butt" d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M4.6 19.4l2.8-2.8M16.6 7.4l2.8-2.8"/></svg><span data-i18n="tab.settings">Settings</span></label>
   </div>
 
   <div class="status" id="status" data-phone data-s="idle" role="status" aria-live="polite">
@@ -507,19 +521,26 @@
     <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
 
-  <section id="nearBox" data-phone hidden>
+  <section id="nearBox" data-in="map" data-phone hidden>
     <p class="label" data-i18n="nearby.label">Nearby</p>
     <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
     <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
     <button class="link" id="skipNear" title="Quest not done yet, or too hard for now? It stays unclaimed, but the app stops leading you to it." data-i18n-title="skip.hint" hidden><span data-i18n="skip.nearest">Skip the nearest for now</span> <kbd id="kSkip"></kbd></button>
   </section>
 
-  <section>
+  <section data-in="settings">
+    <p class="label" id="langLabel" data-i18n="lang.label">Language</p>
+    <div class="row"><svg class="globe" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select data-lang aria-labelledby="langLabel"></select></div>
+    <label class="switch" id="ltrRow" style="margin-top:8px" hidden><span data-i18n="opt.ltr">Left-to-right layout</span><input type="checkbox" id="ltr" role="switch"></label>
+    <label class="switch" style="margin-top:8px"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
+  </section>
+
+  <section data-in="map">
     <p class="label" id="mapLabel" data-i18n="mapSel.label">Map</p>
     <select id="mapSel" aria-labelledby="mapLabel" title="Other maps download the first time you pick them" data-i18n-title="mapSel.hint"></select>
   </section>
 
-  <section>
+  <section data-in="map">
     <p class="label" id="srcLabel" data-i18n="win.label">Game window</p>
     <div class="row">
       <select id="win" aria-labelledby="srcLabel"></select>
@@ -530,11 +551,10 @@
     <button class="primary" id="go">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-i18n="track.start">Start tracking</span>
     </button>
-    <label class="switch" style="margin-top:8px"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
-  <section data-phone>
+  <section data-in="map" data-phone>
     <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
     <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
@@ -548,7 +568,7 @@
     <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk. The line is straight, so mind cliffs and walls.</p>
   </section>
 
-  <section>
+  <section data-in="map">
     <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
     <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="row" style="margin-top:8px">
@@ -557,7 +577,7 @@
     </div>
   </section>
 
-  <section data-phone>
+  <section data-in="map" data-phone>
     <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
     <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
@@ -569,7 +589,7 @@
     <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
   </section>
 
-  <section class="card">
+  <section class="card" data-in="settings">
     <p class="label" id="modeLabel" data-i18n="mode.label">Overlay mode</p>
     <div class="seg" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
         <label><input type="radio" name="mode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
@@ -633,7 +653,7 @@
     </details>
   </section>
 
-  <section>
+  <section data-in="settings">
     <p class="label" id="profLabel" data-i18n="profile.label">Profile</p>
     <div class="row">
       <select id="profile" aria-labelledby="profLabel"></select>
@@ -644,7 +664,7 @@
     <button class="link" id="backup"></button>
   </section>
 
-  <section data-phone>
+  <section data-in="map" data-phone>
     <p class="label" id="showLabel" data-i18n="show.label">Show</p>
     <div class="chips" role="group" aria-labelledby="showLabel">
       <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
@@ -732,7 +752,7 @@
       <section data-title="setup.welcome.title">
         <p data-i18n="setup.welcome.text">Let's get your map ready. It takes a minute and you can change everything later.</p>
         <label class="label" for="setupLang" style="margin:6px 0 0" data-i18n="lang.label">Language</label>
-        <select id="setupLang" class="txt" data-lang></select>
+        <div class="row"><svg class="globe" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select id="setupLang" class="txt" data-lang></select></div>
         <label class="label" for="setupName" style="margin:6px 0 0" data-i18n="setup.name">Profile name</label>
         <input class="txt" id="setupName" maxlength="40" autocomplete="off" spellcheck="false" dir="auto">
         <p style="font-size:13px" data-i18n="setup.nameHint">Your nickname or Genshin UID. Each profile keeps its own claims, handy for a second account.</p>
@@ -1035,13 +1055,16 @@ const gone = id => claimed.has(id) || skipped.has(id);
 
 // ---------- language: web/i18n/<lang>.json, put in window.I18N by the app before this page runs ----------
 const I18N = Object.assign({ lang: "en", dir: "ltr", strings: {}, en: {}, langs: [["en", "English"]] }, window.I18N);
-const rtl = () => I18N.dir === "rtl";
+const rtl = () => I18N.dir === "rtl";  // the layout
+const rtlText = () => I18N.strings._dir === "rtl";
+// Arabic in the left-to-right layout: each text is its own right-to-left run, so its words and punctuation stay in order
+const iso = s => s && rtlText() && !rtl() ? "\u2067" + s + "\u2069" : s;
 const numLocale = () => I18N.lang === "ar" ? "en-US" : I18N.lang;  // Arabic UI keeps Western digits
 // names and paths inside a right-to-left sentence: isolate them so their own direction can't scramble it
-const fmt = v => typeof v === "number" ? v.toLocaleString(numLocale()) : rtl() ? "\u2068" + v + "\u2069" : String(v);
+const fmt = v => typeof v === "number" ? v.toLocaleString(numLocale()) : rtlText() ? "\u2068" + v + "\u2069" : String(v);
 function t(key, p) {
   const s = I18N.strings[key] ?? I18N.en[key] ?? key;
-  return p ? s.replace(/\{(\w+)\}/g, (m, k) => k in p ? fmt(p[k]) : m) : s;
+  return iso(p ? s.replace(/\{(\w+)\}/g, (m, k) => k in p ? fmt(p[k]) : m) : s);
 }
 const msg = m => m && typeof m === "object" ? t(m.k, m.p) : m || "";  // from Python: {k, p} or plain text
 const spotKey = s => "spot." + s.toLowerCase().replace(/\W+/g, "_");
@@ -1059,6 +1082,7 @@ function applyI18n() {
   for (const [d, attr] of ATTRS)
     for (const el of document.querySelectorAll(`[data-${d.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)) el.setAttribute(attr, t(el.dataset[d]));
   for (const sel of document.querySelectorAll("[data-lang]")) { sel.replaceChildren(...I18N.langs.map(([c, n]) => new Option(n, c))); sel.value = I18N.lang; }
+  $("ltrRow").hidden = !rtlText(); $("ltr").checked = !rtl();
 }
 let zoomCtl;
 function placeZoom() {  // zoom buttons on the side the panel isn't
@@ -1544,7 +1568,7 @@ let nearKey = "";
 function setNearby(list, close) {
   last.nearby = [list, close];
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
-  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
@@ -1586,7 +1610,7 @@ function setCharacters(list, current) {
 }
 function fillCharacters() {
   const names = characters.map(c => [c.name[I18N.lang] || c.name.en, c.id]).sort((a, b) => a[0].localeCompare(b[0]));
-  $("routeChar").replaceChildren(new Option(t("char.any"), ""), ...names.map(([n, id]) => new Option(n, id)));
+  $("routeChar").replaceChildren(new Option(t("char.any"), ""), ...names.map(([n, id]) => new Option(iso(n), id)));
   $("routeChar").value = character;
   $("charOff").hidden = !character; $("charOffText").textContent = t("char.active", { name: charName() });
 }
@@ -1731,14 +1755,14 @@ function updateGuide() {  // with every fix; the text only when it changes
   const dx = s ? s.x - cam.tx : 0, dy = s ? s.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? "here" : "go";
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
-  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, r.name, r.next, r.count, what, dir, cfg.keys.claim].join("|");
+  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, cfg.keys.claim].join("|");
   if (key === guideKey) return;
   guideKey = key;
   $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
   $("guideTitle").textContent = t("guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
-    : [s.waypoint && s.place, t("guide.stop", { type: pin.type, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · ");
+    : iso([s.waypoint && s.place, t("guide.stop", { type: pin.type, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
   $("guideGot").hidden = $("guideSkip").hidden = !s || s.waypoint; $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
 }
 function fillSteps() {  // every walk still to come, the current one with its stops
@@ -1756,7 +1780,7 @@ function fillSteps() {  // every walk still to come, the current one with its st
   r.stops.forEach((s, k) => {
     if (s.walk < cur.walk || k < r.next && !s.waypoint) return;
     if (s.waypoint && size.has(s.walk)) row("way" + (k < r.next ? " past" : ""), "", t("guide.walk", { place: s.place || r.name, n: size.get(s.walk) }), s);
-    else if (!s.waypoint && s.walk === cur.walk && !gone(s.id)) row("", s.n, s.type + (s.ug ? " · " + t("underground") : ""), s);
+    else if (!s.waypoint && s.walk === cur.walk && !gone(s.id)) row("", s.n, iso(s.type + (s.ug ? " · " + t("underground") : "")), s);
   });
   box.replaceChildren(...rows);
 }
@@ -1798,7 +1822,7 @@ function setCapInfo(c) { last.cap = c; if (!$("cap").hidden) renderCap(); }
 function renderCap() {
   const c = last.cap || { mode: "none" };
   $("capDot").parentElement.dataset.s = $("status").dataset.s;
-  $("capState").textContent = $("statusTitle").textContent + " · " + $("statusSub").textContent;
+  $("capState").textContent = iso($("statusTitle").textContent + " · " + $("statusSub").textContent);
   $("capMode").textContent = t("cap.mode." + c.mode);
   $("capSize").textContent = c.size ? `\u2066${c.size[0]} × ${c.size[1]}\u2069` : "—";  // isolated: stays "1920 × 1080" in Arabic
   $("capSpeed").textContent = c.fps != null && c.running ? t("cap.speedVal", { fps: c.fps, ms: c.ms }) : "—";
@@ -1856,7 +1880,7 @@ function setOpts(o) {
     const yes = picked(el.parentElement.dataset.pick).includes(el.dataset.v); el.setAttribute("aria-pressed", yes);
     if (yes) on.push("\u2068" + el.textContent + "\u2069");  // isolated: Latin names in an Arabic list keep their order
   }
-  $("filterOn").textContent = on.join(rtl() ? "، " : ", ");
+  $("filterOn").textContent = iso(on.join(rtlText() ? "، " : ", "));
   if (refilter) pins.redraw();
   if (refloor) drawFloors();
 }
@@ -1953,7 +1977,7 @@ function fillNews() {
   $("newsVersion").textContent = t("about.version", { v: last.news.v });
   $("newsList").replaceChildren(...last.news.items.map(n => {
     const li = document.createElement("li"), b = document.createElement("b"), [title, text] = n[I18N.lang] || n.en;
-    b.textContent = title; li.append(b, text); return li;
+    b.textContent = iso(title); li.append(b, iso(text)); return li;
   }));
 }
 function showNews(n) { last.news = n; fillNews(); newsFrom = document.activeElement; $("news").hidden = false; $("newsOk").focus(); }
@@ -2189,6 +2213,11 @@ for (const el of document.querySelectorAll("[data-v]"))
     bridge.setOption(k, (on.includes(v) ? on.filter(x => x !== v) : [...on, v]).join(" "));
   });
 for (const el of document.querySelectorAll("[data-hotkey]")) { el.addEventListener("click", () => record(el)); el.addEventListener("blur", stopRecording); }
+function showTab(tab) {  // "map" or "settings"
+  const p = document.querySelector(".panel"); p.dataset.tab = tab; p.scrollTop = 0;
+  $(tab === "settings" ? "tabSettings" : "tabMap").checked = true;
+}
+for (const el of document.getElementsByName("tab")) el.addEventListener("change", () => showTab(el.value));
 $("keysReset").addEventListener("click", () => bridge.resetHotkeys());
 $("skipNear").addEventListener("click", () => target && bridge.setSkipped(target, true));
 $("unskip").addEventListener("click", () => bridge.unskipAll());
@@ -2258,6 +2287,7 @@ $("panelGrip").addEventListener("lostpointercapture", () => bridge.setOption("pa
 $("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; bridge.setOption("spot", e.target.value); });
 
 for (const el of document.querySelectorAll("[data-lang]")) el.addEventListener("change", e => bridge.setLang(e.target.value));
+$("ltr").addEventListener("change", e => bridge.setLang(I18N.lang + (e.target.checked ? "-ltr" : "")));
 
 applyI18n();
 new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
