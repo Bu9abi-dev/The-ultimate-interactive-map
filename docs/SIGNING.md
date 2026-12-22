@@ -21,8 +21,8 @@ This note looks at the free option for open-source projects: [SignPath Foundatio
 
 | Condition | Status here |
 |---|---|
-| OSI-approved open-source license for all of the project's code, no commercial dual licensing | **Missing: the repo has no `LICENSE`.** The owner has to choose one (e.g. MIT, Apache-2.0, GPL-3.0); it's their call, not something a contributor should pick. Bundled third-party parts must be compatible (PySide6 is LGPL, Leaflet BSD-2, OpenCV Apache-2.0, pynput LGPL). |
-| Public source repo owned and maintained by the team that signs | OK: public GitHub repo, actively maintained. |
+| OSI-approved open-source license for all of the project's code, no commercial dual licensing | OK: MIT ([LICENSE](../LICENSE)). Bundled third-party parts must be compatible (PySide6 is LGPL, Leaflet BSD-2, OpenCV Apache-2.0, pynput LGPL). |
+| Public source repo owned and maintained by the team that signs | To do: actively maintained, but the repo is private for now. |
 | Binaries built automatically from the repo's own source, verifiable (CI configs count as source) | OK: `.github/workflows/build.yml` builds the exe, zip and installer on GitHub Actions. Signing would be one more step there (SignPath's GitHub action, with a SignPath API token as a repo secret). |
 | Product name and version set in the binaries' metadata | To do: PyInstaller `--version-file` for the exe; Inno Setup already sets `AppVersion`. |
 | No malware / potentially unwanted programs; no hacking tools (finding/exploiting vulnerabilities or getting around security measures) | Should be OK: the app only reads the screen, never touches game memory, injects or sends input (see README, *What this app touches*). The overlay-for-a-game angle is worth explaining plainly in the application. |
@@ -42,7 +42,7 @@ our CI built it, which is the bigger win for trust.
 
 ## Next steps (owner)
 
-1. Choose and add a `LICENSE` (OSI-approved).
+1. Make the repo public.
 2. Add a "Code signing policy" section (roles, attribution, privacy statement) to the README.
 3. Apply at <https://signpath.org/apply>.
 4. Once accepted: add the SignPath action to `build.yml` to sign `UltimateMap.exe` before packaging and

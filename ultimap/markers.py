@@ -1,4 +1,4 @@
-"""Map markers (chests, oculi, ...) and which ones the player has claimed."""
+"""Map markers (chests, oculi, ...) and which ones the player has claimed or skipped for now."""
 from __future__ import annotations
 
 import json
@@ -19,6 +19,17 @@ def category(marker: dict) -> str:
     return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
 
 
+def wanted(marker: dict, cats=None, rarity=(), diff=()) -> bool:
+    """Do the panel's filters show this marker? cats: allowed categories. rarity: chest kinds (icon ids, the same in
+    every language) and diff: difficulty ratings ("1" to "3", "0" = not rated) to narrow it to; empty = no limit."""
+    cat = category(marker)
+    if cats is not None and cat not in cats:
+        return False
+    if rarity and cat == "chests" and (marker.get("icon") or "")[6:-4] not in rarity:  # "icons/46.png"
+        return False
+    return not diff or str(marker.get("diff", 0)) in diff
+
+
 class MarkerDB:
     """markers.json: [{"id": "...", "type": "Common Chest", "x": 123.0, "y": 456.0, "note": "..."}]
     x/y are pixel coords on data/map.png. Claimed ids live in a separate file so
@@ -31,22 +42,35 @@ class MarkerDB:
         with open(markers_path, encoding="utf-8") as f:
             self.markers: list[dict] = json.load(f)
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
-        self.claimed: set[str] = set()
-        self.restored = 0  # claims that only the backup had
-        for path in (claimed_path, backup_path):
-            try:
-                with open(path, encoding="utf-8") as f:
-                    ids = set(json.load(f))
-            except (TypeError, OSError, ValueError):  # no backup set, file missing or unreadable
-                continue
-            if path == backup_path:
-                self.restored = len(ids - self.claimed)
-            self.claimed |= ids
+        self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
+        self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back
         if self.restored:
             self.save()
 
-    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, cats=None) -> list[tuple[dict, float]]:
-        """Up to n unclaimed markers within radius, nearest first, with their distance. cats: allowed categories."""
+    @staticmethod
+    def _load(path: str, backup: str | None) -> tuple[set[str], int]:
+        ids, restored = set(), 0
+        for p in (path, backup):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    got = set(json.load(f))
+            except (TypeError, OSError, ValueError):  # no backup set, file missing or unreadable
+                continue
+            if p == backup:
+                restored = len(got - ids)
+            ids |= got
+        return ids, restored
+
+    def _skips(self) -> tuple[str, str | None]:
+        """Skipped pins live next to the claims, in the backup folder too."""
+        return skip_file(self.claimed_path), self.backup_path and skip_file(self.backup_path)
+
+    def left(self, marker: dict) -> bool:
+        """Still to get: not claimed, not skipped for now."""
+        return marker["id"] not in self.claimed and marker["id"] not in self.skipped
+
+    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, **only) -> list[tuple[dict, float]]:
+        """Up to n markers still to get within radius, nearest first, with their distance. only: see wanted()."""
         if not len(self._xy):
             return []
         d = np.hypot(self._xy[:, 0] - x, self._xy[:, 1] - y)
@@ -55,7 +79,7 @@ class MarkerDB:
             if d[i] > radius or len(out) == n:
                 break
             m = self.markers[i]
-            if m["id"] not in self.claimed and (cats is None or category(m) in cats):
+            if self.left(m) and wanted(m, **only):
                 out.append((m, float(d[i])))
         return out
 
@@ -63,14 +87,29 @@ class MarkerDB:
         (self.claimed.add if claimed else self.claimed.discard)(marker_id)
         self.save()
 
+    def set_skipped(self, ids, skipped: bool = True):
+        self.skipped = self.skipped | set(ids) if skipped else self.skipped - set(ids)
+        self.save()
+
     def save(self):
         _write(self.claimed_path, sorted(self.claimed))
+        local, backup = self._skips()
+        if self.skipped or os.path.exists(local):
+            _write(local, sorted(self.skipped))
         if self.backup_path:
             try:
                 os.makedirs(os.path.dirname(self.backup_path), exist_ok=True)
                 _write(self.backup_path, sorted(self.claimed))
+                if self.skipped or os.path.exists(backup):
+                    _write(backup, sorted(self.skipped))
             except OSError as e:  # backup drive/OneDrive unavailable: local copy is already safe
                 log.warning("backup skipped: %s", e)
+
+
+def skip_file(claimed_path: str) -> str:
+    """claimed.json -> skipped.json, claimed-alt.json -> skipped-alt.json, in the same folder."""
+    folder, name = os.path.split(claimed_path)
+    return os.path.join(folder, "skipped" + name.removeprefix("claimed"))
 
 
 def _write(path: str, data):

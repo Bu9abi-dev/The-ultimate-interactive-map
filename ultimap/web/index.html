@@ -175,7 +175,9 @@
   .popup .info { margin-bottom: 10px; max-width: 260px; }
   .popup .info img { display: block; width: 260px; height: auto; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 6px; }
   .popup .info p { margin: 0; color: var(--muted); font-size: 13px; white-space: pre-line; }
+  .popup .skipped { display: block; margin: -4px 0 8px; color: var(--muted); font-size: 12px; }
   .popup button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; background: var(--gold); color: var(--gold-ink); }
+  .popup button.alt { margin-inline-start: 8px; background: transparent; color: var(--fg); border: 1px solid var(--line-hi); }
 
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { height: 32px; padding: 0 12px; border-radius: 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
@@ -184,6 +186,18 @@
   .chip[aria-pressed=true] { color: var(--fg); background: rgba(255,255,255,.09); border-color: var(--line-hi); }
   .chip[aria-pressed=true] i { background: var(--c); }
   .chip[aria-pressed=false] { opacity: .6; }
+  .chip.pick[aria-pressed=false] { opacity: 1; }  /* narrows down when picked; not picked is not "hidden" */
+  .chip.pick[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
+  .chip.pick[aria-pressed=true]::before { content: "✓"; }
+  .chips + .label, details > .label { margin-top: 10px; }
+  .hint { margin: 8px 0; color: var(--muted); font-size: 12px; }
+  summary span { flex: none; }
+  summary b { color: var(--gold); font-weight: 600; }
+  .key { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .key button { flex: none; min-width: 72px; min-height: 36px; padding: 0 10px; border-radius: 9px; cursor: pointer; font: 600 12px "Segoe UI", sans-serif;
+    color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid var(--line-hi); }
+  .key button:hover { border-color: var(--gold); }
+  .key button.on { color: var(--gold); border-color: var(--gold); }
   .switch + .switch { margin-top: 6px; }
   details { margin-top: 8px; }
   summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 28px; display: flex; align-items: center; gap: 6px; list-style: none; }
@@ -299,6 +313,7 @@
   .rstop .l { font-weight: 700; font-size: 11px; }
   .rstop b { position: absolute; left: -8px; top: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
     background: #2DD4BF; color: #04201C; font: 700 9px/15px "Segoe UI", sans-serif; text-align: center; }
+  .rstop.way svg { display: block; margin: auto; }
   .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
   .rstop.done { opacity: .35; filter: grayscale(1); }
   @keyframes pulse { 50% { opacity: .35; } }
@@ -335,6 +350,13 @@
     <div class="row"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
 
+  <section id="nearBox" hidden>
+    <p class="label" data-i18n="nearby.label">Nearby</p>
+    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
+    <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
+    <button class="link" id="skipNear" title="Quest not done yet, or too hard for now? It stays unclaimed, but the app stops leading you to it." data-i18n-title="skip.hint" hidden><span data-i18n="skip.nearest">Skip the nearest for now</span> <kbd id="kSkip"></kbd></button>
+  </section>
+
   <section>
     <p class="label" id="mapLabel" data-i18n="mapSel.label">Map</p>
     <select id="mapSel" aria-labelledby="mapLabel" title="Other maps download the first time you pick them" data-i18n-title="mapSel.hint"></select>
@@ -351,7 +373,22 @@
     <button class="primary" id="go">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-i18n="track.start">Start tracking</span>
     </button>
+    <label class="switch" style="margin-top:8px"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
+  </section>
+
+  <section>
+    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
+    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost tall" id="regRoute" disabled title="Walks you through every unclaimed pin here that your filters show, from the nearest waypoint" data-i18n="region.route" data-i18n-title="region.routeHint">Route what's left</button>
+      <button class="ghost tall" id="regClear" disabled data-i18n="route.clear">Clear</button>
+    </div>
+    <p class="route-info" id="regInfo" role="status" aria-live="polite"></p>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
+      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+    </div>
   </section>
 
   <section>
@@ -382,6 +419,17 @@
         <select id="spot"></select>
       </div>
     </details>
+    <details>
+      <summary data-i18n="key.title">Change hotkeys</summary>
+      <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
+      <div class="field key"><span id="hk-claim" data-i18n="key.claim">Claim what's next to you</span><button id="hkb-claim" data-hotkey="claim" aria-labelledby="hk-claim hkb-claim"></button></div>
+      <div class="field key"><span id="hk-skip" data-i18n="key.skip">Skip what's next to you</span><button id="hkb-skip" data-hotkey="skip" aria-labelledby="hk-skip hkb-skip"></button></div>
+      <div class="field key"><span id="hk-undo" data-i18n="key.undo">Undo</span><button id="hkb-undo" data-hotkey="undo" aria-labelledby="hk-undo hkb-undo"></button></div>
+      <div class="field key"><span id="hk-follow" data-i18n="key.follow">Follow me</span><button id="hkb-follow" data-hotkey="follow" aria-labelledby="hk-follow hkb-follow"></button></div>
+      <div class="field key"><span id="hk-explore" data-i18n="key.explore">Exploration badge</span><button id="hkb-explore" data-hotkey="explore" aria-labelledby="hk-explore hkb-explore"></button></div>
+      <div class="field key"><span id="hk-overlay" data-i18n="key.overlay">Icons on in-game minimap</span><button id="hkb-overlay" data-hotkey="overlay" aria-labelledby="hk-overlay hkb-overlay"></button></div>
+      <button class="link" id="keysReset" data-i18n="key.reset">Back to the original keys</button>
+    </details>
   </section>
 
   <section>
@@ -405,27 +453,32 @@
     </div>
     <label class="switch" style="margin-top:8px"><span data-i18n="opt.hideClaimed">Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
     <label class="switch"><span data-i18n="opt.floors">Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
-  </section>
-
-  <section>
-    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
-    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
-    <div class="row" style="margin-top:8px">
-      <button class="ghost" id="regDone" title="Claim everything in this region (F9 undoes it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
-      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
-    </div>
-  </section>
-
-  <section>
-    <p class="label" data-i18n="nearby.label">Nearby</p>
-    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
-    <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">Start tracking to see what's around you.</li></ul>
+    <details>
+      <summary><span data-i18n="filter.title">Rarity and difficulty</span> <b id="filterOn"></b></summary>
+      <p class="label" id="rarityLabel" data-i18n="filter.rarity">Only these chests</p>
+      <div class="chips" role="group" aria-labelledby="rarityLabel" data-pick="rarity">
+        <button class="chip pick" data-v="17" data-i18n="rarity.common">Common</button>
+        <button class="chip pick" data-v="44" data-i18n="rarity.exquisite">Exquisite</button>
+        <button class="chip pick" data-v="45" data-i18n="rarity.precious">Precious</button>
+        <button class="chip pick" data-v="46" data-i18n="rarity.luxurious">Luxurious</button>
+        <button class="chip pick" data-v="269" data-i18n="rarity.remarkable">Remarkable</button>
+      </div>
+      <p class="label" id="diffLabel" data-i18n="filter.diff">Only this difficulty</p>
+      <div class="chips" role="group" aria-labelledby="diffLabel" data-pick="diff">
+        <button class="chip pick" data-v="1" data-i18n="diff.easy">Easy</button>
+        <button class="chip pick" data-v="2" data-i18n="diff.medium">Medium</button>
+        <button class="chip pick" data-v="3" data-i18n="diff.hard">Hard</button>
+        <button class="chip pick" data-v="0" data-i18n="diff.none">Not rated</button>
+      </div>
+      <p class="hint" data-i18n="filter.help">Nothing picked shows everything. The difficulty ratings come from HoYoLAB, and many pins aren't rated.</p>
+    </details>
+    <button class="link" id="unskip" hidden></button>
   </section>
 
   <div class="foot">
     <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
 
@@ -613,15 +666,20 @@
 <script>
 // Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
 let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, follow = true, firstFix = true, tracking = false;
-let markers = [], byId = new Map(), claimed = new Set(), nearIds = new Set();
+let markers = [], byId = new Map(), claimed = new Set(), skipped = new Set(), nearIds = new Set();
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
 const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA", farm: "#F472B6", foe: "#A78BFA" };
-const CAT = m => COLORS[catOf(m)];
-const shown = m => m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
+const CAT = m => COLORS[catOf(m)], CATS = ["chests", "oculi", "puzzles", "other"];
+const picked = k => (cfg.opts[k] || "").split(" ").filter(Boolean);  // rarity or difficulty chips that are on
+const shown = m => m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id)) && narrow(m);
+let rarities = [], diffs = [];
+const narrow = m => (!rarities.length || catOf(m) !== "chests" || rarities.includes((m.icon || "").slice(6, -4)))  // same rule as markers.wanted
+  && (!diffs.length || diffs.includes(String(m.diff || 0)));
+const gone = id => claimed.has(id) || skipped.has(id);
 
 // ---------- language: web/i18n/<lang>.json, put in window.I18N by the app before this page runs ----------
 const I18N = Object.assign({ lang: "en", dir: "ltr", strings: {}, en: {}, langs: [["en", "English"]] }, window.I18N);
@@ -669,7 +727,7 @@ function setLang(i18n) {
   if (cfg && cfg.opts) { fillSpots(); setOpts(cfg.opts); }
   if (last.nearby) setNearby(last.nearby);
   if (last.about) setAbout(last.about);
-  if (markers.length) updateCount();
+  if (markers.length) { updateCount(); setSkipped([...skipped]); }
   fillCharacters();
   if (routeItems.length) fillRouteItems();
   if (routeData) setRouteNext(routeData.next);
@@ -773,8 +831,8 @@ const Pins = L.Renderer.extend({
     const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
     const size = Math.round(30 * Math.min(1, Math.max(.55, 2 ** ((z - maxZoom) / 2)))), late = [];  // smaller further out, where they crowd
     const put = (m, x, y) => {
-      const done = claimed.has(m.id), near = nearIds.has(m.id), sp = icons ? this._icon(m, size, done, near) : this._dot(m);
-      g.globalAlpha = done ? (icons ? .35 : .2) : icons ? 1 : .9;
+      const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), sp = icons ? this._icon(m, size, done, near, skip) : this._dot(m);
+      g.globalAlpha = done ? (icons ? .35 : .2) : skip ? .5 : icons ? 1 : .9;
       g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
       if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
       if (icons) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
@@ -805,16 +863,16 @@ const Pins = L.Renderer.extend({
       else if (m.item) { g.strokeStyle = "#07080C"; g.stroke(); }
     });
   },
-  _icon(m, size, done, near) {
+  _icon(m, size, done, near, skip) {  // skip: dashed ring
     const img = this._img(m.icon);
-    return this._sprite([m.icon, img ? "" : m.type[0], CAT(m), size, done, near].join(), 46, g => {
+    return this._sprite([m.icon, img ? "" : m.type[0], CAT(m), size, done, near, skip].join(), 46, g => {
       const k = size / 30 * (near ? 1.15 : 1); g.scale(k, k);
       if (done) g.filter = "grayscale(1)";
       if (near) { g.beginPath(); g.arc(0, 0, 16.5, 0, 7); g.strokeStyle = "rgba(242,196,109,.35)"; g.lineWidth = 3; g.stroke(); }
       g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.fillStyle = "rgba(7,8,12,.55)"; g.fill();
       if (img) g.drawImage(img, -12, -12, 24, 24);
       else { g.fillStyle = "#EEF1F7"; g.font = "700 12px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(m.type[0], 0, .5); }
-      g.strokeStyle = near ? "#F2C46D" : CAT(m); g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.stroke();
+      g.strokeStyle = near ? "#F2C46D" : CAT(m); g.lineWidth = 1.5; if (skip) g.setLineDash([4, 3.5]); g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.stroke();
     });
   },
   _floorTag(short) {  // underground / other floor: chip on the icon's corner
@@ -842,10 +900,15 @@ const Pins = L.Renderer.extend({
   }
 });
 
-function setMarkers(list, done) {
+function setMarkers(list, done, skips) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   for (const m of list) m.cat = catOf(m);
-  redrawPins(); updateCount();
+  redrawPins(); updateCount(); setSkipped(skips);
+}
+function setSkipped(ids) {
+  skipped = new Set(ids); pins.redraw(); if (routeData) setRouteNext(routeData.next);
+  const n = ids.filter(id => byId.has(id) && !claimed.has(id)).length;
+  $("unskip").hidden = !n; $("unskip").textContent = t("skip.back", { n });
 }
 function redrawPins() {
   if (!pins) return;
@@ -876,6 +939,13 @@ function popup(m) {
   if (m.item) return div;  // respawns: nothing to claim, no hint
   if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
   div.append(info, btn);
+  if (!claimed.has(m.id)) {
+    const off = skipped.has(m.id), skip = document.createElement("button"); skip.className = "alt";
+    skip.textContent = t(off ? "skip.undo" : "skip.one"); skip.title = off ? "" : t("skip.hint");
+    skip.addEventListener("click", () => { bridge.setSkipped(m.id, !off); map.closePopup(); });
+    if (off) { const s = document.createElement("span"); s.className = "skipped"; s.textContent = t("skip.is"); info.before(s); }
+    div.append(skip);
+  }
   popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
   bridge.pointInfo(m.id);
   return div;
@@ -941,7 +1011,7 @@ function drawFloors() {
 
 function setClaimed(id, isClaimed) {
   isClaimed ? claimed.add(id) : claimed.delete(id);
-  pins.redraw(); updateCount();
+  updateCount(); setSkipped([...skipped]);
 }
 
 function updateCount() {
@@ -969,6 +1039,7 @@ function updateRegions() {
   }
   sel.replaceChildren(...groups.values());
   if (keep && by.has(keep)) sel.value = keep;
+  $("regRoute").disabled = false;
 }
 
 // ---------- player ----------
@@ -1031,7 +1102,8 @@ function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player
 // dashed line from you to the nearest unclaimed thing
 function drawRoute() {
   const m = target && markers[byId.get(target)];
-  if (!m || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
+  const busy = routeData && routeData.region && routeData.next < routeData.stops.length;  // the region route says where to go
+  if (!m || busy || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
   const pts = [player.getLatLng(), ll(m.x, m.y)];
   if (route) route.setLatLngs(pts);
   else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
@@ -1048,7 +1120,7 @@ function setNearby(list) {
   if (first !== target) { target = first; drawFloors(); }
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
-  const ul = $("nearby"); ul.replaceChildren();
+  const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
   if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("nearby.none"); ul.append(li); return; }
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
@@ -1110,15 +1182,21 @@ function fillRouteItems(keep) {
   if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   $("routeGo").disabled = !sel.value;
 }
-function routeStop(r, s, i) {
+const routeOff = r => r.stops[0].waypoint ? 1 : 0;  // the waypoint to teleport to isn't one of the numbered stops
+function routeStop(r, s, i) {  // region routes: each stop is a pin with its own icon and type
   const el = document.createElement("div"); el.className = "rstop";
-  const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (r.icon || "");
+  if (s.waypoint) {
+    el.classList.add("way");
+    el.innerHTML = '<svg width="16" height="22" viewBox="0 0 16 22" fill="#2DD4BF" aria-hidden="true"><path d="M8 1l3.5 7L8 15 4.5 8z"/><path d="M2 13l6 7 6-7-1 6-5 2.5-5-2.5z"/></svg>';
+    return el;
+  }
+  const icon = s.icon || r.icon, img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (icon || "");
   img.onerror = () => {
-    const url = remoteIcon(r.icon);
+    const url = remoteIcon(icon);
     if (url && img.src !== url) { img.src = url; return; }
-    const l = document.createElement("span"); l.className = "l"; l.textContent = (r.name || "?")[0]; img.replaceWith(l);
+    const l = document.createElement("span"); l.className = "l"; l.textContent = (s.type || r.name || "?")[0]; img.replaceWith(l);
   };
-  const n = document.createElement("b"); n.textContent = i + 1;
+  const n = document.createElement("b"); n.textContent = i + 1 - routeOff(r);
   el.append(img, n);
   if (s.ug) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼"; el.append(u); }
   return el;
@@ -1126,8 +1204,10 @@ function routeStop(r, s, i) {
 function setRoute(r, fit) {
   routeData = r;
   if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
-  $("routeClear").disabled = !r;
-  if (!r) { $("routeInfo").textContent = ""; return; }
+  $("routeClear").disabled = !r || !!r.region; $("regClear").disabled = !r || !r.region;
+  $("routeInfo").textContent = $("regInfo").textContent = "";
+  drawRoute();
+  if (!r) return;
   routeLayer = L.layerGroup().addTo(map);
   routeLayer.done = L.polyline([], { color: "#2DD4BF", weight: 3, opacity: .35, dashArray: "2 8", interactive: false }).addTo(routeLayer);
   routeLayer.line = L.polyline([], { color: "#2DD4BF", weight: 4, opacity: .9, interactive: false }).addTo(routeLayer);
@@ -1146,17 +1226,24 @@ function setRoute(r, fit) {
 }
 function setRouteNext(i) {
   if (!routeData) return;
-  const r = routeData, n = r.stops.length; r.next = i;
-  routeLayer.els.forEach((el, k) => { el.classList.toggle("done", k < i); el.classList.toggle("next", k === i); });
+  const r = routeData, off = routeOff(r), n = r.stops.length - off; r.next = i;
+  routeLayer.els.forEach((el, k) => { el.classList.toggle("done", k < i || gone(r.stops[k].id)); el.classList.toggle("next", k === i); });
   routeLayer.done.setLatLngs(r.stops.slice(0, i + 1).map(s => ll(s.x, s.y)));
   drawRouteLine();
-  $("routeInfo").textContent = i < n ? t("route.progress", { name: r.name, i: i + 1, n }) : t("route.allDone", { name: r.name, n });
+  $(r.region ? "regInfo" : "routeInfo").textContent = i < off ? t("region.teleport", { name: r.name, n })
+    : i < n + off ? t("route.progress", { name: r.name, i: i + 1 - off, n }) : t("route.allDone", { name: r.name, n });
 }
 function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); } }
 function drawRouteLine() {  // from you (when tracked) through the stops still to go
   if (!routeData) return;
-  const rest = routeData.stops.slice(routeData.next).map(s => ll(s.x, s.y));
-  routeLayer.line.setLatLngs(rest.length && map.hasLayer(player) ? [player.getLatLng(), ...rest] : rest);
+  const { stops, next } = routeData, rest = stops.slice(next).filter(s => !gone(s.id)).map(s => ll(s.x, s.y));
+  const walk = rest.length && map.hasLayer(player) && !stops[next].waypoint;  // to the waypoint you teleport
+  routeLayer.line.setLatLngs(walk ? [player.getLatLng(), ...rest] : rest);
+}
+function regionRouteNone() {
+  const some = rarities.length || diffs.length || CATS.some(c => !cfg.opts[c]);
+  toast(t(some ? "region.noneShown" : "region.none"));
+  $("regInfo").textContent = ""; if (routeData) setRouteNext(routeData.next);
 }
 function routeFailed() { $("routeInfo").textContent = t("route.failed"); }
 function viewCentre() {  // middle of the part of the map the panel doesn't cover, in map px
@@ -1168,7 +1255,7 @@ function viewCentre() {  // middle of the part of the map the panel doesn't cove
 function setStatus(state, sub) {
   last.status = [state, sub];
   tracking = state === "tracking" || state === "searching" || state === "paused";
-  $("findMe").hidden = $("pickSpot").hidden = !tracking;
+  $("findMe").hidden = $("pickSpot").hidden = $("nearBox").hidden = !tracking;
   if (!tracking) endPick();
   $("status").dataset.s = state;
   $("statusTitle").textContent = t("status." + state);
@@ -1235,12 +1322,19 @@ function setWindows(titles, pick) {
   s.value = pick || keep || titles[0] || "";
 }
 function setOpts(o) {
-  const refilter = cfg.opts && markers.length && ["chests", "oculi", "puzzles", "other", "hideClaimed"].some(k => cfg.opts[k] !== o[k]);
+  const refilter = cfg.opts && markers.length && [...CATS, "hideClaimed", "rarity", "diff"].some(k => cfg.opts[k] !== o[k]);
   const refloor = cfg.opts && cfg.opts.floors !== o.floors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
+  rarities = picked("rarity"); diffs = picked("diff");
+  const on = [];
+  for (const el of document.querySelectorAll("[data-v]")) {
+    const yes = picked(el.parentElement.dataset.pick).includes(el.dataset.v); el.setAttribute("aria-pressed", yes);
+    if (yes) on.push("\u2068" + el.textContent + "\u2069");  // isolated: Latin names in an Arabic list keep their order
+  }
+  $("filterOn").textContent = on.join(rtl() ? "، " : ", ");
   if (refilter) pins.redraw();
   if (refloor) drawFloors();
 }
@@ -1258,8 +1352,32 @@ function setMaps(m) {
   const sel = $("mapSel"); sel.replaceChildren(...m.list.map(([id, name]) => new Option(name, id))); sel.value = m.current;
 }
 function setKeys(keys) {
-  for (const [k, v] of Object.entries(keys)) { const el = $("k" + k[0].toUpperCase() + k.slice(1)); if (el) el.textContent = v; }
+  if (cfg) cfg.keys = keys;
+  for (const [k, v] of Object.entries(keys))
+    for (const el of [$("k" + k[0].toUpperCase() + k.slice(1)), $("k" + k[0].toUpperCase() + k.slice(1) + "2"), $("hkb-" + k)]) if (el) el.textContent = v;
 }
+// Changing a hotkey: click its button, press the new key. keyCode, not code: it's the Windows key code, the same one the
+// app's keyboard hook sees, so Z is the key that says Z on a German keyboard too.
+let recording = null;
+const KEY_NAMES = { 45: "insert", 46: "delete", 36: "home", 35: "end", 33: "page_up", 34: "page_down" };
+const keyOf = v => v >= 65 && v <= 90 || v >= 48 && v <= 57 ? String.fromCharCode(v).toLowerCase()
+  : v >= 96 && v <= 105 ? "num" + (v - 96) : v >= 112 && v <= 135 ? "f" + (v - 111) : KEY_NAMES[v];
+function record(b) { stopRecording(); recording = b; b.classList.add("on"); b.textContent = t("key.press"); bridge.recordKey(true); }
+function stopRecording() {
+  if (!recording) return;
+  recording.classList.remove("on"); recording.textContent = cfg.keys[recording.dataset.hotkey]; recording = null; bridge.recordKey(false);
+}
+document.addEventListener("keydown", e => {
+  if (!recording) return;
+  if (e.key === "Tab") { stopRecording(); return; }
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === "Escape") { stopRecording(); return; }
+  if (["Control", "Alt", "AltGraph", "Shift", "Meta"].includes(e.key)) return;  // waiting for the key that goes with it
+  const k = keyOf(e.keyCode), name = recording.dataset.hotkey;
+  if (!k) { toast(t("key.cant")); return; }
+  stopRecording();
+  bridge.setHotkey(name, [e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift", k].filter(Boolean).join("+"));
+}, true);
 function importFailed(err) {
   last.failed = err;
   $("loadStage").textContent = t("loader.failed");
@@ -1418,9 +1536,23 @@ for (const el of document.querySelectorAll("[data-opt]"))
   el.addEventListener("change", () => bridge.setOption(el.dataset.opt, String(el.checked)));
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
+for (const el of document.querySelectorAll("[data-v]"))
+  el.addEventListener("click", () => {
+    const k = el.parentElement.dataset.pick, on = picked(k), v = el.dataset.v;
+    bridge.setOption(k, (on.includes(v) ? on.filter(x => x !== v) : [...on, v]).join(" "));
+  });
+for (const el of document.querySelectorAll("[data-hotkey]")) { el.addEventListener("click", () => record(el)); el.addEventListener("blur", stopRecording); }
+$("keysReset").addEventListener("click", () => bridge.resetHotkeys());
+$("skipNear").addEventListener("click", () => target && bridge.setSkipped(target, true));
+$("unskip").addEventListener("click", () => bridge.unskipAll());
 $("undo").addEventListener("click", () => bridge.undo());
 $("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
 $("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
+$("regRoute").addEventListener("click", () => {
+  if (!$("region").value) return;
+  $("regInfo").textContent = t("route.planning"); bridge.routeRegion($("region").value);
+});
+$("regClear").addEventListener("click", () => bridge.clearRoute());
 $("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
 $("charOff").addEventListener("click", () => { pickCharacter(""); $("routeChar").focus(); });
 $("routeSearch").addEventListener("input", () => fillRouteItems());

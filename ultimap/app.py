@@ -24,24 +24,24 @@ from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
 
-from . import i18n, importer
+from . import hotkeys, i18n, importer
 from . import log as applog
 from .i18n import msg, tr
 from .version import VERSION
 
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
-                      window_dpi, window_rect)
+                      open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
-from .markers import AutoCollect, MarkerDB, category
-from .routes import REACH, path_length, plan_route
+from .markers import AutoCollect, MarkerDB, category, skip_file, wanted
+from .routes import REACH, next_stop, path_length, plan_route, region_route
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
-HOTKEYS = {"claim": "<f8>", "explore": "<f7>", "follow": "<f6>", "undo": "<f9>", "overlay": "<f10>"}
+HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own keys in
 CATS = ("chests", "oculi", "puzzles", "other")
-KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
+KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
@@ -252,6 +252,7 @@ class RouteData(QObject):
     icons = Signal(int)  # map id: item icons downloaded (or their links saved)
     points = Signal(int, int, list)  # map id, label id, [{x, y, ug}]
     spots = Signal(int, list, list)  # map id, label ids, [{x, y, ug, item}]
+    region = Signal(int, str, list)  # map id, region key, stops (see region_route)
     failed = Signal(str)
 
     def __init__(self):
@@ -274,6 +275,17 @@ class RouteData(QObject):
     def load_spots(self, map_id, label_ids):
         threading.Thread(target=self._run, args=(self.spots, map_id, importer.spots_of, (label_ids,), i18n.hoyolab_lang()),
                          daemon=True).start()
+
+    def plan_region(self, map_id, key, left, start):
+        threading.Thread(target=self._region, args=(map_id, key, left, start, i18n.hoyolab_lang()), daemon=True).start()
+
+    def _region(self, map_id, key, left, start, lang):
+        ways = []
+        try:  # without the lock: its file is its own, and icon downloads can hold that for a while
+            ways = importer.waypoints(str(map_dir(map_id)), map_id=map_id, lang=lang)
+        except Exception as e:  # offline: the route still works, it just can't say where to teleport
+            log.warning("waypoints failed: %s", e)
+        self.region.emit(map_id, key, region_route(left, ways, start))
 
     def _run(self, signal, map_id, fn, args, lang="en-us"):
         try:
@@ -455,7 +467,9 @@ class Bridge(QObject):
     def startFile(self): self.w.pick_file()
 
     @Slot()
-    def stop(self): self.w.stop()
+    def stop(self):
+        self.w.stop()
+        self.w.auto_ok = False  # you stopped it: stay stopped until the game is reopened
 
     @Slot(str, str)
     def setOption(self, key, value): self.w.set_option(key, value)
@@ -482,6 +496,24 @@ class Bridge(QObject):
 
     @Slot(str, bool)
     def markRegion(self, key, explored): self.w.mark_region(key, explored)
+
+    @Slot(str)
+    def routeRegion(self, key): self.w.start_region_route(key)
+
+    @Slot(str, bool)
+    def setSkipped(self, marker_id, skipped): self.w.set_skipped([marker_id], skipped)
+
+    @Slot()
+    def unskipAll(self): self.w.set_skipped(self.w.db.skipped, False)
+
+    @Slot(str, str)
+    def setHotkey(self, name, combo): self.w.set_hotkey(name, combo)
+
+    @Slot()
+    def resetHotkeys(self): self.w.use_hotkeys(dict(hotkeys.DEFAULTS))
+
+    @Slot(bool)
+    def recordKey(self, on): self.w.record_key(on)
 
     @Slot(str)
     def setProfile(self, name): self.w.switch_profile(name)
@@ -751,6 +783,7 @@ class MinimapOverlay(QWidget):
 
 
 class HotkeyRelay(QObject):
+    """Watches the keyboard and emits the action whose key (HOTKEYS) was pressed."""
     pressed = Signal(str)
 
     def start(self):
@@ -758,7 +791,28 @@ class HotkeyRelay(QObject):
             from pynput import keyboard
         except ImportError:
             return False
-        self._h = keyboard.GlobalHotKeys({k: (lambda n=n: self.pressed.emit(n)) for n, k in HOTKEYS.items()})
+        held: set[str] = set()  # modifiers that are down
+        last: dict[str | None, float] = {}  # keys that are down: when each was last reported
+
+        def name(key):
+            return hotkeys.key_name(getattr(key, "name", None), getattr(key, "vk", None))
+
+        def down(key):
+            k, now = name(key), time.monotonic()
+            if k in hotkeys.MODS:
+                held.add(k)
+                return
+            repeat = now - last.get(k, -9) < 1.1  # held down. By time, as a release can be missed when another window takes over
+            last[k] = now
+            action = None if repeat else hotkeys.match(HOTKEYS, k, held)
+            if action:
+                self.pressed.emit(action)
+
+        def up(key):
+            held.discard(name(key))
+            last.pop(name(key), None)
+
+        self._h = keyboard.Listener(on_press=down, on_release=up)
         self._h.daemon = True
         self._h.start()
         return True
@@ -783,11 +837,14 @@ class MainWindow(QMainWindow):
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
+                     "autoStart": flag("autoStart"),  # start tracking when the game is open
+                     # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
+                     "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{c: flag(c) for c in CATS}}
         self.scale = 0.83
-        self.undo_stack: list[str] = []
+        self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -816,10 +873,13 @@ class MainWindow(QMainWindow):
         self.routes.items.connect(self.on_route_items)
         self.routes.points.connect(self.on_route_points)
         self.routes.spots.connect(self.on_spots)
+        self.routes.region.connect(self.on_region_route)
         self.routes.icons.connect(self.on_route_icons)
         self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
         self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
-        self.route: dict | None = None  # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}
+        # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}; what's left in a region: "region": True, and its
+        # stops are pins with their own id, type and icon, maybe after a {"waypoint": True} to teleport to
+        self.route: dict | None = None
         self.route_from: tuple[float, float] | None = None  # where to plan from when not tracking
         self.route_items: dict[int, dict] = {}
         # farming filter: pick a character and the map, minimap icons and route list show only what they need
@@ -839,10 +899,17 @@ class MainWindow(QMainWindow):
         self.view.load(QUrl.fromLocalFile(str(HERE / "web" / "index.html")))
         self.setCentralWidget(self.view)
 
+        self.recording = False  # the panel is waiting for a new hotkey: pressing one shouldn't also do its action
+        self.show_hotkeys(hotkeys.load({n: self.settings.value(f"hotkey/{n}") for n in hotkeys.DEFAULTS}))
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
         self.hotkeys_ok = self.hotkeys.start()
         self.admin = is_admin()
+
+        self.auto_ok = True  # may start tracking by itself; see auto_start
+        self.auto_timer = QTimer(self)
+        self.auto_timer.timeout.connect(self.auto_start)
+        self.auto_timer.start(3000)
 
     def js(self, fn: str, *args):
         self.view.page().runJavaScript(f"{fn}({', '.join(json.dumps(a) for a in args)})")
@@ -925,6 +992,7 @@ class MainWindow(QMainWindow):
             self.js("toast", msg("msg.waitDownload"))
             self.send_maps()
             return
+        self.auto_ok |= bool(self.worker)  # was tracking: carry on once the other map is ready
         self.stop()
         MAP_ID = map_id
         self.settings.setValue("mapId", map_id)
@@ -942,7 +1010,9 @@ class MainWindow(QMainWindow):
         self.switch_map(map_id, self.title)
 
     def start_import(self):
+        self.auto_ok |= bool(self.worker)
         self.stop()
+        self.tracker = None  # start_index builds the next one
         TRACKERS.pop(MAP_ID, None)  # the art may change: re-index
         self.import_worker = ImportWorker(MAP_ID, i18n.hoyolab_lang())
         self.import_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f * 0.999))  # 100% = fully ready
@@ -968,6 +1038,9 @@ class MainWindow(QMainWindow):
         if self.db.restored:
             self.js("toast", msg("msg.recovered", n=self.db.restored))
 
+    def send_markers(self):
+        self.js("setMarkers", self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
+
     def send_profiles(self):
         self.js("setProfiles", {"list": self.profiles, "current": self.profile, "backup": self.backup_dir})
 
@@ -977,7 +1050,9 @@ class MainWindow(QMainWindow):
         self.profile = name
         self.settings.setValue("profile", name)
         self.open_db()
-        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        if self.route and self.route.get("region"):  # planned from what the other profile had left
+            self.clear_route()
+        self.send_markers()
         self.send_profiles()
         self.update_nearby()
         self.maybe_setup()
@@ -994,11 +1069,15 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
+        if (skips := Path(skip_file(str(src)))).exists():
+            os.replace(skips, skip_file(str(dst)))
         if self.backup_dir:
             b = Path(self.backup_dir)
             try:
-                if (b / profile_file(old)).exists() and not (b / profile_file(name)).exists():
-                    os.replace(b / profile_file(old), b / profile_file(name))
+                for f in (str, skip_file):
+                    a, z = Path(f(str(b / profile_file(old)))), Path(f(str(b / profile_file(name))))
+                    if a.exists() and not z.exists():
+                        os.replace(a, z)
             except OSError as e:  # backup folder offline: open_db writes a fresh copy there
                 log.warning("backup rename skipped: %s", e)
         self.profiles[self.profiles.index(old)] = name
@@ -1032,7 +1111,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("backupDir", path)
         self.open_db()  # merges anything already in that folder
         self.db.save()  # and writes this profile's claims there now
-        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_markers()
         self.send_profiles()
         self.js("toast", msg("msg.backupOn"))
 
@@ -1056,7 +1135,7 @@ class MainWindow(QMainWindow):
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setCharacters", self.characters, self.character)
-        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_markers()
         self.send_floors()
         self.send_profiles()
         self.send_windows()
@@ -1089,7 +1168,7 @@ class MainWindow(QMainWindow):
             self.badge._icons.clear()
             self.overlay._icons.clear()
             self.open_db()  # puzzles/floor tags were added to markers.json on disk
-            self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+            self.send_markers()
             self.send_floors()
         self.maybe_setup()  # regions are tagged now (or never will be this launch)
 
@@ -1147,6 +1226,16 @@ class MainWindow(QMainWindow):
             self.start(src)
 
     # ---------- tracking ----------
+    def auto_start(self):
+        """Every few seconds: start tracking once the game is open, and again when it was closed or minimised and is
+        back. Once per time it's open, so pressing Stop (or a capture that fails) isn't undone 3 seconds later."""
+        title = open_game()
+        if not title:
+            self.auto_ok = True
+        elif self.auto_ok and self.opts["autoStart"] and self.tracker and not (self.worker or self.setup_open):
+            self.auto_ok = False
+            self.start_window(title)
+
     def pick_file(self):
         path, _ = QFileDialog.getOpenFileName(self, tr("qt.mediaDialog"), "", tr("qt.mediaFilter") + " (*.png *.jpg *.mp4 *.mkv *.avi)")
         if path:
@@ -1245,6 +1334,7 @@ class MainWindow(QMainWindow):
     def on_capture_ended(self):
         mode = self.cap["mode"]
         self.stop()
+        self.auto_ok = False
         self.cap["error"] = self.cap["error"] or "capture ended"
         self.set_state("error", msg("status.captureEnded" if mode != "file" else "status.captureError", error=self.cap["error"]))
         self.send_cap()
@@ -1323,7 +1413,7 @@ class MainWindow(QMainWindow):
         self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
         if self.opts["autoCollect"] and self.db and not self.setup_open:
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
-            near = self.db.nearby_unclaimed(x, y, r, n=8, cats=self.cats())
+            near = self.db.nearby_unclaimed(x, y, r, n=8, **self.only())
             got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
@@ -1334,16 +1424,17 @@ class MainWindow(QMainWindow):
                     self.js("setClaimed", m["id"], True)
                 self.js("toastUndo", msg("msg.claimedMore", type=got[0]["type"], n=len(got) - 1) if len(got) > 1
                         else msg("msg.claimed", type=got[0]["type"]))
-        self.advance_route()
         self.update_nearby()
 
-    def cats(self):
-        return {c for c in CATS if self.opts[c]}
+    def only(self) -> dict:
+        """The panel's filters, as markers.wanted() takes them."""
+        return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
 
     def update_nearby(self):
+        self.advance_route()
         if not self.pos:
             return
-        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, cats=self.cats())
+        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, **self.only())
         self.nearby = around[:4]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
                                "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby])
@@ -1364,9 +1455,12 @@ class MainWindow(QMainWindow):
             shown = self.spots_around() if self.character else [m for m, _ in around]
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
-                r, i = self.route, self.route["next"]
-                items = [({"id": f"route-{i + k}", "type": r["name"], "icon": r["icon"], "route": k + 1}, s["x"] - self.pos[0],
-                          s["y"] - self.pos[1]) for k, s in enumerate(r["stops"][i:i + 3])] + items
+                r = self.route
+                ahead = [s for s in r["stops"][r["next"]:] if "id" not in s or self.db.left(s)][:3]
+                ids = {s.get("id") for s in ahead}  # region route: these pins are drawn as stops, not twice
+                items = [({"id": s.get("id", f"route-{k}"), "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
+                           "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
+                         for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
             self.overlay.update_view(items, self.scale, close and close["id"], rect)
         else:
             self.overlay.hide()
@@ -1449,26 +1543,50 @@ class MainWindow(QMainWindow):
         self.send_route(fit="far" if far else True)
         if far:
             self.js("toast", msg("msg.routeFar", name=self.route["name"]))
-        self.advance_route()
+        self.update_nearby()
+
+    def start_region_route(self, key):
+        """Route through everything left in a region ("area|region") that the filters show."""
+        area, _, region = key.partition("|")
+        only = self.only()
+        left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId"))}
+                for m in self.db.markers if (m.get("area"), m.get("region", "")) == (area, region) and self.db.left(m) and wanted(m, **only)]
+        if left:
+            self.routes.plan_region(MAP_ID, key, left, self.pos and {"x": self.pos[0], "y": self.pos[1]})
+        else:
+            self.js("regionRouteNone")
+
+    def on_region_route(self, map_id, key, stops):
+        if map_id != MAP_ID:
+            return
+        area, _, region = key.partition("|")
+        self.route = {"id": key, "name": region or area, "icon": None, "stops": stops, "next": 0, "region": True}
+        self.send_route(fit="far" if stops[0].get("waypoint") else True)
         self.update_nearby()
 
     def send_route(self, fit: bool | str = False):
         self.js("setRoute", self.route, fit)
 
     def advance_route(self):
-        """Next stop reached (within the badge radius): move on to the one after."""
+        """Next stop reached (within the badge radius; on a region route: claimed or skipped): move on to the one after."""
         r = self.route
-        if not r or not self.pos:
+        if not r:
             return
-        i = r["next"]
-        while i < len(r["stops"]) and ((r["stops"][i]["x"] - self.pos[0]) ** 2
-                                       + (r["stops"][i]["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]:
-            i += 1
+        i, stops = r["next"], r["stops"]
+
+        def here(s):
+            return self.pos and ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]
+
+        if r.get("region"):
+            i = next_stop(stops, i or bool(here(stops[0])), self.db.left)
+        else:
+            while i < len(stops) and here(stops[i]):
+                i += 1
         if i != r["next"]:
             r["next"] = i
             self.js("setRouteNext", i)
-            if i == len(r["stops"]):
-                self.js("toast", msg("msg.routeDone", name=r["name"], n=len(r["stops"])))
+            if i == len(stops):
+                self.js("toast", msg("msg.routeDone", name=r["name"], n=sum(not s.get("waypoint") for s in stops)))
 
     def clear_route(self):
         self.route = None
@@ -1476,11 +1594,13 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def set_option(self, key, value):
-        self.opts[key] = int(value) if key == "radius" else value if key == "spot" else value == "true"
+        self.opts[key] = int(value) if key == "radius" else value if key in ("spot", "rarity", "diff") else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()
+        if key == "autoStart":
+            self.auto_ok = True
         if key == "gamePhoto":
             self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
         if key == "spot":  # flash a sample badge so you can see where the new spot is
@@ -1497,6 +1617,19 @@ class MainWindow(QMainWindow):
         self.js("setClaimed", marker_id, claimed)
         self.update_nearby()
 
+    def set_skipped(self, ids, skipped):
+        """"Skip for now": still unclaimed, but no longer something to walk to."""
+        ids = list(ids)
+        if not self.db or not ids:
+            return
+        self.db.set_skipped(ids, skipped)
+        self.js("setSkipped", sorted(self.db.skipped))
+        if skipped:
+            self.undo_stack = (self.undo_stack + [("skip", ids)])[-50:]
+            m = next((m for m in self.db.markers if m["id"] == ids[0]), None)
+            self.js("toastUndo", msg("msg.skipped", type=m["type"] if m else ""))
+        self.update_nearby()
+
     def claim_from_panel(self, marker_id):
         """The Claim button in the Nearby list: same as F8, for when hotkeys can't reach the game."""
         if not self.db or marker_id in self.db.claimed:
@@ -1509,10 +1642,12 @@ class MainWindow(QMainWindow):
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
-            if isinstance(mid, list):  # a whole region marked explored
+            if isinstance(mid, tuple):
+                self.set_skipped(mid[1], False)
+            elif isinstance(mid, list):  # a whole region marked explored
                 self.db.claimed -= set(mid)
                 self.db.save()
-                self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+                self.send_markers()
             else:
                 self.db.set_claimed(mid, False)
                 self.js("setClaimed", mid, False)
@@ -1542,7 +1677,7 @@ class MainWindow(QMainWindow):
             self.db.claimed -= ids
             note = msg("msg.regionReset" if one else "msg.regionsReset", **name)
         self.db.save()
-        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_markers()
         self.js("toast", note)
         self.update_nearby()
 
@@ -1576,19 +1711,45 @@ class MainWindow(QMainWindow):
         new = set(ids) - self.db.claimed  # merge: restoring never unclaims anything
         self.db.claimed |= new
         self.db.save()
-        self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
+        self.send_markers()
         here = len(new & {m["id"] for m in self.db.markers})  # the rest belong to other maps
         self.js("toast", msg("msg.restored", n=len(new), m=here))
         self.update_nearby()
 
+    def show_hotkeys(self, keys):
+        HOTKEYS.update(keys)
+        KEY.update({n: hotkeys.label(k) for n, k in keys.items()})
+
+    def use_hotkeys(self, keys):
+        self.show_hotkeys(keys)
+        for n, k in keys.items():
+            self.settings.setValue(f"hotkey/{n}", k)
+        self.js("setKeys", KEY)
+
+    def set_hotkey(self, name, combo):
+        if name not in HOTKEYS or not hotkeys.valid(combo) or combo == HOTKEYS[name]:
+            return
+        other = next((n for n, k in HOTKEYS.items() if k == combo), None)
+        self.use_hotkeys(hotkeys.rebind(HOTKEYS, name, combo))
+        if other:
+            self.js("toast", msg("msg.keySwapped", new=KEY[name], other=KEY[other], action=tr(f"key.{other}")))
+        elif hotkeys.game_key(combo):
+            self.js("toast", msg("msg.keyInGame", new=KEY[name]))
+
+    def record_key(self, on):
+        # off a little later: the press that set the new key also reaches on_hotkey
+        QTimer.singleShot(0 if on else 300, lambda: setattr(self, "recording", on))
+
     def on_hotkey(self, name):
-        if self.setup_open:  # the wizard is up: F7-F10 shouldn't change things behind it
+        if self.setup_open or self.recording:  # the wizard is up: hotkeys shouldn't change things behind it
             return
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         if name == "claim" and close and self.opts["explore"]:
             self.set_claimed(close["id"], True)
             self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title), claimed=True)
             QTimer.singleShot(800, self.update_nearby)
+        elif name == "skip" and close and self.opts["explore"]:
+            self.set_skipped([close["id"]], True)
         elif name in ("explore", "overlay"):
             self.set_option(name, "false" if self.opts[name] else "true")
         elif name == "undo":

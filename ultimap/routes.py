@@ -1,6 +1,7 @@
-"""Farming routes: order resource spots (flowers, Crystal Cores, ores, enemies) into a short walkable path.
+"""Routes: order spots (flowers, ores, enemies, or what's left in a region) into a short walkable path.
 
-Pure functions, no Qt: the app calls plan_route() with the spots of one item and where you stand.
+Pure functions, no Qt: the app calls plan_route() with the spots of one item and where you stand, or
+region_route() with the pins left in a region.
 """
 from __future__ import annotations
 
@@ -53,3 +54,30 @@ def plan_route(points: list[dict], start: dict, max_points: int = 40, max_dist: 
                     path[i:j + 1] = path[i:j + 1][::-1]
                     improved = True
     return path[1:]
+
+
+WALK = 300  # map px, a short run: within this of the first pin you start on foot, further away you teleport
+
+
+def region_route(left: list[dict], waypoints: list[dict], start: dict | None = None) -> list[dict]:
+    """Every pin left in a region in walking order. From start (you) if that is close to one; otherwise the first
+    stop is the waypoint closest to a pin, marked {"waypoint": True}, to teleport to."""
+    def gap(p):
+        return min(_d(p, m) for m in left)
+
+    if not left:
+        return []
+    first = []
+    if not (start and gap(start) <= WALK) and waypoints:
+        start = min(waypoints, key=gap)
+        first = [{**start, "waypoint": True}]
+    return first + plan_route(left, start or left[0], max_points=len(left), max_dist=None)
+
+
+def next_stop(stops: list[dict], reached: int, left) -> int:
+    """Index of the stop to go to now on a region route. A pin is done once it's claimed or skipped, in any order
+    (left(pin) says if it isn't); the waypoint once you've been there (reached > 0) or got any pin after it."""
+    todo = [i for i, s in enumerate(stops) if not s.get("waypoint") and left(s)]
+    if stops[0].get("waypoint") and not reached and len(todo) == len(stops) - 1:
+        return 0
+    return todo[0] if todo else len(stops)

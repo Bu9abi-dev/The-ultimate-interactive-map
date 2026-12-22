@@ -1,6 +1,6 @@
 import random
 
-from ultimap.routes import nearest_neighbour, path_length, plan_route
+from ultimap.routes import nearest_neighbour, next_stop, path_length, plan_route, region_route
 
 
 def pts(n, seed=1, size=1000):
@@ -40,3 +40,28 @@ def test_empty():
 def test_nothing_near_starts_at_the_closest_spot():
     p = [{"x": x, "y": 0} for x in (5000, 5100, 5200, 9000)]
     assert [q["x"] for q in plan_route(p, {"x": 0, "y": 0}, max_dist=1000)] == [5000, 5100, 5200]
+
+
+def test_region_route_starts_at_the_nearest_waypoint_unless_you_are_there():
+    left = [{"id": str(x), "x": x, "y": 0} for x in (3000, 1000, 2000)]
+    ways = [{"x": 0, "y": 5000}, {"x": 900, "y": 0}]
+    r = region_route(left, ways, {"x": 9000, "y": 0})
+    assert r[0] == {"x": 900, "y": 0, "waypoint": True} and [s["x"] for s in r[1:]] == [1000, 2000, 3000]
+    assert [s["x"] for s in region_route(left, ways, {"x": 3100, "y": 0})] == [3000, 2000, 1000]  # close by: no teleport
+    assert len(region_route(left, [], None)) == 3  # offline, waypoints unknown
+    assert region_route([], ways) == []
+
+
+def test_next_stop_follows_what_is_left():
+    stops = [{"waypoint": True}] + [{"id": i} for i in "abc"]
+    done = set()
+    at = lambda reached: next_stop(stops, reached, lambda s: s["id"] not in done)
+    assert (at(0), at(1)) == (0, 1)
+    done |= {"b"}  # got one out of order, so you're past the waypoint
+    assert at(0) == 1
+    done |= {"a"}
+    assert at(1) == 3
+    done -= {"a"}  # undo goes back
+    assert at(3) == 1
+    done |= {"a", "c"}
+    assert at(3) == 4

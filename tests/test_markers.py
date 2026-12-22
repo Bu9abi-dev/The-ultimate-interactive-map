@@ -1,6 +1,6 @@
 import json
 
-from ultimap.markers import MarkerDB, category
+from ultimap.markers import MarkerDB, category, wanted
 
 
 def test_nearest_unclaimed_and_persistence(tmp_path):
@@ -56,3 +56,30 @@ def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
     for t in range(10):                              # underground: never, however long
         assert ac.update([(ug, 1)], 20, 10.0 + t) == []
     assert ac.update([], 20, 30.0) == []
+
+
+def test_skipped_for_now_stays_unclaimed_but_is_no_target(tmp_path):
+    mk, local, backup = tmp_path / "m.json", tmp_path / "claimed-alt.json", tmp_path / "cloud" / "claimed-alt.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": x, "y": 0} for i, x in (("a", 1), ("b", 9))]))
+    db = MarkerDB(str(mk), str(local), str(backup))
+    db.set_skipped(["a"])
+    assert [m["id"] for m, _ in db.nearby_unclaimed(0, 0, 50)] == ["b"] and db.claimed == set()
+    local.unlink()
+    (tmp_path / "skipped-alt.json").unlink()  # PC lost: both come back from the backup folder
+    db = MarkerDB(str(mk), str(local), str(backup))
+    assert db.skipped == {"a"} and not db.left(db.markers[0])
+    db.set_claimed("a")
+    db.set_claimed("a", False)  # undoing a claim brings the skip back
+    assert db.skipped == {"a"}
+    db.set_skipped(["a"], False)
+    assert MarkerDB(str(mk), str(local), str(backup)).skipped == set()
+
+
+def test_filters():
+    rich = {"type": "Luxurious Chest", "icon": "icons/46.png", "diff": 3}
+    plain = {"type": "Common Chest", "icon": "icons/17.png"}  # nobody rated it
+    oculus = {"type": "Anemoculus", "icon": "icons/5.png", "diff": 1}
+    assert all(wanted(m) for m in (rich, plain, oculus))
+    assert [wanted(m, rarity=["46"]) for m in (rich, plain, oculus)] == [True, False, True]  # rarity is about chests only
+    assert [wanted(m, diff=["0", "1"]) for m in (rich, plain, oculus)] == [False, True, True]
+    assert not wanted(rich, cats={"oculi"}, rarity=["46"])
