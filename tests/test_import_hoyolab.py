@@ -75,15 +75,28 @@ def test_ensure_icons_fetches_only_missing(monkeypatch, tmp_path):
     def fake_get(url):
         if "label/tree" in url:
             return json.dumps({"retcode": 0, "data": tree}).encode()
-        if url == "u9":
+        if url.startswith("u9"):
             raise OSError("refused")  # one host down: skipped, the rest still land
         return b"png:" + url.encode()
 
     monkeypatch.setattr(importer, "get", fake_get)
     assert importer.ensure_icons(str(tmp_path)) == 1
-    assert (tmp_path / "icons" / "4.png").read_bytes() == b"png:u4"
+    assert (tmp_path / "icons" / "4.png").read_bytes() == b"png:u4" + importer.SMALL.encode()  # the small version
     assert (tmp_path / "icons" / "17.png").read_bytes() == b"have"
     assert not (tmp_path / "icons" / "9.png").exists()
+
+
+def test_item_list_from_a_version_with_fewer_groups_is_fetched_again(monkeypatch, tmp_path):
+    from ultimap import importer
+    tree = {"tree": [{"id": 50, "children": [{"id": 59, "name": "Slime", "icon": "u", "point_count": 3}]},
+                     {"id": 273, "children": [{"id": 274, "name": "Pigeon", "icon": "u", "point_count": 1}, {"id": 275, "name": "Gone", "point_count": 0}]},
+                     {"id": 13, "children": [{"id": 17, "name": "Chest", "icon": "u", "point_count": 9}]}]}  # a pin, not an item
+    monkeypatch.setattr(importer, "api", lambda path, **q: tree)
+    (tmp_path / "routes").mkdir()
+    importer._write_json(str(tmp_path / "routes" / "items.json"), {"time": importer.time.time(), "items": []})
+    assert [(i["id"], i["group"]) for i in importer.route_items(str(tmp_path))] == [(59, "Enemies"), (274, "Animals")]
+    tree["tree"] = []
+    assert len(importer.route_items(str(tmp_path))) == 2  # now from the cache
 
 
 def test_ensure_floors_tags_markers_and_writes_floors(monkeypatch, tmp_path):
