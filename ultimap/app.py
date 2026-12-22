@@ -8,6 +8,7 @@ import base64
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -45,7 +46,7 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_
                       open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
-from .routes import REACH, next_stop, path_length, plan_route, region_route, teleport_to
+from .routes import located, next_stop, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
 
@@ -360,9 +361,8 @@ class RouteData(QObject):
     """Farming-route items and spots from HoYoLAB, fetched off the UI thread (cached in <map dir>/routes)."""
     items = Signal(int, list)  # map id, [{id, name, group, count, icon}]
     icons = Signal(int)  # map id: item icons downloaded (or their links saved)
-    points = Signal(int, int, list)  # map id, label id, [{x, y, ug}]
     spots = Signal(int, list, list)  # map id, label ids, [{x, y, ug, item}]
-    guide = Signal(int, str, list)  # map id, route name, stops (see region_route)
+    guide = Signal(int, str, list, int)  # map id, route name, stops (see region_route), the item it's for (0: what's left)
     failed = Signal(str)
 
     def __init__(self):
@@ -378,10 +378,6 @@ class RouteData(QObject):
             importer.route_icons(str(map_dir(map_id)), items)
             self.icons.emit(map_id)
 
-    def load_points(self, map_id, label_id):
-        threading.Thread(target=self._run, args=(self.points, map_id, importer.route_points, (label_id,), i18n.hoyolab_lang()),
-                         daemon=True).start()
-
     def load_spots(self, map_id, label_ids):
         threading.Thread(target=self._run, args=(self.spots, map_id, importer.spots_of, (label_ids,), i18n.hoyolab_lang()),
                          daemon=True).start()
@@ -389,19 +385,31 @@ class RouteData(QObject):
     def plan_guide(self, map_id, name, left, start):
         threading.Thread(target=self._guide, args=(map_id, name, left, start, i18n.hoyolab_lang()), daemon=True).start()
 
-    def _guide(self, map_id, name, left, start, lang):
+    def plan_farm(self, map_id, item, area, pins, start):
+        """A route through every spot of an item, in one nation or ("") on the whole map. pins: the map's, they know the nations."""
+        threading.Thread(target=self._farm, args=(map_id, item, area, pins, start, i18n.hoyolab_lang()), daemon=True).start()
+
+    def _farm(self, map_id, item, area, pins, start, lang):
+        spots = self._run(None, map_id, importer.route_points, (item["id"],), lang)
+        if spots is not None:
+            spots = [{**s, "id": f"stop-{k}"} for k, s in enumerate(located(spots, pins))]
+            spots = [s for s in spots if area in ("", s["area"])] or spots  # it doesn't grow there: go where it does
+            self._guide(map_id, item["name"], spots, start, lang, item["id"])
+
+    def _guide(self, map_id, name, left, start, lang, item=0):
         ways = []
         try:  # without the lock: its file is its own, and icon downloads can hold that for a while
             ways = importer.waypoints(str(map_dir(map_id)), map_id=map_id, lang=lang)
         except Exception as e:  # offline: the route still works, it just can't say where to teleport
             log.warning("waypoints failed: %s", e)
-        self.guide.emit(map_id, name, region_route(left, ways, start))
+        self.guide.emit(map_id, name, region_route(left, ways, start, best_first=bool(item)), item)
 
     def _run(self, signal, map_id, fn, args, lang="en-us"):
         try:
             with self.lock:
                 out = fn(str(map_dir(map_id)), *args, map_id=map_id, lang=lang)
-            signal.emit(map_id, *args, out)
+            if signal:
+                signal.emit(map_id, *args, out)
             return out
         except Exception as e:  # offline, API changed...: the rest of the app keeps working
             log.warning("route data failed: %s", e)
@@ -698,8 +706,11 @@ class Bridge(QObject):
     @Slot()
     def tourDone(self): self.w.tour_done()
 
-    @Slot(int, float, float)
-    def showRoute(self, label_id, x, y): self.w.start_route(label_id, x, y)
+    @Slot(int, str)
+    def farmItem(self, label_id, area): self.w.start_farm(label_id, area)
+
+    @Slot()
+    def skipStop(self): self.w.skip_stop()
 
     @Slot()
     def clearRoute(self): self.w.clear_route()
@@ -979,7 +990,7 @@ def _anchor(spot: str) -> tuple[str, int, int]:
 
 
 CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA"),
-              "farm": QColor("#F472B6"), "foe": QColor("#A78BFA")}  # what the picked character needs: to gather, to fight
+              "farm": QColor("#A3E635"), "foe": QColor("#F87171")}  # items: to gather, to fight
 ROUTE_COLOR = QColor("#2DD4BF")  # farming route stops (teal), apart from the gold nearest-target line
 
 
@@ -1404,10 +1415,11 @@ class MainWindow(QMainWindow):
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
+                     "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
-                     **{c: flag(c) for c in CATS}}
+                     **{c: flag(c, "false" if c == "other" else "true") for c in CATS}}
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
@@ -1444,21 +1456,19 @@ class MainWindow(QMainWindow):
         self.hd.ready.connect(self.on_hd)
         self.routes = RouteData()
         self.routes.items.connect(self.on_route_items)
-        self.routes.points.connect(self.on_route_points)
         self.routes.spots.connect(self.on_spots)
         self.routes.guide.connect(self.on_guide)
         self.routes.icons.connect(self.on_route_icons)
         self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
         self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
-        # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}; a guided route through what's left: "guide": True, and its
-        # stops are pins with their own id, type and icon, with a {"waypoint": True} wherever you should teleport first
+        # {"id", "name", "icon", "stops", "next": index, "farm"}. Stops are pins with their own id, type and icon, with a
+        # {"waypoint": True} wherever you should teleport first. farm: every spot of an item, "done" once you've been there
         self.route: dict | None = None
-        self.route_from: tuple[float, float] | None = None  # where to plan from when not tracking
         self.route_items: dict[int, dict] = {}
         # farming filter: pick a character and the map, minimap icons and route list show only what they need
         self.characters: list[dict] = json.loads((HERE / "web" / "characters.json").read_text(encoding="utf-8"))
         self.character: str = self.settings.value("character", "")
-        self.spots: list[dict] = []  # marker-like: {id, item, type, icon, cat: "farm" or "foe", x, y, floorId}
+        self.spots: list[dict] = []  # their spots, or those of the items switched on in the panel; marker-like: {id, item, type, icon, cat: "farm" or "foe", x, y, floorId}
         self.info.ready.connect(self.on_point_info)
 
         code = self.settings.value("phoneCode") or phone.new_code()
@@ -1716,7 +1726,7 @@ class MainWindow(QMainWindow):
         self.profile = name
         self.settings.setValue("profile", name)
         self.open_db()
-        if self.route and self.route.get("guide"):  # planned from what the other profile had left
+        if self.route and not self.route["farm"]:  # planned from what the other profile had left
             self.clear_route()
         self.send_markers()
         self.send_profiles()
@@ -1800,6 +1810,7 @@ class MainWindow(QMainWindow):
         meta["spots"] = list(BADGE_SPOTS)
         meta["opts"] = self.opts
         meta["guide"] = json.loads(self.settings.value("guide", "null"))  # what the last guided route went through
+        meta["farmArea"] = self.settings.value("farmArea", "")
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setCharacters", self.characters, self.character)
@@ -2170,17 +2181,18 @@ class MainWindow(QMainWindow):
         on_minimap = self.shows("overlay") and self.worker and in_game
         items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
-            shown = self.spots_around() if self.character else [m for m, _ in around]
+            shown = [] if self.character else [m for m, _ in around]
+            shown += self.spots_around()
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
                 r = self.route
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
                 walk = takewhile(lambda s: not s.get("waypoint"), r["stops"][r["next"]:])  # up to the next teleport
-                ahead = [s for s in walk if "id" not in s or self.db.left(s)]
+                ahead = [s for s in walk if self.to_get(s)]
                 path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ahead]
                 ahead = ahead[:3]
-                ids = {s.get("id") for s in ahead}  # guided route: these pins are drawn as stops, not twice
-                items = [({"id": s.get("id", f"route-{k}"), "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
+                ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
+                items = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
         if on_minimap:
@@ -2207,14 +2219,18 @@ class MainWindow(QMainWindow):
         self.load_spots()
 
     def needs(self) -> list[int]:
-        """Label ids of what the picked character needs and this map has."""
-        return [i for c in self.characters if c["id"] == self.character for i in c["needs"] if i in self.route_items]
+        """Label ids to show the spots of: what the picked character needs, else the items switched on in the panel."""
+        on = next((c["needs"] for c in self.characters if c["id"] == self.character), None)
+        if on is None:
+            on = [int(i) for i in self.opts["items"].split() if i.isdecimal()]  # may come from a phone
+        return [i for i in on if i in self.route_items]
 
     def load_spots(self):
-        self.spots = []
-        if self.needs():
-            self.routes.load_spots(MAP_ID, self.needs())
-        self.js("setSpots", [])
+        needs = self.needs()
+        self.spots = [s for s in self.spots if s["item"] in needs]  # those stay up while the new ones load
+        if needs:
+            self.routes.load_spots(MAP_ID, needs)
+        self.js("setSpots", self.spots)
         self.update_nearby()
 
     def on_spots(self, map_id, label_ids, spots):
@@ -2230,7 +2246,7 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def spots_around(self) -> list[dict]:
-        """The picked character's 60 closest spots within 700 map px, nearest first (like nearby_unclaimed)."""
+        """The 60 closest of the spots on the map within 700 map px, nearest first (like nearby_unclaimed)."""
         near = [(d, s) for s in self.spots if (d := (s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) <= 700 ** 2]
         return [s for _, s in sorted(near, key=lambda n: n[0])[:60]]
 
@@ -2246,30 +2262,14 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError):
             pass
 
-    def start_route(self, label_id, x, y):
-        """Plan from where you are (or the map view's centre when not tracking)."""
-        self.route_item, self.route_from = label_id, (x, y)
+    def start_farm(self, label_id, area):
+        """Guided route through every spot of an item (crystal cores, a flower, an enemy...), in a nation or ("") the whole map."""
+        if not self.db or label_id not in self.route_items:  # may come from a phone
+            return
+        self.route_item = label_id
         self.settings.setValue("routeItem", label_id)
-        self.routes.load_points(MAP_ID, label_id)
-
-    def on_route_points(self, map_id, label_id, points):
-        if map_id != MAP_ID or label_id != self.route_item:  # an older request
-            return
-        x, y = self.pos or self.route_from
-        start = {"x": x, "y": y}
-        stops = plan_route(points, start)
-        if not stops:
-            self.route = None
-            self.js("setRoute", None)
-            self.js("toast", msg("msg.routeNone"))
-            return
-        item = self.route_items.get(label_id, {})
-        self.route = {"id": label_id, "name": item.get("name", ""), "icon": item.get("icon"), "stops": stops, "next": 0}
-        far = path_length(stops[:1], start) > REACH
-        self.send_route(fit="far" if far else True)
-        if far:
-            self.js("toast", msg("msg.routeFar", name=self.route["name"]))
-        self.update_nearby()
+        self.settings.setValue("farmArea", area)
+        self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.pos and {"x": self.pos[0], "y": self.pos[1]})
 
     def start_guide(self, spec):
         """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
@@ -2286,47 +2286,65 @@ class MainWindow(QMainWindow):
         else:
             self.js("guideNone")
 
-    def on_guide(self, map_id, name, stops):
+    def on_guide(self, map_id, name, stops, item):
         if map_id != MAP_ID:
             return
-        self.route = {"id": "guide", "name": name, "icon": None, "stops": stops, "next": 0, "guide": True}
+        if not stops:
+            self.js("guideNone")
+            return
+        self.route = {"id": item or "guide", "name": name, "icon": self.route_items.get(item, {}).get("icon"), "stops": stops, "next": 0,
+                      "farm": bool(item)}
         self.send_route(fit=not stops[0].get("waypoint"))  # a waypoint: the page goes there by itself
         self.update_nearby()
 
-    def send_route(self, fit: bool | str = False):
+    def send_route(self, fit: bool = False):
         self.js("setRoute", self.route, fit)
 
+    def to_get(self, stop) -> bool:
+        return not stop.get("done") and self.db.left(stop)
+
+    def skip_stop(self):
+        """Farming: leave out the next spot or, when told to teleport (you may not have that waypoint), all until the teleport after."""
+        r = self.route
+        if not r or not r["farm"] or r["next"] >= len(r["stops"]):
+            return
+        first, *rest = r["stops"][r["next"]:]
+        for s in takewhile(lambda s: not s.get("waypoint"), rest) if first.get("waypoint") else [first]:
+            s["done"] = True
+        self.update_nearby()
+
     def advance_route(self):
-        """Next stop reached (within the badge radius; on a guided route: claimed or skipped): move on to the one after."""
+        """Next stop claimed or skipped (farming: been there): move on to the one after."""
         r = self.route
         if not r:
             return
-        i, stops = r["next"], r["stops"]
-
-        def here(s):
-            return self.pos and ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]
-
-        if r.get("guide"):
-            i, hop = next_stop(stops, self.db.left, self.pos and {"x": self.pos[0], "y": self.pos[1]}, i)
-            if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
-                stops.insert(i, teleport_to(stops[i]))
-                r["next"] = i
-                self.send_route()
-                return
-            i -= hop
-        else:
-            while i < len(stops) and here(stops[i]):
-                i += 1
-        if i != r["next"]:
+        stops, got = r["stops"], []
+        if r["farm"] and self.pos:  # it grows back, so there's nothing to claim: a spot is done once you've been at it and walk on
+            for k, s in enumerate(stops):
+                if s.get("waypoint") or s.get("done"):
+                    continue
+                if math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
+                    s["been"] = True
+                elif s.get("been"):
+                    s["done"] = True
+                    got.append(k)
+        i, hop = next_stop(stops, self.to_get, self.pos and {"x": self.pos[0], "y": self.pos[1]}, r["next"])
+        if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
+            stops.insert(i, teleport_to(stops[i]))
             r["next"] = i
-            self.js("setRouteNext", i)
+            self.send_route()
+            return
+        i -= hop
+        if i != r["next"] or got:
+            r["next"] = i
+            self.js("setRouteNext", i, got)
             if i == len(stops):
                 self.js("toast", msg("msg.routeDone", name=r["name"], n=sum(not s.get("waypoint") for s in stops)))
 
     def route_pin(self) -> tuple[dict, float] | None:
         """The guided route's next pin and its distance, once you're within the badge radius of it."""
         r = self.route
-        s = r["stops"][r["next"]] if r and r.get("guide") and r["next"] < len(r["stops"]) else {}
+        s = r["stops"][r["next"]] if r and not r["farm"] and r["next"] < len(r["stops"]) else {}
         if "id" not in s or (d := ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5) > self.opts["radius"]:
             return None
         m = next((m for m in self.db.markers if m["id"] == s["id"]), None)
@@ -2340,13 +2358,15 @@ class MainWindow(QMainWindow):
     def set_option(self, key, value):
         if key == "mode" and value not in MODES:
             return
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()
         if key == "autoStart":
             self.auto_ok = True
+        if key == "items":
+            self.load_spots()
         if key in ("gamePhoto", "mode"):
             self.badge.forget()
         if key in ("badgeSize", "photoSize"):
@@ -2586,8 +2606,11 @@ class MainWindow(QMainWindow):
             i = CLAIM_KEYS.index(name)
             if i < len(self.closest):
                 self.claim_from_panel(self.closest[i]["id"])
-        elif name == "skip" and self.closest:
-            self.set_skipped([self.closest[0]["id"]], True)
+        elif name == "skip":
+            if self.closest:
+                self.set_skipped([self.closest[0]["id"]], True)
+            else:
+                self.skip_stop()
         elif name in ("explore", "overlay"):
             if name in MODES[self.opts["mode"]]:
                 self.set_option(name, "false" if self.opts[name] else "true")

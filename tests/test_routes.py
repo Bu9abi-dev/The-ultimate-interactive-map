@@ -1,6 +1,6 @@
 import random
 
-from ultimap.routes import TELEPORT, nearest_neighbour, next_stop, path_length, plan_route, region_route
+from ultimap.routes import TELEPORT, located, nearest_neighbour, next_stop, path_length, plan_route, region_route
 
 
 def pts(n, seed=1, size=1000):
@@ -10,14 +10,14 @@ def pts(n, seed=1, size=1000):
 
 def test_visits_every_point_once():
     p = pts(30)
-    route = plan_route(p, {"x": 500, "y": 500}, max_dist=None)
+    route = plan_route(p, {"x": 500, "y": 500})
     assert sorted(q["i"] for q in route) == list(range(30))
 
 
 def test_two_opt_not_worse_than_nearest_neighbour():
     for seed in range(20):
         p, start = pts(35, seed), {"x": 0, "y": 0}
-        assert path_length(plan_route(p, start, max_dist=None), start) <= path_length(nearest_neighbour(p, start), start) + 1e-6
+        assert path_length(plan_route(p, start), start) <= path_length(nearest_neighbour(p, start), start) + 1e-6
 
 
 def test_two_opt_untangles_a_crossing():
@@ -26,20 +26,27 @@ def test_two_opt_untangles_a_crossing():
     assert path_length(plan_route(p, start), start) < path_length(p, start)
 
 
-def test_deterministic_and_local():
-    p, start = pts(200, 7, 5000), {"x": 2500, "y": 2500}
-    a, b = plan_route(p, start, max_points=40, max_dist=1200), plan_route(list(p), start, max_points=40, max_dist=1200)
-    assert a == b and 0 < len(a) <= 40
-    assert all(((q["x"] - 2500) ** 2 + (q["y"] - 2500) ** 2) ** 0.5 <= 1200 for q in a)
+def test_deterministic():
+    p, start = pts(40, 7), {"x": 500, "y": 500}
+    assert plan_route(p, start) == plan_route(list(p), start)
 
 
 def test_empty():
     assert plan_route([], {"x": 0, "y": 0}) == []
 
 
-def test_nothing_near_starts_at_the_closest_spot():
-    p = [{"x": x, "y": 0} for x in (5000, 5100, 5200, 9000)]
-    assert [q["x"] for q in plan_route(p, {"x": 0, "y": 0}, max_dist=1000)] == [5000, 5100, 5200]
+def test_farming_goes_where_the_most_is_first():
+    spots = [{"id": str(x), "x": x, "y": 0} for x in (1000, 5000, 5020, 5040, 9000, 9020)]
+    ways = [{"x": x, "y": 0} for x in (990, 4990, 8990)]
+    walks = lambda start: [s["x"] for s in region_route(spots, ways, start, best_first=True) if s.get("waypoint")]
+    assert walks(None) == [4990, 8990, 990]
+    assert walks({"x": 1010, "y": 0}) == [4990, 8990]  # what's next to you still comes before any teleport
+
+
+def test_item_spots_take_the_place_of_the_closest_pin():
+    pins = [{"x": 0, "y": 0, "area": "Liyue", "region": "Lisha"}, {"x": 100, "y": 0, "area": "Mondstadt", "region": ""}]
+    assert [(s["area"], s["place"]) for s in located([{"x": 10, "y": 0}, {"x": 90, "y": 5}], pins)] == [("Liyue", "Lisha"), ("Mondstadt", "Mondstadt")]
+    assert located([{"x": 1, "y": 1}], [])[0]["area"] == "" and located([], pins) == []
 
 
 def test_region_route_teleports_where_that_beats_walking():
@@ -92,3 +99,22 @@ def test_next_stop_follows_what_is_left_and_where_you_are():
     assert at(3, 100) == (1, False)
     done |= {"a", "c"}
     assert at(3, 100) == (4, False)
+
+
+def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_teleport_to():
+    from types import SimpleNamespace
+    from ultimap.app import MainWindow as W
+    ways = [{"x": 0, "y": 0}, {"x": 5000, "y": 0}]
+    stops = region_route([{"id": f"stop-{x}", "x": x, "y": 0} for x in (50, 100, 150, 5050, 5100)], ways, best_first=True)
+    calls, w = [], SimpleNamespace(pos=None, opts={"radius": 40}, db=SimpleNamespace(left=lambda s: True), js=lambda *a: calls.append(a))
+    w.route = {"name": "Crystal Core", "stops": stops, "next": 0, "farm": True}
+    w.to_get, w.update_nearby = lambda s: W.to_get(w, s), lambda: W.advance_route(w)
+    go = lambda x: (setattr(w, "pos", (x, 0)), W.advance_route(w), w.route["next"])[-1]
+    assert go(2000) == 0 and go(5) == 1  # teleport, then the first spot
+    assert go(100) == 1 and go(75) == 1 and calls[-1] == ("setRouteNext", 1, [2])  # the second one first: it counts too
+    assert go(50) == 1 and go(75) == 3  # still there, then walking on
+    W.skip_stop(w)
+    assert stops[w.route["next"]].get("waypoint")  # the third skipped: on to the next walk
+    W.skip_stop(w)
+    assert w.route["next"] == len(stops) and all(s.get("done") for s in stops if "id" in s)
+    W.skip_stop(w)  # nothing left: nothing happens
