@@ -16,6 +16,7 @@ import threading
 import time
 import zipfile
 from collections import OrderedDict
+from itertools import takewhile
 from pathlib import Path
 
 import cv2
@@ -35,7 +36,7 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_
                       open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, skip_file, wanted
-from .routes import REACH, next_stop, path_length, plan_route, region_route
+from .routes import REACH, next_stop, path_length, plan_route, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
 
@@ -287,7 +288,7 @@ class RouteData(QObject):
     icons = Signal(int)  # map id: item icons downloaded (or their links saved)
     points = Signal(int, int, list)  # map id, label id, [{x, y, ug}]
     spots = Signal(int, list, list)  # map id, label ids, [{x, y, ug, item}]
-    region = Signal(int, str, list)  # map id, region key, stops (see region_route)
+    guide = Signal(int, str, list)  # map id, route name, stops (see region_route)
     failed = Signal(str)
 
     def __init__(self):
@@ -311,16 +312,16 @@ class RouteData(QObject):
         threading.Thread(target=self._run, args=(self.spots, map_id, importer.spots_of, (label_ids,), i18n.hoyolab_lang()),
                          daemon=True).start()
 
-    def plan_region(self, map_id, key, left, start):
-        threading.Thread(target=self._region, args=(map_id, key, left, start, i18n.hoyolab_lang()), daemon=True).start()
+    def plan_guide(self, map_id, name, left, start):
+        threading.Thread(target=self._guide, args=(map_id, name, left, start, i18n.hoyolab_lang()), daemon=True).start()
 
-    def _region(self, map_id, key, left, start, lang):
+    def _guide(self, map_id, name, left, start, lang):
         ways = []
         try:  # without the lock: its file is its own, and icon downloads can hold that for a while
             ways = importer.waypoints(str(map_dir(map_id)), map_id=map_id, lang=lang)
         except Exception as e:  # offline: the route still works, it just can't say where to teleport
             log.warning("waypoints failed: %s", e)
-        self.region.emit(map_id, key, region_route(left, ways, start))
+        self.guide.emit(map_id, name, region_route(left, ways, start))
 
     def _run(self, signal, map_id, fn, args, lang="en-us"):
         try:
@@ -536,7 +537,7 @@ class Bridge(QObject):
     def markRegion(self, key, explored): self.w.mark_region(key, explored)
 
     @Slot(str)
-    def routeRegion(self, key): self.w.start_region_route(key)
+    def startGuide(self, spec): self.w.start_guide(json.loads(spec))
 
     @Slot(str, bool)
     def setSkipped(self, marker_id, skipped): self.w.set_skipped([marker_id], skipped)
@@ -774,6 +775,35 @@ def paint_arrow(p: QPainter, tip: QPointF, ux: float, uy: float, col: QColor):
     p.drawPolygon(QPolygonF([tip, back + side, back - side]))
 
 
+def paint_path(p: QPainter, pts: list[QPointF], gap: float):
+    """The walk ahead: from you (pts[0]) through the next stops. Starts gap px out, so your own arrow stays clear."""
+    if len(pts) < 2:
+        return
+    d = pts[1] - pts[0]
+    n = (d.x() ** 2 + d.y() ** 2) ** 0.5
+    line = QPolygonF(([pts[0] + d * (gap / n)] if n > gap else []) + pts[1:])
+    p.setBrush(Qt.NoBrush)
+    for col, w in ((QColor(7, 8, 12, 170), 5.5), (ROUTE_COLOR, 3)):  # dark edge: shows on snow and sea alike
+        p.setPen(QPen(col, w, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline(line)
+
+
+def paint_teleport(p: QPainter, bottom: QPointF):
+    """"Teleport" on a small pill, its bottom edge centred on a point."""
+    f = QFont("Segoe UI")
+    f.setPixelSize(12)
+    f.setWeight(QFont.DemiBold)
+    p.setFont(f)
+    text = tr("guide.pill")
+    w = p.fontMetrics().horizontalAdvance(text) + 18
+    r = QRectF(bottom.x() - w / 2, bottom.y() - 20, w, 20)
+    p.setPen(QPen(ROUTE_COLOR, 1.5))
+    p.setBrush(QColor(7, 8, 12, 225))
+    p.drawRoundedRect(r, 10, 10)
+    p.setPen(QColor("#EEF1F7"))
+    p.drawText(r, Qt.AlignCenter, text)
+
+
 class MinimapOverlay(QWidget):
     """Draws marker icons on top of the game's own minimap, plus rim arrows toward things just off it.
 
@@ -787,9 +817,11 @@ class MinimapOverlay(QWidget):
         self.items: list[tuple[dict, float, float]] = []  # marker, dx, dy in map px from the player
         self.scale = 0.83  # map px per minimap screen px (physical); updated from every fix
         self.near_id = None
+        self.path: list[tuple[float, float]] = []  # the route's stops up to the next teleport, like items' dx, dy
+        self.hop = False  # the route says to teleport now
         self._icons = {}
 
-    def update_view(self, items, scale, near_id, game_rect):
+    def update_view(self, items, scale, near_id, game_rect, path=(), hop=False):
         screen = QGuiApplication.primaryScreen()
         self.dpr = screen.devicePixelRatio()
         if game_rect:
@@ -800,7 +832,7 @@ class MinimapOverlay(QWidget):
         s = gh / 1080
         x, y, w, h = MINIMAP_RECT_1080P
         self.setGeometry(*(int(v / self.dpr) for v in (gx + x * s, gy + y * s, w * s, h * s)))
-        self.items, self.scale, self.near_id = items, scale, near_id
+        self.items, self.scale, self.near_id, self.path, self.hop = items, scale, near_id, path, hop
         self.show()
         self.update()
 
@@ -814,6 +846,11 @@ class MinimapOverlay(QWidget):
         clip.addEllipse(c, r, r)
         ico = max(14, int(size * 0.09))
         arrows = 0
+        p.save()
+        p.setClipPath(clip)
+        k = self.scale * self.dpr
+        paint_path(p, [c] + [c + QPointF(dx / k, dy / k) for dx, dy in self.path], size * 0.07)
+        p.restore()
         for m, dx, dy in self.items:  # nearest first
             # map px -> minimap physical px -> our logical px
             px, py = dx / self.scale / self.dpr, dy / self.scale / self.dpr
@@ -828,6 +865,8 @@ class MinimapOverlay(QWidget):
                 arrows += not stop
                 ux, uy = px / dist, py / dist
                 paint_arrow(p, c + QPointF(ux * (r - 2), uy * (r - 2)), ux, uy, marker_color(m))
+        if self.hop:
+            paint_teleport(p, QPointF(size / 2, size - 1))
         p.end()
 
 
@@ -857,6 +896,7 @@ class PopoutMap(QWidget):
         self.hd: float | None = None
         self.items: list[tuple[dict, float, float]] = []  # same as the overlay's: marker, dx, dy
         self.near_id = None
+        self.path, self.hop = [], False  # same as the overlay's
         self.hint = "popout.hint"
         self._tiles: OrderedDict = OrderedDict()  # (z, x, y) -> QPixmap, least recently drawn first
         self._layer = (None, None)  # (z, tiles) it shows, QPixmap
@@ -866,8 +906,8 @@ class PopoutMap(QWidget):
         self._wheel = 0
         self._hover = self._over_close = False
 
-    def update_view(self, at, heading, items, near_id):
-        self.at, self.items, self.near_id = at, items, near_id
+    def update_view(self, at, heading, items, near_id, path=(), hop=False):
+        self.at, self.items, self.near_id, self.path, self.hop = at, items, near_id, path, hop
         if heading is not None:  # turn half-way each fix, the short way round, like the page's arrow
             self.hd = heading if self.hd is None else (self.hd + ((heading - self.hd + 540) % 360 - 180) * 0.5) % 360
         self.show()
@@ -973,6 +1013,7 @@ class PopoutMap(QWidget):
                          self.layer(z, tiles), QRectF(0, 0, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE))
         p.setRenderHint(QPainter.Antialiasing)
         c, ico, view = QPointF(w / 2, h / 2), 20, QRectF(0, 0, w, h)
+        paint_path(p, [c] + [c + QPointF(dx / s, dy / s) for dx, dy in self.path], 14)
         for m, dx, dy in reversed(self.items):  # nearest first in the list: draw it last, on top
             pt = c + QPointF(dx / s, dy / s)
             if view.adjusted(-ico, -ico, ico, ico).contains(pt):
@@ -998,6 +1039,8 @@ class PopoutMap(QWidget):
         p.setBrush(QColor("#F2C46D"))
         p.drawPath(you)
         p.resetTransform()
+        if self.hop:
+            paint_teleport(p, QPointF(w / 2, h - 10))
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -1148,12 +1191,12 @@ class MainWindow(QMainWindow):
         self.routes.items.connect(self.on_route_items)
         self.routes.points.connect(self.on_route_points)
         self.routes.spots.connect(self.on_spots)
-        self.routes.region.connect(self.on_region_route)
+        self.routes.guide.connect(self.on_guide)
         self.routes.icons.connect(self.on_route_icons)
         self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
         self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
-        # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}; what's left in a region: "region": True, and its
-        # stops are pins with their own id, type and icon, maybe after a {"waypoint": True} to teleport to
+        # {"id", "name", "icon", "stops": [{x, y, ug}], "next": index}; a guided route through what's left: "guide": True, and its
+        # stops are pins with their own id, type and icon, with a {"waypoint": True} wherever you should teleport first
         self.route: dict | None = None
         self.route_from: tuple[float, float] | None = None  # where to plan from when not tracking
         self.route_items: dict[int, dict] = {}
@@ -1356,7 +1399,7 @@ class MainWindow(QMainWindow):
         self.profile = name
         self.settings.setValue("profile", name)
         self.open_db()
-        if self.route and self.route.get("region"):  # planned from what the other profile had left
+        if self.route and self.route.get("guide"):  # planned from what the other profile had left
             self.clear_route()
         self.send_markers()
         self.send_profiles()
@@ -1438,6 +1481,7 @@ class MainWindow(QMainWindow):
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
         meta["opts"] = self.opts
+        meta["guide"] = json.loads(self.settings.value("guide", "null"))  # what the last guided route went through
         meta["hotkeysOk"] = self.hotkeys_ok
         self.js("init", meta)
         self.js("setCharacters", self.characters, self.character)
@@ -1759,6 +1803,9 @@ class MainWindow(QMainWindow):
         if not self.pos:
             return
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, **self.only())
+        stop = self.route_pin()
+        if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
+            around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
         self.nearby = around[:4]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
                                "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby])
@@ -1776,23 +1823,27 @@ class MainWindow(QMainWindow):
         else:
             self.badge.hide()
         on_minimap = self.shows("overlay") and self.worker and in_game
-        items = []
+        items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
             shown = self.spots_around() if self.character else [m for m, _ in around]
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
                 r = self.route
-                ahead = [s for s in r["stops"][r["next"]:] if "id" not in s or self.db.left(s)][:3]
-                ids = {s.get("id") for s in ahead}  # region route: these pins are drawn as stops, not twice
+                hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
+                walk = takewhile(lambda s: not s.get("waypoint"), r["stops"][r["next"]:])  # up to the next teleport
+                ahead = [s for s in walk if "id" not in s or self.db.left(s)]
+                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ahead]
+                ahead = ahead[:3]
+                ids = {s.get("id") for s in ahead}  # guided route: these pins are drawn as stops, not twice
                 items = [({"id": s.get("id", f"route-{k}"), "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
         if on_minimap:
-            self.overlay.update_view(items, self.scale, close and close["id"], rect)
+            self.overlay.update_view(items, self.scale, close and close["id"], rect, path, hop)
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
-            self.popout.update_view(self.pos, self.heading, items, close and close["id"])
+            self.popout.update_view(self.pos, self.heading, items, close and close["id"], path, hop)
 
     # ---------- farming routes ----------
     def on_route_items(self, map_id, items):
@@ -1875,30 +1926,32 @@ class MainWindow(QMainWindow):
             self.js("toast", msg("msg.routeFar", name=self.route["name"]))
         self.update_nearby()
 
-    def start_region_route(self, key):
-        """Route through everything left in a region ("area|region") that the filters show."""
-        area, _, region = key.partition("|")
-        only = self.only()
-        left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId"))}
-                for m in self.db.markers if (m.get("area"), m.get("region", "")) == (area, region) and self.db.left(m) and wanted(m, **only)]
+    def start_guide(self, spec):
+        """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
+        map, "region": one of its regions or "*" for all, "cats": what to include}. Rarity and difficulty filters count too."""
+        self.settings.setValue("guide", json.dumps(spec))
+        area, region, only = spec["area"], spec["region"], self.only() | {"cats": set(spec["cats"])}
+        left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId")),
+                 "place": m.get("region") or m.get("area") or ""} for m in self.db.markers
+                if (not area or m.get("area") == area and region in ("*", m.get("region", ""))) and self.db.left(m) and wanted(m, **only)]
         if left:
-            self.routes.plan_region(MAP_ID, key, left, self.pos and {"x": self.pos[0], "y": self.pos[1]})
+            name = area if region == "*" else region or area
+            self.routes.plan_guide(MAP_ID, name or importer.MAPS[MAP_ID], left, self.pos and {"x": self.pos[0], "y": self.pos[1]})
         else:
-            self.js("regionRouteNone")
+            self.js("guideNone")
 
-    def on_region_route(self, map_id, key, stops):
+    def on_guide(self, map_id, name, stops):
         if map_id != MAP_ID:
             return
-        area, _, region = key.partition("|")
-        self.route = {"id": key, "name": region or area, "icon": None, "stops": stops, "next": 0, "region": True}
-        self.send_route(fit="far" if stops[0].get("waypoint") else True)
+        self.route = {"id": "guide", "name": name, "icon": None, "stops": stops, "next": 0, "guide": True}
+        self.send_route(fit=not stops[0].get("waypoint"))  # a waypoint: the page goes there by itself
         self.update_nearby()
 
     def send_route(self, fit: bool | str = False):
         self.js("setRoute", self.route, fit)
 
     def advance_route(self):
-        """Next stop reached (within the badge radius; on a region route: claimed or skipped): move on to the one after."""
+        """Next stop reached (within the badge radius; on a guided route: claimed or skipped): move on to the one after."""
         r = self.route
         if not r:
             return
@@ -1907,8 +1960,14 @@ class MainWindow(QMainWindow):
         def here(s):
             return self.pos and ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5 <= self.opts["radius"]
 
-        if r.get("region"):
-            i = next_stop(stops, i or bool(here(stops[0])), self.db.left)
+        if r.get("guide"):
+            i, hop = next_stop(stops, self.db.left, self.pos and {"x": self.pos[0], "y": self.pos[1]}, i)
+            if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
+                stops.insert(i, teleport_to(stops[i]))
+                r["next"] = i
+                self.send_route()
+                return
+            i -= hop
         else:
             while i < len(stops) and here(stops[i]):
                 i += 1
@@ -1917,6 +1976,15 @@ class MainWindow(QMainWindow):
             self.js("setRouteNext", i)
             if i == len(stops):
                 self.js("toast", msg("msg.routeDone", name=r["name"], n=sum(not s.get("waypoint") for s in stops)))
+
+    def route_pin(self) -> tuple[dict, float] | None:
+        """The guided route's next pin and its distance, once you're within the badge radius of it."""
+        r = self.route
+        s = r["stops"][r["next"]] if r and r.get("guide") and r["next"] < len(r["stops"]) else {}
+        if "id" not in s or (d := ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5) > self.opts["radius"]:
+            return None
+        m = next((m for m in self.db.markers if m["id"] == s["id"]), None)
+        return m and (m, d)
 
     def clear_route(self):
         self.route = None
