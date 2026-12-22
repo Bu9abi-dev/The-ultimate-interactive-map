@@ -14,7 +14,7 @@ def with_n(mm, angle=0.0):
     a = np.radians(angle)
     cx, cy = h / 2 + np.sin(a) * h * 0.385, h / 2 - np.cos(a) * h * 0.385
     over = mm.copy()
-    cv2.putText(over, "N", (int(cx - 9), int(cy + 9)), cv2.FONT_HERSHEY_TRIPLEX, 0.8, (235, 235, 235), 2, cv2.LINE_AA)
+    cv2.putText(over, "N", (int(cx - 9), int(cy + 9)), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (235, 235, 235), 2, cv2.LINE_AA)
     return cv2.addWeighted(over, 0.8, mm, 0.2, 0)
 
 
@@ -49,6 +49,13 @@ def test_gate_learns_the_n_and_spots_menus():
     assert g.visible(frames[9]) is True  # back to the game: resumes at once
 
 
+def test_gate_never_learns_the_big_map():
+    g = MinimapGate()
+    for _ in range(12):  # the game's map standing still over the minimap: every frame is alike, and it can be tracked too
+        g.learn(menu(0))
+    assert not g.armed
+
+
 def test_gate_stays_off_when_the_minimap_rotates():
     g = MinimapGate()
     for f in walk(14, angle=lambda i: 50.0 * i):
@@ -75,10 +82,11 @@ def test_guard_first_fix_also_needs_confirmation_and_checks_scale():
     t = TeleportGuard()
     assert not t.accept(500, 500, True, 1.0)
     assert t.accept(510, 505, True, 1.0)
-    assert not t.accept(3000, 100, True, 2.0) and not t.accept(3000, 100, True, 2.0)  # big-map zoom, not minimap
+    assert not t.accept(3000, 100, True, 1.75) and not t.accept(3000, 100, True, 1.75)  # big-map zoom, not minimap
     t.reset()
     assert t.last is None and not t.accept(3000, 100, True, 2.0)  # Find me: scale forgotten, still needs two
     assert t.accept(3000, 100, True, 2.0)
+    assert not t.accept(500, 500, True, 1.0) and t.accept(500, 500, True, 1.0)  # the minimap's other zoom: half as wide
 
 
 def test_guard_relocate_to_a_picked_spot():

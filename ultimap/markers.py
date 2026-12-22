@@ -99,8 +99,9 @@ class MarkerDB:
         """Still to get: not claimed, not skipped for now."""
         return marker["id"] not in self.claimed and marker["id"] not in self.skipped
 
-    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, **only) -> list[tuple[dict, float]]:
-        """Up to n markers still to get within radius, nearest first, with their distance. only: see wanted()."""
+    def nearby_unclaimed(self, x: float, y: float, radius: float, n: int = 5, deep: bool = False, **only) -> list[tuple[dict, float]]:
+        """Up to n markers still to get within radius, nearest first, with their distance. deep: you're underground, so
+        not the ones on the surface. only: see wanted()."""
         if not len(self._xy):
             return []
         d = np.hypot(self._xy[:, 0] - x, self._xy[:, 1] - y)
@@ -109,7 +110,7 @@ class MarkerDB:
             if d[i] > radius or len(out) == n:
                 break
             m = self.markers[i]
-            if self.left(m) and wanted(m, **only):
+            if self.left(m) and (m.get("floorId") or not deep) and wanted(m, **only):
                 out.append((m, float(d[i])))
         return out
 
@@ -157,8 +158,7 @@ class AutoCollect:
 
     Conservative on purpose: a marker counts only after `hits` fixes in a row within range (one jittery
     fix never claims), and then only once you walk away again or have stood there `dwell` seconds.
-    Underground markers (floorId) are never auto-claimed: the minimap can't tell surface from below.
-    Neither is one with another next to it: you pick which with a key, and both stay unclaimed if you don't."""
+    One with another next to it is never auto-claimed: you pick which with a key, and both stay unclaimed if you don't."""
 
     def __init__(self, hits: int = 2, dwell: float = 2.0):
         self.hits, self.dwell = hits, dwell
@@ -169,9 +169,9 @@ class AutoCollect:
         self.seen.clear()
 
     def update(self, near: list[tuple[dict, float]], radius: float, now: float) -> list[dict]:
-        """near: unclaimed (marker, distance) pairs around this fix, as far out as the claim prompt looks. radius: how
+        """near: unclaimed (marker, distance) pairs around this fix, on the floor you're on, as far out as the claim prompt looks. radius: how
         close counts as standing at it. Returns the markers to claim now."""
-        inside = {m["id"]: m for m, d in near if d <= radius and not m.get("floorId")}
+        inside = {m["id"]: m for m, d in near if d <= radius}
         self.spared &= inside.keys()
         out = []
         for mid, (m, n, _, crowd) in list(self.seen.items()):

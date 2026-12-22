@@ -528,7 +528,7 @@ def route_icons(out: str, items: list[dict]) -> int:
 
 
 def route_points(out: str, label_id: int, map_id: int = 2, lang: str = "en-us") -> list[dict]:
-    """Spots of one route item in map px: [{x, y, ug}] (ug: on an underground / other floor).
+    """Spots of one route item in map px: [{x, y, ug, floor, group}] (ug: on an underground / other floor, floor: which one).
     The pin list only answers top-level label ids, so the whole group is fetched and cached in
     routes/<group>.json, then filtered here."""
     item = next((i for i in route_items(out, map_id, lang) if i["id"] == int(label_id)), None)
@@ -545,18 +545,28 @@ def waypoints(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
     return _spots(out, 1, WAYPOINTS, map_id, lang)
 
 
+MOUTHS, PASSAGES = {410, 521}, {488, 489, 490}  # label ids in group 426: cave and underwater cave; ways up, down or both between floors
+
+
+def doors(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Ways into the underground floors, in map px: [{x, y, floor (it leads to), group (of floors), out (to the surface)}]."""
+    return [{**d, "out": out_} for out_, ids in ((True, MOUTHS), (False, PASSAGES)) for d in _spots(out, 426, ids, map_id, lang) if d["floor"]]
+
+
 def _spots(out: str, group: int, label_ids: set[int], map_id: int, lang: str) -> list[dict]:
     path = os.path.join(out, "routes", f"{group}.json")
     hit = _cached(path)
-    if not hit:
+    if not hit or "spots" not in hit:  # "points" in files from before floors were kept
         q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
         info = api("/v3/map/info", **q)["info"]["detail_v2"]
-        pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])), int(bool(p.get("point_group")))]
+        pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])),
+                *([g.get("floor_id") or 0, g.get("group_id") or 0] if (g := p.get("point_group")) else [])]
                for p in api("/v3/map/point/list", **q, label_ids=group)["point_list"]]
-        hit = {"time": time.time(), "points": pts}
+        hit = {"time": time.time(), "spots": pts}
         os.makedirs(os.path.dirname(path), exist_ok=True)
         _write_json(path, hit)
-    return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid in label_ids]
+    return [{"x": x, "y": y, "ug": bool(g), "floor": g[0] if g else 0, "group": g[1] if g else 0}
+            for lid, x, y, *g in hit["spots"] if lid in label_ids]
 
 
 def spots_of(out: str, label_ids: list[int], map_id: int = 2, lang: str = "en-us") -> list[dict]:

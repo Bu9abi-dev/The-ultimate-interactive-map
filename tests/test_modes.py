@@ -43,3 +43,18 @@ def test_a_picked_character_comes_before_the_items_you_switched_on():
     assert MainWindow.needs(win) == [59, 35]  # only what this map has
     win.character = "amber"
     assert MainWindow.needs(win) == [33, 55]
+
+
+def test_nothing_is_right_here_while_the_position_may_be_old():
+    from unittest.mock import MagicMock
+    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, opts={"radius": 40, "spot": "minimap"}, cap={"state": "tracking", "fixAt": 1.0})
+    w.db.nearby_unclaimed.return_value = [({"id": "a", "type": "Common Chest", "x": 1, "y": 1}, 1.4)]
+    w.route_pin.return_value, w.shows = None, lambda key: False
+    w.set_stale = lambda: MainWindow.set_stale(w)
+    w.update_nearby = lambda: MainWindow.update_nearby(w)
+    w.update_nearby()
+    assert [m["id"] for m in w.closest] == ["a"]
+    MainWindow.on_paused(w)
+    assert w.nearby == w.closest == [] and w.js.call_args.args == ("setNearby", [], [], True)
+    w.update_nearby()  # something else changed while the menu is open: still nothing
+    assert w.closest == []

@@ -31,7 +31,7 @@ CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o or 1/l/i, in case someo
 # tests/test_phone.py makes sure every function is in one of them.
 STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFloors", "setOpts", "setRouteItems", "setSpots",
          "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby")
-EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteName", "guideNone", "routeFailed",
+EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteDoor", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
 PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
            "importFailed", "showNews", "showSetup", "startTour")

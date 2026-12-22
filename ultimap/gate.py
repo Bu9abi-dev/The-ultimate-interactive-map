@@ -38,6 +38,20 @@ def n_signature(mm_bgr: np.ndarray) -> np.ndarray:
     return s / n if n > 1e-6 else s
 
 
+def _drawn_n() -> np.ndarray:
+    """What n_signature() gives for the game's N: real minimaps are 0.29 (snow) to 0.8 alike, anything else at most 0.2."""
+    k = 8
+    img = np.zeros((SIG_SIZE[1] * k, SIG_SIZE[0] * k), np.uint8)
+    cv2.polylines(img, [np.array([(14, 23), (14, 7), (27, 23), (27, 7)]) * k], False, 255, 3 * k, cv2.LINE_AA)
+    s = cv2.resize(img, SIG_SIZE, interpolation=cv2.INTER_AREA).astype(np.float32)
+    s = np.maximum(s - cv2.GaussianBlur(s, (0, 0), 2), 0)
+    s -= s.mean()
+    return s / np.linalg.norm(s)
+
+
+DRAWN_N = _drawn_n()
+
+
 def similarity(a: np.ndarray, b: np.ndarray) -> float:
     return float((a * b).sum())
 
@@ -46,6 +60,7 @@ def similarity(a: np.ndarray, b: np.ndarray) -> float:
 class MinimapGate:
     """learn() with crops that tracked well; visible() says True / False, or None while not sure yet."""
     threshold: float = 0.35  # below: not the minimap
+    like_n: float = 0.25  # only learns from frames with something like an N there: the game's map can match too
     need: int = 6  # good frames before the gate switches on
     settle: float = 0.55  # median score of learned frames needed (a rotating minimap never gets there)
     hidden_frames: int = 2  # in a row before we call it hidden (a quest icon can cover the N for a frame)
@@ -60,6 +75,8 @@ class MinimapGate:
 
     def learn(self, mm_bgr: np.ndarray):
         sig = n_signature(mm_bgr)
+        if similarity(sig, DRAWN_N) < self.like_n:
+            return
         if self.base is None:
             self.base = sig
         else:
@@ -104,6 +121,9 @@ class TeleportGuard:
             self.pending.clear()
             self._take(x, y, scale)
             return True
+        zoomed = scale and self.scale and next((z for z in (1 / 3, 1 / 2, 2 / 3, 3 / 2, 2, 3) if abs(scale / self.scale / z - 1) < 0.1), None)
+        if zoomed:  # the minimap's own zooms (ZOOMS in tracker.py), not some other map
+            self.scale *= zoomed
         if scale and self.scale and abs(scale / self.scale - 1) > self.scale_tol:
             self.pending.clear()
             self._odd_scale += 1
@@ -127,7 +147,8 @@ class TeleportGuard:
     def _take(self, x, y, scale):
         self.last = (x, y)
         if scale:
-            self.scale = scale if self.scale is None else self.scale * 0.8 + scale * 0.2
+            jumped = self.scale is None or abs(scale / self.scale - 1) > self.scale_tol
+            self.scale = scale if jumped else self.scale * 0.8 + scale * 0.2
 
     def reset(self, x: float | None = None, y: float | None = None):
         """Forget the position (Find me), or set it (picked on the map)."""

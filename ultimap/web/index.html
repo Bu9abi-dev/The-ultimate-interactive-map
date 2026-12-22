@@ -173,6 +173,10 @@
   .popup .floor { display: block; margin: -4px 0 8px; color: var(--gold); font-size: 12px; }
   .floor-label { width: max-content !important; height: auto !important; padding: 2px 8px; border-radius: 8px; white-space: nowrap;
     background: rgba(7,8,12,.85); border: 1px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 600; pointer-events: none; }
+  /* you're underground: the surface goes as dark as in the game, your floor's own map (another pane) stays bright */
+  .leaflet-tile-pane { transition: opacity .35s; }
+  body.deep .leaflet-tile-pane { opacity: .23; }
+  body.deep #map { background: #121517; }
   .leaflet-container { font: inherit; }
   /* own layer per tile: Chromium then shrinks it from all its pixels, inside a shared layer it used a half-size copy (blurry).
      Leaflet's blend mode is for fading tiles, which is off, and costs a pass each */
@@ -458,7 +462,7 @@
   .gps .now { display: flex; align-items: center; gap: 12px; }
   .gps .sign { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: rgba(45,212,191,.14); color: #2DD4BF; }
   .gps .sign svg { grid-area: 1 / 1; display: none; }
-  .gps[data-s=go] .s-go, .gps[data-s=teleport] .s-way, .gps[data-s=here] .s-pin, .gps[data-s=next] .s-pin, .gps[data-s=done] .s-ok { display: block; }
+  .gps[data-s=go] .s-go, .gps[data-s=teleport] .s-way, .gps[data-s=here] .s-pin, .gps[data-s=next] .s-pin, .gps[data-s=through] .s-door, .gps[data-s=done] .s-ok { display: block; }
   .gps[data-s=teleport] .sign { background: #2DD4BF; color: #04201C; }
   .gps .txt { flex: 1; min-width: 0; }
   .gps b { display: block; font-size: 17px; line-height: 1.3; font-weight: 600; }
@@ -576,7 +580,7 @@
       <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
     </div>
     <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button></div>
-    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk. The line is straight, so mind cliffs and walls.</p>
+    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls.</p>
   </section>
 
   <section data-in="map">
@@ -618,7 +622,7 @@
     <label class="switch" data-modes="full"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
     <label class="switch" data-modes="full"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
     <label class="switch" data-modes="full" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
-    <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Underground ones are never auto-claimed: the minimap can't tell surface from below. When two are close together, you pick which." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
+    <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
     <details data-modes="nearby full">
       <summary data-i18n="badge.settings">Badge settings</summary>
       <div class="field">
@@ -736,6 +740,7 @@
       <svg class="s-go" id="guideArrow" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 19-8-4.5L4 21z"/></svg>
       <svg class="s-way" width="22" height="30" viewBox="0 0 16 22" fill="currentColor"><path d="M8 1l3.5 7L8 15 4.5 8z"/><path d="M2 13l6 7 6-7-1 6-5 2.5-5-2.5z"/></svg>
       <svg class="s-pin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <svg class="s-door" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21v-8a9 9 0 0 1 18 0v8"/><path d="M12 10v10M8 16l4 4 4-4"/></svg>
       <svg class="s-ok" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
     </div>
     <div class="txt" role="status" aria-live="polite"><b id="guideTitle"></b><span id="guideSub"></span></div>
@@ -801,7 +806,7 @@
       </div>
           <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
         </div>
-        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Underground ones are never auto-claimed. When two are close together, you pick which.</p>
+        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which.</p>
       </section>
     </div>
     <footer>
@@ -1237,7 +1242,7 @@ const Pins = L.Renderer.extend({
     const put = (m, x, y) => {
       const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), pic = icons || m.item && few;
       const sp = pic ? this._icon(m, m.item ? size * 1.3 : size, done, near, skip) : this._dot(m);
-      g.globalAlpha = done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9;
+      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1);
       g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
       if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
       if (pic) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
@@ -1395,8 +1400,13 @@ function setPointInfo(id, info) {
   }
 }
 
-// ---------- underground / other floors: overlay image + dimmed surface, for the popup's or nearest marker, or all in view ----------
-let floors = new Map(), floorLayers = new Map(), popupFloor = null;
+// ---------- underground / other floors: overlay image + dimmed surface, for the one you're on, the popup's or nearest marker's, or all in view ----------
+let floors = new Map(), floorLayers = new Map(), popupFloor = null, deep = 0;  // deep: the floor you're on, 0: the surface
+function setDeep(id) {
+  if (id === deep) return;
+  deep = id; document.body.classList.toggle("deep", !!deep);
+  drawFloors(); if (pins) pins.redraw(); setStatusSub();
+}
 const floorOf = id => { const m = id && markers[byId.get(id)]; return m && m.floorId || null; };
 function setFloors(list) {
   floors = new Map(list.map(f => [f.id, f]));
@@ -1417,15 +1427,15 @@ function floorLayer(f) {
 }
 function drawFloors() {
   if (!map || !cfg) return;
-  const focus = new Set([popupFloor, floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
-  if (cfg.opts.floors && map.getZoom() >= iconZoom()) {
+  const focus = new Set([popupFloor, deep || floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
+  if (cfg.opts.floors && !deep && map.getZoom() >= iconZoom()) {
     const view = map.getBounds();
     for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
   }
   for (const [id, g] of floorLayers) if (!want.has(id)) { map.removeLayer(g); floorLayers.delete(id); }
   for (const id of want) if (!floorLayers.has(id)) floorLayers.set(id, floorLayer(floors.get(id)).addTo(map));
   for (const [id, g] of floorLayers) {  // the floor you're looking at: darker surface, its map on top of overlapping floors
-    g.rect.setStyle({ fillOpacity: focus.has(id) ? .55 : .2 });
+    g.rect.setStyle({ fillOpacity: deep ? 0 : focus.has(id) ? .55 : .2 });
     if (focus.has(id) && g.img) g.img.bringToFront();
   }
 }
@@ -1529,7 +1539,8 @@ function updateRegions() {
 // glides to the newest fix at screen rate, and while following it stays put and the map slides under it.
 let route, target, heading = null;
 const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t: 0, frame: 0, drawn: null };
-function setPlayer(x, y, hd) {
+function setPlayer(x, y, hd, floor) {
+  setDeep(floor);
   const fresh = !map.hasLayer(player);
   if (fresh || Math.hypot(x - cam.x, y - cam.y) > 300) {  // first fix or a teleport: be there at once
     Object.assign(cam, { x, y, vx: 0, vy: 0, tx: x, ty: y }); player.setLatLng(ll(x, y));
@@ -1592,10 +1603,12 @@ function drawRoute() {
 }
 
 let nearKey = "";
-function setNearby(list, close) {
-  last.nearby = [list, close];
+let stale = false;  // paused or lost: you may be elsewhere by now
+function setNearby(list, close, old = false) {
+  last.nearby = [list, close, old];
+  if (old !== stale) { stale = old; updateGuide(); }
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
-  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, old, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
@@ -1603,7 +1616,7 @@ function setNearby(list, close) {
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
-  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("nearby.none"); ul.append(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(old ? "nearby.stale" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
     b.className = "go"; c.className = "claim";
@@ -1734,7 +1747,7 @@ function setRoute(r, fit) {
   routeLayer.later = line({ weight: 2, opacity: .45 });
   routeLayer.edge = line({ color: "#07080C", weight: 9, opacity: .55 });
   routeLayer.line = line({ weight: 5, opacity: .95 });
-  setRouteNext(r.next);
+  setRouteNext(r.next); drawDoor();
   if (fit && !map.hasLayer(player)) {  // new route while not tracking: show all of it
     setFollow(false);
     const side = [panelW() + 32, 32], edge = [32, 32];
@@ -1777,12 +1790,21 @@ function setRouteNext(i, got = []) {  // got: farming, the stops you just reache
   }
   updateGuide(); fillSteps();
 }
+function setRouteDoor(d) { if (routeData) { routeData.door = d; drawDoor(); drawRouteLine(); updateGuide(); } }
+function drawDoor() {  // the way into (or out of) the cave the next stop is in
+  const d = routeData.door;
+  if (routeLayer.door) { routeLayer.door.remove(); routeLayer.door = null; }
+  if (!d) return;
+  const el = document.createElement("div"); el.className = "rstop door";
+  el.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-8a8 8 0 0 1 16 0v8"/></svg>';
+  routeLayer.door = L.marker(ll(d.x, d.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false, keyboard: false, zIndexOffset: 600 }).addTo(routeLayer);
+}
 function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); } }
 function drawRouteLine() {  // from you (when tracked) through the stops up to the next teleport
   if (!routeData) return;
   const { stops, next } = routeData, s = stops[next];
   const rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !over(o)).map(o => ll(o.x, o.y)) : [];
-  if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng());  // to the waypoint you teleport
+  if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng(), ...routeData.door ? [ll(routeData.door.x, routeData.door.y)] : []);  // to the waypoint you teleport
   routeLayer.edge.setLatLngs(rest); routeLayer.line.setLatLngs(rest);
 }
 
@@ -1819,17 +1841,18 @@ let guideKey = "";
 function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
   if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
-  const dx = s ? s.x - cam.tx : 0, dy = s ? s.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? "here" : "go";
+  const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
+  const way = door && t(!deep ? "door.in" : s.ug ? "door.level" : "door.out");
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
-  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, cfg.keys.claim].join("|");
+  const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, cfg.keys.claim].join("|");
   if (key === guideKey) return;
   guideKey = key;
   $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
   $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : "guide." + what, { dir: dir && t("dir." + dir), key: window.PHONE ? "“" + t("guide.got") + "”" : cfg.keys.claim, name: r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
-    : iso([s.waypoint && s.place, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
+    : iso([s.waypoint && s.place, way, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
   $("guideGot").hidden = !s || s.waypoint || r.farm; $("guideSkip").hidden = !s || s.waypoint && !r.farm;
   $("guideSkip").textContent = t(s && s.waypoint ? "guide.skipPlace" : "skip.one");  // farming: a waypoint you don't have
   $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
@@ -1865,11 +1888,15 @@ function setStatus(state, sub) {
   drawNear();
   $("status").dataset.s = state;
   $("statusTitle").textContent = t("status." + state);
-  $("statusSub").textContent = msg(sub);
+  setStatusSub();
   const go = $("go"); go.classList.toggle("stop", tracking); go.querySelector("span").textContent = t(tracking ? "track.stop" : "track.start");
-  if (state === "idle") firstFix = true;
+  if (state === "idle") { firstFix = true; setDeep(0); }
   if (!$("cap").hidden) renderCap();
   setFollow(follow);
+}
+function setStatusSub() {  // while underground also which floor: imported data, textContent only
+  const [state, sub] = last.status || [], f = state === "tracking" && floors.get(deep);
+  $("statusSub").textContent = msg(sub) + (f ? " · ▼ " + f.name : "");
 }
 function setPreview(url) {
   last.preview = url;

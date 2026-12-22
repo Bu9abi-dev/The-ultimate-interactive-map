@@ -46,9 +46,9 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_
                       open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
-from .routes import located, next_stop, region_route, teleport_to
+from .routes import door, located, next_stop, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
-from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
@@ -165,13 +165,25 @@ _build_lock = threading.Lock()
 _building: set[int] = set()
 
 
+def read_floors(map_id: int | None = None) -> list[dict]:
+    """The map's underground layers with their box in map px, and "path": the image, "" if it isn't on disk."""
+    d = map_dir(map_id)
+    try:
+        floors = json.loads((d / "floors.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [f | {"path": str(d / f["img"]) if (d / f["img"]).exists() else ""} for f in floors if f.get("x0") is not None and f["id"]]
+
+
 def get_tracker(map_id: int, progress=None) -> MinimapTracker:
     with _build_lock:  # one build at a time: two writers of the same map_features.npz would clash
         if map_id not in TRACKERS:
             d = map_dir(map_id)
             if progress:
                 progress("Loading map image", 0.02)
-            TRACKERS[map_id] = MinimapTracker(cv2.imread(str(d / "map.png")), str(d / "map_features.npz"), progress=progress)
+            meta = json.loads((d / "tiles" / "meta.json").read_text(encoding="utf-8"))
+            TRACKERS[map_id] = MinimapTracker(lambda: cv2.imread(str(d / "map.png")), str(d / "map_features.npz"),
+                                              (meta["height"], meta["width"]), progress, [f for f in read_floors(map_id) if f["path"]])
         return TRACKERS[map_id]
 
 
@@ -366,6 +378,7 @@ class RouteData(QObject):
     def __init__(self):
         super().__init__()
         self.lock = threading.Lock()  # one download at a time: they share cache files, and the next one then finds it cached
+        self.doors: dict[int, list[dict]] = {}  # map id -> ways underground (importer.doors), there once a route has loaded
 
     def load_items(self, map_id):
         threading.Thread(target=self._items, args=(map_id, i18n.hoyolab_lang()), daemon=True).start()
@@ -375,6 +388,14 @@ class RouteData(QObject):
         if items:  # the list shows first; icons trickle in after
             importer.route_icons(str(map_dir(map_id)), items)
             self.icons.emit(map_id)
+
+    def _doors(self, map_id, lang) -> list[dict]:
+        if map_id not in self.doors:
+            try:
+                self.doors[map_id] = importer.doors(str(map_dir(map_id)), map_id=map_id, lang=lang)
+            except Exception as e:  # offline, or a map without any: the line goes straight to underground pins
+                log.warning("cave entrances failed: %s", e)
+        return self.doors.get(map_id, [])
 
     def load_spots(self, map_id, label_ids):
         threading.Thread(target=self._run, args=(self.spots, map_id, importer.spots_of, (label_ids,), i18n.hoyolab_lang()),
@@ -400,7 +421,7 @@ class RouteData(QObject):
             ways = importer.waypoints(str(map_dir(map_id)), map_id=map_id, lang=lang)
         except Exception as e:  # offline: the route still works, it just can't say where to teleport
             log.warning("waypoints failed: %s", e)
-        self.guide.emit(map_id, name, region_route(left, ways, start, best_first=bool(item)), item)
+        self.guide.emit(map_id, name, region_route(left, ways, start, self._doors(map_id, lang), best_first=bool(item)), item)
 
     def _run(self, signal, map_id, fn, args, lang="en-us"):
         try:
@@ -440,7 +461,7 @@ class HdArt(QObject):
 
 
 class TrackWorker(QThread):
-    fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
+    fix = Signal(float, float, float, int, bool, float, int)  # x, y, scale, inliers, is_global, heading (-1 = unknown), floor (0 = surface)
     lost = Signal(bool)  # True: a far-away match is waiting to repeat before we believe it
     paused = Signal()  # a menu or the big map covers the minimap
     preview = Signal(str)  # minimap crop as a JPEG data URL
@@ -450,6 +471,8 @@ class TrackWorker(QThread):
     ended = Signal()  # the source closed by itself (game closed or minimised)
 
     STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
+    SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
+    EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -457,13 +480,13 @@ class TrackWorker(QThread):
         self.others = list(others)  # other downloaded map ids to try once we've been lost a while
         self.gate, self.guard = MinimapGate(), TeleportGuard()
         self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
-        self.latest = (None, None)  # last minimap crop and frame, for diagnostics
+        self.latest = None  # last minimap crop, for diagnostics
 
     def step(self, mm):
         """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
         vis = self.gate.visible(mm)
         prev = self.tracker.last
-        f = self.tracker.locate(mm)
+        f = self.tracker.locate(mm, quick=vis is False)
         if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
             self.tracker.last = prev  # keep the last good position while the menu is up
             self.guard.pending.clear()
@@ -477,10 +500,13 @@ class TrackWorker(QThread):
         return "lost", f
 
     def run(self):
+        # One core, steadily: OpenCV's pool spread each frame over every core and kept them spinning in between, which
+        # cost more than it saved and hitched the game. Back to its default below, for building a map's index.
+        cv2.setNumThreads(1)
         n, lost_since, probe, hits = 0, None, 0, {}
         win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
         logged, errors = time.perf_counter(), 0
-        size = None
+        seen, state, fix, shown = None, None, None, False  # the last crop that was matched, what came of it, and is the preview up to date
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             cmd, self.cmd = self.cmd, None
@@ -493,40 +519,52 @@ class TrackWorker(QThread):
                 self.guard.reset(cmd[1], cmd[2])
                 log.info("Relocate: searching around %.0f, %.0f", cmd[1], cmd[2])
             try:
-                frame = self.source.read()
-                if frame is not None:
-                    size = (frame.shape[1], frame.shape[0])
-                    mm = crop_minimap(frame)
-                    self.latest = (mm, frame)
-                    what, f = self.step(mm)
+                mm = self.source.read()
+                if mm is not None:
+                    self.latest = mm
                     win["frames"] += 1
-                    if what == "fix":
-                        lost_since = None
-                        hd = heading(mm)
+                    same = seen is not None and seen.shape == mm.shape and cv2.absdiff(mm, seen).mean() < self.SAME
+                    shown &= same
+                    # Matching is the costly part, so it waits while it couldn't tell us anything new: the picture hasn't
+                    # changed since a fix, a menu still covers the minimap, or nothing has matched for 3 seconds (a
+                    # domain, a loading screen). A far-away match that is waiting to repeat gets its next frame at once.
+                    still = state == "fix" and same and fix[-1] == self.tracker.floor_seen  # else a new floor still has to prove itself
+                    slow = (state == "paused" and self.gate.visible(mm) is False
+                            or state == "lost" and t0 - lost_since > 3 and not self.guard.pending)
+                    matched = bool(cmd) or not (still or slow and n % self.EVERY)
+                    if matched:
+                        seen = mm
+                        state, f = self.step(mm)
+                        if state == "fix":
+                            lost_since = None
+                            hd = heading(mm)
+                            fix = (f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd, f.floor)
+                        elif state == "lost":
+                            self.lost.emit(f is not None)
+                            lost_since = lost_since or t0
+                            if f is None and self.others and t0 - lost_since > 3:  # one other map per try
+                                mid = self.others[probe % len(self.others)]
+                                probe += 1
+                                t = peek_tracker(mid)
+                                g = t and (t.reset() or t.locate(mm))
+                                prev = hits.get(mid)
+                                # two fixes in a row at the same spot: a single match could be chance
+                                if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
+                                    log.info("Minimap matches map %s: switching", mid)
+                                    self.elsewhere.emit(mid)
+                                    self.running = False
+                                hits[mid] = g
+                    if state == "fix" and (matched or n % self.EVERY == 0):  # standing still: now and then, so auto-collect keeps counting
                         win["fix"] += 1
-                        win["global"] += f.is_global
-                        win["inl"] += f.inliers
-                        self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
-                    elif what == "paused":
+                        win["global"] += fix[4]
+                        win["inl"] += fix[3]
+                        self.fix.emit(*fix)
+                    elif state == "paused":
                         win["paused"] += 1
                         self.paused.emit()
-                    else:
-                        self.lost.emit(f is not None)
-                        lost_since = lost_since or t0
-                        if f is None and self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
-                            mid = self.others[probe % len(self.others)]
-                            probe += 1
-                            t = peek_tracker(mid)
-                            g = t and (t.reset() or t.locate(mm))
-                            prev = hits.get(mid)
-                            # two fixes in a row at the same spot: a single match could be chance
-                            if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
-                                log.info("Minimap matches map %s: switching", mid)
-                                self.elsewhere.emit(mid)
-                                self.running = False
-                            hits[mid] = g
                     n += 1
-                    if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
+                    if n % 3 == 1 and not shown:  # preview at ~3 Hz is enough to see what the app sees
+                        shown = True
                         jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                         self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
                 errors = 0
@@ -543,7 +581,7 @@ class TrackWorker(QThread):
             if now - win["t"] >= 1.0:
                 dt = now - win["t"]
                 st = {"fps": round(win["frames"] / dt, 1), "ms": round(win["ms"] / max(win["frames"] + win["errors"], 1)),
-                      "size": size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
+                      "size": self.source.size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
                       "inliers": round(win["inl"] / max(win["fix"], 1)), "armed": self.gate.armed, "errors": win["errors"]}
                 self.stats.emit(st)
                 if now - logged >= 10:  # low rate: enough to see what tracking was like before a problem
@@ -551,6 +589,7 @@ class TrackWorker(QThread):
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
             time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
+        cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)
             self.ended.emit()
@@ -1135,6 +1174,8 @@ class PopoutMap(QWidget):
         self.items: list[tuple[dict, float, float]] = []  # same as the overlay's: marker, dx, dy
         self.near_id = None
         self.path, self.hop = [], False  # same as the overlay's
+        self.floor: dict | None = None  # the underground floor you're on
+        self._floor = (None, None)  # its id, QPixmap
         self.hint = "popout.hint"
         self._tiles: OrderedDict = OrderedDict()  # (z, x, y) -> QPixmap, least recently drawn first
         self._layer = (None, None)  # (z, tiles) it shows, QPixmap
@@ -1144,8 +1185,8 @@ class PopoutMap(QWidget):
         self._wheel = 0
         self._hover = self._over_close = False
 
-    def update_view(self, at, heading, items, near_id, path=(), hop=False):
-        self.at, self.items, self.near_id, self.path, self.hop = at, items, near_id, path, hop
+    def update_view(self, at, heading, items, near_id, path=(), hop=False, floor=None):
+        self.at, self.items, self.near_id, self.path, self.hop, self.floor = at, items, near_id, path, hop, floor
         if heading is not None:
             self.hd = heading
         self.show()
@@ -1249,6 +1290,13 @@ class PopoutMap(QWidget):
             p.setRenderHint(QPainter.SmoothPixmapTransform)
             p.drawPixmap(QRectF(*to_view(x0 * k, y0 * k, cx, cy, s, w, h), (x1 - x0 + 1) * k / s, (y1 - y0 + 1) * k / s),
                          self.layer(z, tiles), QRectF(0, 0, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE))
+        if self.floor:  # like the game: the surface goes dark, the floor you're on stays bright
+            f = self.floor
+            if self._floor[0] != f["id"]:
+                self._floor = (f["id"], QPixmap(f["path"]))
+            p.fillRect(QRectF(0, 0, w, h), QColor(18, 21, 22, 196))
+            p.drawPixmap(QRectF(*to_view(f["x0"], f["y0"], cx, cy, s, w, h), (f["x1"] - f["x0"]) / s, (f["y1"] - f["y0"]) / s),
+                         self._floor[1], QRectF(self._floor[1].rect()))
         p.setRenderHint(QPainter.Antialiasing)
         c, ico, view = QPointF(w / 2, h / 2), 20, QRectF(0, 0, w, h)
         paint_path(p, [c] + [c + QPointF(dx / s, dy / s) for dx, dy in self.path], 14)
@@ -1408,12 +1456,15 @@ class MainWindow(QMainWindow):
         self.pending_source = None
         self.title: str | None = None
         self.pos: tuple[float, float] | None = None
+        self.floor = 0  # id of the underground / other floor you're on, 0: the surface
+        self.floors: dict[int, dict] = {}  # see read_floors
         self.heading: float | None = None  # degrees clockwise from north, from the last fix
         # capture screen: mode (window / screen / file / None), last error, when we last matched
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
-        self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
+        self.snap = (None, None)  # last minimap crop and whole frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
+        self.stale = False  # paused, or lost for a while: you may be elsewhere by now, so nothing is "right here"
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard or walkthrough showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
@@ -1641,7 +1692,7 @@ class MainWindow(QMainWindow):
         self.stop()
         MAP_ID = map_id
         self.settings.setValue("mapId", map_id)
-        self.resume_title, self.pos = resume_title, None
+        self.resume_title, self.pos, self.floor = resume_title, None, 0
         self.route, self.spots, self.route_items = None, [], {}  # spots are per map
         self.badge._icons.clear()
         self.overlay._icons.clear()
@@ -1866,12 +1917,9 @@ class MainWindow(QMainWindow):
 
     def send_floors(self):
         """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
-        try:
-            floors = json.loads((map_dir() / "floors.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            floors = []
-        self.js("setFloors", [{k: f.get(k) for k in ("id", "name", "short", "x0", "y0", "x1", "y1", "img")}
-                              | {"has": (map_dir() / f["img"]).exists()} for f in floors if f.get("x0") is not None])
+        self.floors = {f["id"]: f for f in read_floors()}
+        self.js("setFloors", [{k: f.get(k) for k in ("id", "name", "short", "x0", "y0", "x1", "y1", "img")} | {"has": bool(f["path"])}
+                              for f in self.floors.values()])
 
     def on_point_info(self, marker_id, info):
         if self.shows("gamePhoto"):
@@ -1979,7 +2027,7 @@ class MainWindow(QMainWindow):
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
-            self.snap = self.worker.latest
+            self.snap = (self.worker.latest, self.full_frame(self.worker.source))
             self.worker = None
             log.info("tracking stopped")
         self.pending_source = None
@@ -2001,6 +2049,13 @@ class MainWindow(QMainWindow):
 
     def on_lost(self, checking):
         self.set_state("searching", msg("status.checking" if checking else "status.looking"))
+        if self.cap["fixAt"] and time.monotonic() - self.cap["fixAt"] > 2:  # not for a frame or two
+            self.set_stale()
+
+    def set_stale(self):
+        if not self.stale:
+            self.stale = True
+            self.update_nearby()
 
     def on_paused(self):
         if self.cap["state"] != "paused":
@@ -2009,6 +2064,7 @@ class MainWindow(QMainWindow):
         self.badge.hide()
         self.overlay.hide()
         self.set_state("paused", msg("status.menuOpen"))
+        self.set_stale()
 
     def on_stats(self, st):
         self.cap["stats"] = st
@@ -2071,7 +2127,7 @@ class MainWindow(QMainWindow):
                                                   "Zip (*.zip)")
         if not path:
             return None
-        mm, frame = self.worker.latest if self.worker else self.snap
+        mm, frame = (self.worker.latest, with_frame and self.full_frame(self.worker.source)) if self.worker else self.snap
         try:
             log.info("saving diagnostics (full frame: %s)", with_frame)
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -2091,16 +2147,30 @@ class MainWindow(QMainWindow):
         self.js("toast", msg("msg.diagSaved", path=path))
         return path
 
-    def on_fix(self, x, y, scale, inliers, is_global, hd):
-        self.pos, self.scale, self.heading = (x, y), scale, hd
+    @staticmethod
+    def full_frame(source):
+        """A whole game frame for the diagnostics screenshot, or None."""
+        try:
+            return source.full()
+        except Exception:  # e.g. the game closed: diagnostics go without it
+            log.debug("no full frame", exc_info=True)
+            return None
+
+    def on_fix(self, x, y, scale, inliers, is_global, hd, floor=0):
+        self.pos, self.scale, self.heading, self.stale = (x, y), scale, hd, False
+        if floor != self.floor:
+            self.floor = floor
+            self.auto.reset()  # leaving the level isn't walking away from a chest
+            log.info("floor: %s", self.floors.get(floor, {}).get("name", floor) if floor else "surface")
         self.cap["fixAt"] = time.monotonic()
         if is_global:
             log.info("global fix at %.0f, %.0f (%d inliers, scale %.2f)", x, y, inliers, scale)
-        self.js("setPlayer", x, y, hd)
+        self.js("setPlayer", x, y, hd, floor)
         self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
         if self.opts["autoCollect"] and self.db and not self.setup_open:
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
-            near = self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
+            near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
+                    if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
             got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
@@ -2126,15 +2196,15 @@ class MainWindow(QMainWindow):
         self.advance_route()
         if not self.pos:
             return
-        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, **self.only())
-        stop = self.route_pin()
+        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())
+        stop = None if self.stale else self.route_pin()
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
-        self.nearby = around[:4]
+        self.nearby = [] if self.stale else around[:4]
         self.closest = claimable([m["id"] for m in self.closest], self.nearby, self.opts["radius"], stop and stop[0]["id"])
         ids = [m["id"] for m in self.closest]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
-                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids)
+                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids, self.stale)
         want = {*ids, *(m["id"] for m, _ in self.nearby[:1])}  # photo + hint: what's next to you, and the nearest thing
         for mid in want - self.asked:
             self.info.want(mid)
@@ -2149,7 +2219,7 @@ class MainWindow(QMainWindow):
         elif not flash:
             self.badge.hide()
         near_id = ids[0] if ids else None
-        on_minimap = self.shows("overlay") and self.worker and in_game
+        on_minimap = self.shows("overlay") and self.worker and in_game and not self.stale
         items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
             shown = [] if self.character else [m for m, _ in around]
@@ -2160,7 +2230,7 @@ class MainWindow(QMainWindow):
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
                 walk = takewhile(lambda s: not s.get("waypoint"), r["stops"][r["next"]:])  # up to the next teleport
                 ahead = [s for s in walk if self.to_get(s)]
-                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ahead]
+                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ([r["door"]] if r.get("door") else []) + ahead]
                 ahead = ahead[:3]
                 ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
                 items = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
@@ -2171,7 +2241,7 @@ class MainWindow(QMainWindow):
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
-            self.popout.update_view(self.pos, self.heading, items, near_id, path, hop)
+            self.popout.update_view(self.pos, self.heading, items, near_id, path, hop, self.floors.get(self.floor))
 
     # ---------- farming routes ----------
     def on_route_items(self, map_id, items):
@@ -2212,7 +2282,7 @@ class MainWindow(QMainWindow):
             it = self.route_items[s["item"]]
             self.spots.append({"id": f"farm-{len(self.spots)}", "item": it["id"], "type": it["name"], "icon": it["icon"],
                                "cat": "foe" if it["group"] == "Enemies" else "farm",
-                               "x": s["x"], "y": s["y"], "floorId": int(s["ug"])})
+                               "x": s["x"], "y": s["y"], "floorId": s["floor"] or -int(s["ug"])})
         self.js("setSpots", self.spots)
         self.update_nearby()
 
@@ -2240,7 +2310,7 @@ class MainWindow(QMainWindow):
         self.route_item = label_id
         self.settings.setValue("routeItem", label_id)
         self.settings.setValue("farmArea", area)
-        self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.pos and {"x": self.pos[0], "y": self.pos[1]})
+        self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.here())
 
     def start_guide(self, spec):
         """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
@@ -2248,12 +2318,12 @@ class MainWindow(QMainWindow):
         area, region, cats = str(spec["area"]), str(spec["region"]), [c for c in CATS if c in spec["cats"]]  # may come from a phone
         self.settings.setValue("guide", json.dumps({"area": area, "region": region, "cats": cats}))
         only = self.only() | {"cats": set(cats)}
-        left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId")),
+        left = [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "x": m["x"], "y": m["y"], "ug": bool(m.get("floorId")), "floor": m.get("floorId") or 0,
                  "place": m.get("region") or m.get("area") or ""} for m in self.db.markers
                 if (not area or m.get("area") == area and region in ("*", m.get("region", ""))) and self.db.left(m) and wanted(m, **only)]
         if left:
             name = area if region == "*" else region or area
-            self.routes.plan_guide(MAP_ID, name or importer.MAPS[MAP_ID], left, self.pos and {"x": self.pos[0], "y": self.pos[1]})
+            self.routes.plan_guide(MAP_ID, name or importer.MAPS[MAP_ID], left, self.here())
         else:
             self.js("guideNone")
 
@@ -2267,6 +2337,10 @@ class MainWindow(QMainWindow):
                       "farm": bool(item)}
         self.send_route(fit=not stops[0].get("waypoint"))  # a waypoint: the page goes there by itself
         self.update_nearby()
+
+    def here(self) -> dict | None:
+        """Where you are, as routes.py takes it. None while not tracking."""
+        return self.pos and {"x": self.pos[0], "y": self.pos[1], "floor": self.floor}
 
     def send_route(self, fit: bool = False):
         self.js("setRoute", self.route, fit)
@@ -2289,17 +2363,17 @@ class MainWindow(QMainWindow):
         r = self.route
         if not r:
             return
-        stops, got = r["stops"], []
+        stops, got, doors = r["stops"], [], self.routes.doors.get(MAP_ID, [])
         if r["farm"] and self.pos:  # it grows back, so there's nothing to claim: a spot is done once you've been at it and walk on
             for k, s in enumerate(stops):
                 if s.get("waypoint") or s.get("done"):
                     continue
-                if math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
+                if s.get("floor", 0) == self.floor and math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
                     s["been"] = True
                 elif s.get("been"):
                     s["done"] = True
                     got.append(k)
-        i, hop = next_stop(stops, self.to_get, self.pos and {"x": self.pos[0], "y": self.pos[1]}, r["next"])
+        i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors)
         if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
             stops.insert(i, teleport_to(stops[i]))
             r["next"] = i
@@ -2311,12 +2385,16 @@ class MainWindow(QMainWindow):
             self.js("setRouteNext", i, got)
             if i == len(stops):
                 self.js("toast", msg("msg.routeDone", name=r["name"], n=sum(not s.get("waypoint") for s in stops)))
+        way = self.pos and i < len(stops) and not stops[i].get("waypoint") and door(self.here(), stops[i], doors) or None
+        if way != r.get("door"):  # the stop is underground and you aren't, or the other way round: through here first
+            r["door"] = way
+            self.js("setRouteDoor", way)
 
     def route_pin(self) -> tuple[dict, float] | None:
         """The guided route's next pin and its distance, once you're within the badge radius of it."""
         r = self.route
         s = r["stops"][r["next"]] if r and not r["farm"] and r["next"] < len(r["stops"]) else {}
-        if "id" not in s or (d := ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5) > self.opts["radius"]:
+        if "id" not in s or r.get("door") or (d := ((s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) ** 0.5) > self.opts["radius"]:
             return None
         m = next((m for m in self.db.markers if m["id"] == s["id"]), None)
         return m and (m, d)

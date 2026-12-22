@@ -58,3 +58,72 @@ def test_heading_reads_player_arrow():
             cv2.fillPoly(mm, [(pts * 16).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA, 4)
             got = heading(mm)
             assert got is not None and abs((got - deg + 180) % 360 - 180) < 5, (size, deg, got)
+
+
+def test_underground_floor_is_found_and_told_apart(tmp_path):
+    """The game draws the floor you're on over a dimmed surface, and nothing but the surface when you're above it."""
+    m, cave = fake_map(1600, 1400), fake_map(500, 400, seed=5)
+    alpha = np.zeros((400, 500), np.uint8)
+    cv2.ellipse(alpha, (250, 200), (230, 180), 0, 0, 360, 255, -1)
+    cv2.imwrite(str(tmp_path / "3.png"), cv2.resize(np.dstack([cave, alpha]), None, fx=2, fy=2))  # HoYoLAB's images are twice the map's size
+    floors = [{"id": 3, "x0": 600, "y0": 500, "x1": 1100, "y1": 900, "path": str(tmp_path / "3.png")}]
+    t = MinimapTracker(m, str(tmp_path / "map_features.npz"), floors=floors)
+    game = cv2.convertScaleAbs(m, alpha=0.23, beta=16)
+    game[500:900, 600:1100][alpha > 0] = cave[alpha > 0]
+    for img, floor in ((game, 3), (m, 0)):
+        t.reset()
+        for i, (x, y) in enumerate([(850, 700), (853, 702), (700, 640)]):
+            fix = t.locate(fake_minimap(img, x, y, 0.83))
+            assert fix and abs(fix.x - x) < 3 and abs(fix.y - y) < 3 and fix.floor == floor, (floor, i, fix)
+    seen = [t.locate(fake_minimap(game, 700 + i, 640, 0.83)).floor for i in range(6)]
+    assert seen == [0, 0, 0, 3, 3, 3]  # a floor that shows for a moment only is the game fading a menu out
+    assert MinimapTracker(m, str(tmp_path / "map_features.npz")).locate(fake_minimap(game, 850, 700, 0.83)) is None  # what it was like without
+    again = MinimapTracker(lambda: m, str(tmp_path / "map_features.npz"), m.shape[:2], floors=floors)  # from the cache
+    assert again.locate(fake_minimap(game, 850, 700, 0.83)).floor == 3
+
+
+def test_index_lookup_finds_what_a_full_scan_finds():
+    t = MinimapTracker(fake_map(1500, 1100))
+    assert t.map_gray.shape == (1100, 1500)
+    for x0, y0, x1, y1 in [(0, 0, 300, 300), (250, 250, 262, 900), (700, 400, 1500, 1100), (-50, -50, 5000, 5000), (1400, 1000, 1401, 1001)]:
+        scan = np.flatnonzero(((t._kp_xy >= (x0, y0)) & (t._kp_xy < (x1, y1))).all(axis=1))
+        assert sorted(t._near(x0, y0, x1, y1)) == sorted(scan)
+
+
+def test_sources_give_the_minimap_only(tmp_path):
+    from ultimap.capture import FileSource
+
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    frame[15:233, 59:277] = 200  # the minimap's place at 1080p
+    cv2.imwrite(str(tmp_path / "shot.png"), frame)
+    src = FileSource(str(tmp_path / "shot.png"))
+    mm = src.read()
+    assert mm.shape == (218, 218, 3) and mm.min() == 200
+    assert src.size == (1920, 1080) and src.full().shape == frame.shape
+
+
+def test_standing_still_is_not_matched_again():
+    from ultimap.app import TrackWorker
+
+    m = fake_map()
+    mm = fake_minimap(m, 800, 700, 1.3)
+
+    class Still:  # the same picture 11 times, then the game closes
+        closed, size, left = False, (1920, 1080), 11
+
+        def read(self):
+            self.left -= 1
+            self.closed = self.left == 0
+            return mm
+
+        def stop(self):
+            pass
+
+    t, fixes, matched = MinimapTracker(m), [], []
+    locate = t.locate
+    t.locate = lambda crop, **kw: matched.append(1) or locate(crop, **kw)
+    w = TrackWorker(Still(), t)
+    w.fix.connect(lambda *a: fixes.append(a))
+    w.run()
+    assert len(matched) == 2  # a first fix has to repeat (TeleportGuard); the rest is the same picture
+    assert len(fixes) == 3 and fixes[0] == fixes[-1]  # still reported twice a second, for auto-collect

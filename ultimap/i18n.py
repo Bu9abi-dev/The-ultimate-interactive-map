@@ -83,6 +83,7 @@ _STAGES = [(re.compile(p), k) for p, k in (
     (r"^Building search index$", "stage.buildIndex"),
     (r"^Loading cached map index$", "stage.loadIndex"),
     (r"^Indexing map features · tile (?P<i>\d+) of (?P<n>\d+)$", "stage.indexTile"),
+    (r"^Indexing underground layers · (?P<i>\d+) of (?P<n>\d+)$", "stage.indexFloor"),
     (r"^Ready$", "stage.ready"),
 )]
 
