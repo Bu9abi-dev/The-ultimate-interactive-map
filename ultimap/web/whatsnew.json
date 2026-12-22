@@ -113,5 +113,10 @@
     "en": ["Routes stick to their stops", "While a route runs, only its stops are offered to claim, and the in-game minimap icons show nothing else. The big map still shows everything."],
     "ar": ["المسار يلتزم بمحطاته", "أثناء المسار لا تُعرض عليك للتجميع إلا محطاته، ولا تظهر أيقونات غيرها على خريطة اللعبة المصغرة. أما الخريطة الكبيرة فتُظهر كل شيء كالمعتاد."],
     "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
+  },
+  {
+    "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
+    "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
+    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
   }
 ]
