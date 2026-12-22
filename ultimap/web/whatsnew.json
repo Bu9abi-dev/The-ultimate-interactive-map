@@ -28,5 +28,10 @@
     "en": ["Updates with one click", "When a new version is out, the app tells you when it starts. Press Update now and it does the rest."],
     "ar": ["تحديث بنقرة واحدة", "عند صدور إصدار جديد يخبرك التطبيق عند تشغيله. اضغط «حدّث الآن» وسيتولّى الباقي."],
     "de": ["Updates mit einem Klick", "Gibt es eine neue Version, sagt es dir die App beim Start. Klick auf „Jetzt aktualisieren“, den Rest erledigt sie."]
+  },
+  {
+    "en": ["What's next to you, on your phone too", "Its photo and instructions open under the map on the phone, with a Claim button for each thing in reach."],
+    "ar": ["ما بجانبك يظهر على هاتفك أيضًا", "تظهر صورته وتعليماته تحت الخريطة على الهاتف، مع زر «تحديد كمُجمَّع» لكل عنصر في متناولك."],
+    "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."]
   }
 ]
