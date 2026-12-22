@@ -3,3 +3,4 @@ opencv-python>=4.8
 numpy>=1.26
 pynput>=1.7
 windows-capture>=1.4; sys_platform == "win32"
+segno>=1.6
