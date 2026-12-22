@@ -82,7 +82,9 @@ class MinimapTracker:
         xy = np.concatenate(xy_all) / self.global_scale
         desc = np.concatenate(desc_all)
         if cache_path:
-            np.savez_compressed(cache_path, xy=xy, desc=desc, shape=np.array(self.map_gray.shape), gscale=self.global_scale, clahe=1)
+            tmp = cache_path + ".tmp.npz"  # closing the app mid-write must not leave a broken index behind
+            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.map_gray.shape), gscale=self.global_scale, clahe=1)
+            os.replace(tmp, cache_path)
         return xy, desc
 
     # ---------- matching ----------

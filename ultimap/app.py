@@ -20,12 +20,13 @@ from itertools import takewhile
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QLocale, QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel,
+                               QMainWindow, QVBoxLayout, QWidget)
 
 from . import hotkeys, i18n, importer, phone
 from . import log as applog
@@ -40,7 +41,7 @@ except ImportError:  # running from source without the new requirement: the phon
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
-from .markers import AutoCollect, MarkerDB, category, skip_file, wanted
+from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
 from .routes import REACH, next_stop, path_length, plan_route, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
@@ -53,6 +54,7 @@ CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> the options that may draw over the game in it. "safe" (the default) draws nothing there.
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "popout")}
 SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
+CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
@@ -657,47 +659,84 @@ BADGE_SPOTS = {
 }
 
 
-class ClaimBadge(QWidget):
-    """Small round icon over the game when a claimable marker is near, plus its photo and hint once
-    fetched. Never takes focus or clicks."""
+class BadgeSlot(QWidget):
+    """One marker on the badge: round icon, the key that claims it, and its photo and hint once fetched."""
     SIZE = 64
     PHOTO = (240, 135)
     BOX = "background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
+    BLINK = ((0, 1), (0.15, 0.2), (0.3, 1), (0.45, 0.2), (0.6, 1), (1, 0))  # time, opacity: two blinks, then fade out
+    BLINK_MS = 1800  # the page's --blink is the same
 
-    def __init__(self):
-        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                         | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
-        self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(2)
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(2)
         self.icon = QLabel()
         self.icon.setAlignment(Qt.AlignCenter)
-        self.key = QLabel(KEY["claim"])  # plus "▼ B1" when the marker is underground
+        self.key = QLabel()  # plus "▼ B1" when the marker is underground
         self.key.setAlignment(Qt.AlignCenter)
         self.photo = QLabel()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         for w in (self.icon, self.key, self.photo, self.hint):
-            lay.addWidget(w, 0, Qt.AlignHCenter)
+            self.lay.addWidget(w)
+        self.fade = QGraphicsOpacityEffect(self)
+        self.fade.setEnabled(False)
+        self.setGraphicsEffect(self.fade)
+        self.anim = QPropertyAnimation(self.fade, b"opacity", self)
+        self.anim.setDuration(self.BLINK_MS)
+        for t, v in self.BLINK:
+            self.anim.setKeyValueAt(t, v)
+        self.set_sizes(100, 100)
+        self.clear()
+
+    @property
+    def leaving(self) -> bool:
+        return self.anim.state() == QPropertyAnimation.Running
+
+    def clear(self):
+        self.anim.stop()
+        self.fade.setEnabled(False)
+        self.marker_id = None
         self.photo.hide()
         self.hint.hide()
-        self._icons: dict[str, QPixmap] = {}
-        self.marker_id = None
-        self._at = (None, None)  # spot, game rect of the last show, to re-place after the photo arrives
-        self.set_sizes(100, 100)
+        self.hide()
+
+    def show_marker(self, marker: dict, pm: QPixmap, key: str) -> bool:
+        """True when this is a different marker than the one shown before."""
+        new = marker["id"] != self.marker_id
+        if new:
+            self.clear()
+            self.marker_id = marker["id"]
+        elif self.leaving:  # its claim was undone
+            self.anim.stop()
+            self.fade.setEnabled(False)
+        if pm.isNull():
+            self.icon.setText(marker["type"][:1])  # no icon downloaded: first letter of the type
+        else:
+            self.icon.setPixmap(pm)
+        self._style("#F59E0B")
+        self.key.setText(key + (f"  ▼ {marker.get('floorShort') or tr('underground')}" if marker.get("floorId") else ""))
+        self.show()
+        return new
+
+    def leave(self):
+        """Claimed: green tick, blink, fade out."""
+        self._style("#22C55E")
+        self.key.setText("✓")
+        self.fade.setEnabled(True)
+        self.anim.start()
 
     def set_sizes(self, badge: int, photo: int):
         """In % of the original: the icon with its key, and the photo with its hint."""
         self.side = self.SIZE * badge // 100
         self.photo_wh = [v * photo // 100 for v in self.PHOTO]
         self.icon.setFixedSize(self.side, self.side)
+        self.key.setMinimumWidth(self.side)  # centred under the icon, whichever side the badge lines up on
         self.key.setStyleSheet(self.BOX + f"font: 600 {max(10, 12 * badge // 100)}px 'Segoe UI'; padding: 1px 6px;")
         self.photo.setFixedSize(*self.photo_wh)
         self.hint.setStyleSheet(self.BOX + f"font: {max(10, 12 * photo // 100)}px 'Segoe UI'; padding: 4px 8px;")
-        self._icons.clear()  # scaled for the old size
-        self.marker_id = None  # treat the next one as new: its photo is drawn again at this size
 
     def set_info(self, info: dict):
         pm = QPixmap(info["img"]) if info.get("img") else QPixmap()
@@ -721,37 +760,102 @@ class ClaimBadge(QWidget):
         w = min(self.photo_wh[0], self.hint.sizeHint().width())
         self.hint.setFixedSize(w, self.hint.heightForWidth(w))
         self.hint.setVisible(bool(info.get("content")))
-        self.adjustSize()
-        self.move(*self._pos(*self._at))
 
     def _style(self, border: str):
         self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
                                 f"border-radius: {self.side // 2}px;")
 
-    def show_marker(self, marker: dict, spot: str, game_rect, claimed=False) -> bool:
-        """Returns True when this is a different marker than the one shown before."""
-        new = marker.get("id") != self.marker_id
-        if new:
-            self.marker_id = marker.get("id")
-            self.photo.hide()
-            self.hint.hide()
+
+class ClaimBadge(QWidget):
+    """What's next to you, over the game: one marker, or two side by side when both are in reach, each with its own
+    claim key. Never takes focus or clicks."""
+
+    def __init__(self):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+                         | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        self.slots = [BadgeSlot(self), BadgeSlot(self)]
+        for s in self.slots:
+            lay.addWidget(s, 0, Qt.AlignTop)
+            s.anim.finished.connect(lambda s=s: self._left(s))
+        self._icons: dict[str, QPixmap] = {}
+        self._at = (None, None)  # spot, game rect of the last show, to re-place when the size changes
+
+    def set_sizes(self, badge: int, photo: int):
+        for s in self.slots:
+            s.set_sizes(badge, photo)
+        self._icons.clear()  # scaled for the old size
+        self.forget()  # photos are drawn again at this size
+
+    def forget(self):
+        """Treat what's near as new: its photo is fetched again, or stays away if it was switched off."""
+        for s in self.slots:
+            s.clear()
+
+    def set_info(self, marker_id: str, info: dict):
+        for s in self.slots:
+            if s.marker_id == marker_id:
+                s.set_info(info)
+                self._place()
+
+    def claimed(self, ids):
+        for s in self.slots:
+            if s.marker_id in ids and self.isVisible():
+                s.leave()
+
+    def _left(self, slot: BadgeSlot):
+        slot.clear()
+        self._place()
+
+    def show_markers(self, markers: list[dict], spot: str, game_rect) -> list[str]:
+        """markers: the one or two to claim, in key order; none hides the badge once a claimed one has faded.
+        Returns the ids that weren't on it before."""
         self._at = (spot, game_rect)
+        ids, new = [m["id"] for m in markers], []
+        busy = [s for s in self.slots if s.leaving and s.marker_id not in ids]
+        for s in self.slots:
+            if s not in busy and s.marker_id not in ids:
+                s.clear()
+        used = list(busy)
+        for i, m in enumerate(markers):
+            # while one fades out the other keeps its place, and a third waits for the next fix
+            s = next((s for s in self.slots if s.marker_id in (m["id"], None) and s not in used), None) if busy else self.slots[i]
+            if s:
+                used.append(s)
+                if s.show_marker(m, self._icon(m), KEY[CLAIM_KEYS[i]]):
+                    new.append(m["id"])
+        for s in self.slots:
+            if s not in used:
+                s.clear()
+        self._place()
+        return new
+
+    def _icon(self, marker: dict) -> QPixmap:
         path = marker.get("icon")
         if path not in self._icons:
             pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
-            self._icons[path] = pm.scaled(self.side * 5 // 8, self.side * 5 // 8, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
-        pm = self._icons[path]
-        if pm.isNull():
-            self.icon.setText(marker["type"][:1])  # no icon downloaded: first letter of the type
-        else:
-            self.icon.setPixmap(pm)
-        self._style("#22C55E" if claimed else "#F59E0B")
-        self.key.setText(("✓" if claimed else KEY["claim"]) + (f"  ▼ {marker.get('floorShort') or tr('underground')}"
-                                                              if marker.get("floorId") else ""))
+            side = self.slots[0].side * 5 // 8
+            self._icons[path] = pm.scaled(side, side, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
+        return self._icons[path]
+
+    def _place(self):
+        if not any(s.marker_id for s in self.slots):
+            self.hide()
+            return
+        spot, game_rect = self._at
+        side = {"left": Qt.AlignLeft, "center": Qt.AlignHCenter, "right": Qt.AlignRight}[_anchor(spot)[0]]
+        for s in self.slots:
+            for w in (s.icon, s.key, s.photo, s.hint):
+                s.lay.setAlignment(w, side)
+            s.lay.activate()
+        self.layout().activate()
         self.adjustSize()
         self.move(*self._pos(spot, game_rect))
         self.show()
-        return new
 
     def _pos(self, spot, game_rect):
         screen = QGuiApplication.primaryScreen()
@@ -761,18 +865,24 @@ class ClaimBadge(QWidget):
         else:
             g = screen.geometry()
             gx, gy, gw, gh = g.x(), g.y(), g.width(), g.height()
-        anchor, x, y = BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
-        s = gh / 1080
-        cx = {"left": x * s, "center": gw / 2 + (x - 960) * s, "right": gw - (1920 - x) * s}[anchor]
+        anchor, x, y = _anchor(spot)
+        s, half = gh / 1080, self.slots[0].side / 2
+        # photos and a second marker grow away from the anchored edge, so they never cover the minimap
+        left = {"left": x * s - half, "center": gw / 2 + (x - 960) * s - self.width() / 2,
+                "right": gw - (1920 - x) * s + half - self.width()}[anchor]
         # keep the whole badge (photo and hint included) on the game screen
-        left = min(max(gx + cx - self.width() / 2, gx), gx + gw - self.width())
-        top = min(max(gy + y * s - self.side / 2, gy), gy + gh - self.height())
+        left = min(max(gx + left, gx), gx + gw - self.width())
+        top = min(max(gy + y * s - half, gy), gy + gh - self.height())
         mx, my, mw, mh = (v * s for v in MINIMAP_RECT_1080P)  # and off the game's minimap, which tracking reads
         if y * s < my + mh:
             left = max(left, gx + mx + mw + 8)
         else:
             top = max(top, gy + my + mh + 8)
         return int(left), int(top)
+
+
+def _anchor(spot: str) -> tuple[str, int, int]:
+    return BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
 
 
 CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA"),
@@ -1192,7 +1302,7 @@ class MainWindow(QMainWindow):
         mode = self.settings.value("mode", "safe")
         self.opts = {"mode": mode if mode in MODES else "safe",
                      "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
-                     "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
+                     "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
                      "popout": flag("popout", "false"),  # small always-on-top map window
@@ -1215,6 +1325,7 @@ class MainWindow(QMainWindow):
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
         self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
+        self.close: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
@@ -1222,7 +1333,7 @@ class MainWindow(QMainWindow):
         if self.profile not in self.profiles:
             self.profile = self.profiles[0]
         self.backup_dir: str = self.settings.value("backupDir", "")
-        self.card_id: str | None = None  # nearest marker shown on the panel's photo card
+        self.asked: set[str] = set()  # markers whose photo and hint the page has asked for and still shows
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
@@ -1326,14 +1437,15 @@ class MainWindow(QMainWindow):
         if self.db and i18n.hoyolab_lang() != self.data_lang():  # pin names don't change until "Update map"
             self.js("toast", msg("msg.pinLang", data=tr(f"datalang.{i18n.hoyolab_lang()}")))
         self.routes.load_items(MAP_ID)  # farming item names in the new language
-        self.badge.marker_id = None  # re-fetch the badge's hint in the new language
-        self.card_id = None
+        self.badge.forget()  # re-fetch hints in the new language
+        self.asked = set()
         self.popout.update()  # its hint
         self.update_nearby()
 
     # ---------- page setup ----------
     def on_page_ready(self):
         self.cap.pop("shown", None)  # fresh page: send the status again
+        self.asked = set()
         self.phone.state.clear()  # maybe another map: phones start over too
         self.send_phone()
         self.js("setKeys", KEY)
@@ -1394,7 +1506,7 @@ class MainWindow(QMainWindow):
         self.stop()
         MAP_ID = map_id
         self.settings.setValue("mapId", map_id)
-        self.resume_title, self.pos, self.card_id = resume_title, None, None
+        self.resume_title, self.pos = resume_title, None
         self.route, self.spots, self.route_items = None, [], {}  # spots are per map
         self.badge._icons.clear()
         self.overlay._icons.clear()
@@ -1612,8 +1724,8 @@ class MainWindow(QMainWindow):
                               | {"has": (map_dir() / f["img"]).exists()} for f in floors if f.get("x0") is not None])
 
     def on_point_info(self, marker_id, info):
-        if self.badge.marker_id == marker_id and self.shows("gamePhoto"):  # still the marker it was fetched for
-            self.badge.set_info(info)
+        if self.shows("gamePhoto"):
+            self.badge.set_info(marker_id, info)
         img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
         self.js("setPointInfo", marker_id, {"content": info["content"], "img": img})
 
@@ -1721,6 +1833,7 @@ class MainWindow(QMainWindow):
             self.worker = None
             log.info("tracking stopped")
         self.pending_source = None
+        self.close = []
         self.badge.hide()
         self.overlay.hide()
         if not self.pos:  # never found you: nothing to show (it keeps your last position otherwise)
@@ -1837,13 +1950,14 @@ class MainWindow(QMainWindow):
         self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
         if self.opts["autoCollect"] and self.db and not self.setup_open:
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
-            near = self.db.nearby_unclaimed(x, y, r, n=8, **self.only())
+            near = self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
             got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
                 step = got[0]["id"] if len(got) == 1 else [m["id"] for m in got]
                 self.undo_stack = (self.undo_stack + [step])[-50:]
+                self.badge.claimed({m["id"] for m in got})
                 for m in got:
                     self.js("setClaimed", m["id"], True)
                 self.js("toastUndo", msg("msg.claimedMore", type=got[0]["type"], n=len(got) - 1) if len(got) > 1
@@ -1867,21 +1981,24 @@ class MainWindow(QMainWindow):
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
         self.nearby = around[:4]
+        self.close = claimable([m["id"] for m in self.close], self.nearby, self.opts["radius"], stop and stop[0]["id"])
+        ids = [m["id"] for m in self.close]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
-                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby])
-        first = self.nearby[0][0]["id"] if self.nearby else None
-        if first != self.card_id:  # photo + hint of the nearest thing, for the map panel's card
-            self.card_id = first
-            if first:
-                self.info.want(first)
-        close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
+                               "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids)
+        want = {*ids, *(m["id"] for m, _ in self.nearby[:1])}  # photo + hint: what's next to you, and the nearest thing
+        for mid in want - self.asked:
+            self.info.want(mid)
+        self.asked = want
         rect = self.title and window_rect(self.title)
         in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        if close and self.shows("explore") and in_game:
-            if self.badge.show_marker(close, self.opts["spot"], rect) and self.shows("gamePhoto"):
-                self.info.want(close["id"])
-        elif not self.flash.isActive():
+        flash = self.flash.isActive() and not self.close  # a sample badge is up
+        if self.shows("explore") and in_game and not flash:
+            new = self.badge.show_markers(self.close, self.opts["spot"], rect)
+            for mid in new if self.shows("gamePhoto") else ():
+                self.info.want(mid)
+        elif not flash:
             self.badge.hide()
+        near_id = ids[0] if ids else None
         on_minimap = self.shows("overlay") and self.worker and in_game
         items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
@@ -1899,11 +2016,11 @@ class MainWindow(QMainWindow):
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
         if on_minimap:
-            self.overlay.update_view(items, self.scale, close and close["id"], rect, path, hop, self.opts["iconSize"])
+            self.overlay.update_view(items, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
-            self.popout.update_view(self.pos, self.heading, items, close and close["id"], path, hop)
+            self.popout.update_view(self.pos, self.heading, items, near_id, path, hop)
 
     # ---------- farming routes ----------
     def on_route_items(self, map_id, items):
@@ -2063,7 +2180,7 @@ class MainWindow(QMainWindow):
         if key == "autoStart":
             self.auto_ok = True
         if key in ("gamePhoto", "mode"):
-            self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
+            self.badge.forget()
         if key in ("badgeSize", "photoSize"):
             self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
         if key in ("popout", "mode") and not self.shows("popout"):
@@ -2073,10 +2190,10 @@ class MainWindow(QMainWindow):
         if key in ("spot", "badgeSize", "photoSize", "iconSize"):
             self.flash.start(1500)
             if key != "iconSize" and self.shows("explore"):  # a sample badge, so you can see where and how big it is
-                self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, self.opts["spot"], self.title and window_rect(self.title))
+                self.badge.show_markers([{"id": "sample", "type": "Chest", "icon": "icons/17.png"}], self.opts["spot"], self.title and window_rect(self.title))
                 photo = next((i for i in reversed(self.info.cache.values()) if i["img"]), None)
                 if photo and self.shows("gamePhoto"):
-                    self.badge.set_info(photo)
+                    self.badge.set_info("sample", photo)
         self.update_nearby()
 
     def reset_sizes(self):
@@ -2121,6 +2238,7 @@ class MainWindow(QMainWindow):
         self.db.set_claimed(marker_id, claimed)
         if claimed:
             self.undo_stack = (self.undo_stack + [marker_id])[-50:]
+            self.badge.claimed({marker_id})
         self.js("setClaimed", marker_id, claimed)
         self.update_nearby()
 
@@ -2138,7 +2256,7 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def claim_from_panel(self, marker_id):
-        """The Claim button in the Nearby list: same as F8, for when hotkeys can't reach the game."""
+        """The claim keys and the Claim buttons in the page, for when hotkeys can't reach the game."""
         if not self.db or marker_id in self.db.claimed:
             return
         m = next((m for m, _ in self.nearby if m["id"] == marker_id), None)
@@ -2149,6 +2267,7 @@ class MainWindow(QMainWindow):
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
+            self.auto.spared |= {mid} if isinstance(mid, str) else set(mid) if isinstance(mid, list) else set()
             if isinstance(mid, tuple):
                 self.set_skipped(mid[1], False)
             elif isinstance(mid, list):  # a whole region marked explored
@@ -2250,16 +2369,15 @@ class MainWindow(QMainWindow):
     def on_hotkey(self, name):
         if self.setup_open or self.recording:  # the wizard is up: hotkeys shouldn't change things behind it
             return
-        close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
-        safe = self.opts["mode"] == "safe"  # no badge to look at: the Nearby list on the map says what's next to you
-        if name == "claim" and close and safe:
-            self.claim_from_panel(close["id"])
-        elif name == "claim" and close and self.opts["explore"]:
-            self.set_claimed(close["id"], True)
-            self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title), claimed=True)
-            QTimer.singleShot(800, self.update_nearby)
-        elif name == "skip" and close and (safe or self.opts["explore"]):
-            self.set_skipped([close["id"]], True)
+        front = self.isActiveWindow() or bool(self.title) and is_foreground(self.title)
+        if hotkeys.typed(HOTKEYS[name]) and not front:  # you're typing in another app
+            return
+        if name in CLAIM_KEYS:
+            i = CLAIM_KEYS.index(name)
+            if i < len(self.close):
+                self.claim_from_panel(self.close[i]["id"])
+        elif name == "skip" and self.close:
+            self.set_skipped([self.close[0]["id"]], True)
         elif name in ("explore", "overlay"):
             if name in MODES[self.opts["mode"]]:
                 self.set_option(name, "false" if self.opts[name] else "true")

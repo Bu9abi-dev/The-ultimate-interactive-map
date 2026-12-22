@@ -21,7 +21,7 @@ The same text is in the app under *About & safety* (panel footer). Privacy polic
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it. The map itself shows the location photo and instructions large, with you on the map below.
 
 ### Overlay modes
 
@@ -47,8 +47,10 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
 - **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in the panel has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
-- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
-- **Undo** (F9): take back the last claim or skip.
+- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* its photo and instructions show under it too. A claimed one blinks twice and fades.
+- **Next to you**: in every mode, the map page shows the photo and instructions of what you're next to, as large as fits with the map still visible below. Esc or ✕ hides it until you walk away.
+- **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
+- **Undo** (~, the key left of 1): take back the last claim or skip.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
@@ -102,15 +104,16 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 
 ### Hotkeys
 
-They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
+They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
 | Key | Action | Button in the panel |
 |---|---|---|
-| F8 | Claim the marker next to you | ✓ next to it in *Nearby* |
+| F8 | Claim the marker next to you | *Claim* on its card, or ✓ next to it in *Nearby* |
+| F9 | Claim the second one, when two are close | *Claim* on its card |
 | F7 | Toggle the exploration badge | *Exploration badge* switch |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
 | F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |
-| F9 | Undo the last claim or skip | *Undo last change* (footer) |
+| ~ (left of 1) | Undo the last claim or skip | *Undo last change* (footer) |
 | F10 | Toggle icons on the in-game minimap | *Icons on in-game minimap* switch |
 
 ## Map data
