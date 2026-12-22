@@ -959,7 +959,7 @@ def _anchor(spot: str) -> tuple[str, int, int]:
 
 
 CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA"),
-              "farm": QColor("#F472B6"), "foe": QColor("#A78BFA")}  # what the picked character needs: to gather, to fight
+              "farm": QColor("#A3E635"), "foe": QColor("#F87171")}  # items: to gather, to fight
 ROUTE_COLOR = QColor("#2DD4BF")  # farming route stops (teal), apart from the gold nearest-target line
 
 
@@ -1384,10 +1384,11 @@ class MainWindow(QMainWindow):
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
+                     "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
-                     **{c: flag(c) for c in CATS}}
+                     **{c: flag(c, "false" if c == "other" else "true") for c in CATS}}
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
@@ -1438,7 +1439,7 @@ class MainWindow(QMainWindow):
         # farming filter: pick a character and the map, minimap icons and route list show only what they need
         self.characters: list[dict] = json.loads((HERE / "web" / "characters.json").read_text(encoding="utf-8"))
         self.character: str = self.settings.value("character", "")
-        self.spots: list[dict] = []  # marker-like: {id, item, type, icon, cat: "farm" or "foe", x, y, floorId}
+        self.spots: list[dict] = []  # their spots, or those of the items switched on in the panel; marker-like: {id, item, type, icon, cat: "farm" or "foe", x, y, floorId}
         self.info.ready.connect(self.on_point_info)
 
         code = self.settings.value("phoneCode") or phone.new_code()
@@ -2141,7 +2142,8 @@ class MainWindow(QMainWindow):
         on_minimap = self.shows("overlay") and self.worker and in_game
         items, path, hop = [], [], False
         if on_minimap or self.shows("popout"):
-            shown = self.spots_around() if self.character else [m for m, _ in around]
+            shown = [] if self.character else [m for m, _ in around]
+            shown += self.spots_around()
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
                 r = self.route
@@ -2178,14 +2180,18 @@ class MainWindow(QMainWindow):
         self.load_spots()
 
     def needs(self) -> list[int]:
-        """Label ids of what the picked character needs and this map has."""
-        return [i for c in self.characters if c["id"] == self.character for i in c["needs"] if i in self.route_items]
+        """Label ids to show the spots of: what the picked character needs, else the items switched on in the panel."""
+        on = next((c["needs"] for c in self.characters if c["id"] == self.character), None)
+        if on is None:
+            on = [int(i) for i in self.opts["items"].split() if i.isdecimal()]  # may come from a phone
+        return [i for i in on if i in self.route_items]
 
     def load_spots(self):
-        self.spots = []
-        if self.needs():
-            self.routes.load_spots(MAP_ID, self.needs())
-        self.js("setSpots", [])
+        needs = self.needs()
+        self.spots = [s for s in self.spots if s["item"] in needs]  # those stay up while the new ones load
+        if needs:
+            self.routes.load_spots(MAP_ID, needs)
+        self.js("setSpots", self.spots)
         self.update_nearby()
 
     def on_spots(self, map_id, label_ids, spots):
@@ -2201,7 +2207,7 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def spots_around(self) -> list[dict]:
-        """The picked character's 60 closest spots within 700 map px, nearest first (like nearby_unclaimed)."""
+        """The 60 closest of the spots on the map within 700 map px, nearest first (like nearby_unclaimed)."""
         near = [(d, s) for s in self.spots if (d := (s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) <= 700 ** 2]
         return [s for _, s in sorted(near, key=lambda n: n[0])[:60]]
 
@@ -2311,13 +2317,15 @@ class MainWindow(QMainWindow):
     def set_option(self, key, value):
         if key == "mode" and value not in MODES:
             return
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()
         if key == "autoStart":
             self.auto_ok = True
+        if key == "items":
+            self.load_spots()
         if key in ("gamePhoto", "mode"):
             self.badge.forget()
         if key in ("badgeSize", "photoSize"):

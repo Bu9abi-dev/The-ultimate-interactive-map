@@ -140,6 +140,9 @@ def label_tree(q: dict) -> tuple[dict, dict]:
     return names, icons
 
 
+SMALL = "?x-oss-process=image/resize,w_128"  # HoYoLAB's image host scales for us: a third of the download, still sharp on a pin
+
+
 def download_icons(out: str, icons: dict, label_ids) -> int:
     """Saves icons/<id>.png for each label id; returns how many were written."""
     os.makedirs(os.path.join(out, "icons"), exist_ok=True)
@@ -151,18 +154,20 @@ def download_icons(out: str, icons: dict, label_ids) -> int:
         urls = {}
     urls.update({str(lid): icons[lid] for lid in label_ids if icons.get(lid)})
     _write_json(urls_path, urls)  # the app's page loads these directly if a download below fails
-    n = 0
-    for lid in label_ids:
+
+    def one(lid):
         try:
-            data = icons.get(lid) and get(icons[lid])
+            data = icons.get(lid) and (get(icons[lid] + SMALL) or get(icons[lid]))
         except OSError as e:  # an icon is nice-to-have: fall back to a letter badge
             log.warning("icon %s skipped: %s", lid, e)
-            continue
+            return 0
         if data:
             with open(os.path.join(out, "icons", f"{lid}.png"), "wb") as f:
                 f.write(data)
-            n += 1
-    return n
+        return bool(data)
+
+    with ThreadPoolExecutor(8) as pool:
+        return sum(pool.map(one, label_ids))
 
 
 def ensure_icons(out: str, lang: str = "en-us", map_id: int = 2) -> int:
@@ -478,8 +483,9 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
     return len(markers)
 
 
-# Farming routes: resources that respawn, so they never go in markers.json / claims.
-ROUTE_GROUPS = {10: "Specialties", 60: "Materials", 11: "Ores", 50: "Enemies"}  # top-level label id -> panel group
+# Everything that isn't a chest, oculus or puzzle: shown on the map only if you ask, farmed on routes, never in markers.json / claims.
+ROUTE_GROUPS = {10: "Specialties", 60: "Materials", 11: "Ores", 50: "Enemies", 173: "Wood", 232: "Fishing", 273: "Animals",
+                1: "Waypoints", 426: "Landmarks", 51: "Experience"}  # top-level label id -> panel group
 ROUTE_MAX_AGE = 7 * 24 * 3600  # re-download a cached list after a week
 UNNAMED = {878: "Wavebinder"}  # labels HoYoLAB left without a name
 
@@ -498,7 +504,7 @@ def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
     that have pins on this map). Cached per language in routes/items[.<lang>].json; route_icons() fetches their icons."""
     path = os.path.join(out, "routes", "items.json" if lang == "en-us" else f"items.{lang}.json")
     hit = _cached(path)
-    if hit:
+    if hit and hit.get("groups") == len(ROUTE_GROUPS):  # else saved by a version that knew fewer groups
         return hit["items"]
     q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
     items = []
@@ -511,7 +517,7 @@ def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
                               "parent": top["id"], "count": c["point_count"], "icon": f"icons/{c['id']}.png",
                               "url": c.get("icon") or ""})
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    _write_json(path, {"time": time.time(), "items": items})
+    _write_json(path, {"time": time.time(), "groups": len(ROUTE_GROUPS), "items": items})
     return items
 
 

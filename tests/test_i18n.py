@@ -28,7 +28,7 @@ def test_every_key_the_code_uses_exists():
     used |= set(re.findall(r'\bt\("([\w.]+)"', html))
     used |= set(re.findall(r'"([\w.]+)"', " ".join(re.findall(r"\bt\(([^()]*\?[^()]*)\)", html))))  # t(a ? "x" : "y")
     used |= {f"status.{s}" for s in ("idle", "searching", "tracking", "error")}
-    used |= {f"route.group.{g}" for g in re.search(r"ROUTE_GROUPS = \[([^\]]+)\]", html).group(1).replace('"', "").split(", ")}
+    used |= {f"route.group.{g}" for g in re.search(r"ITEM_GROUPS = \[([^\]]+)\]", html).group(1).replace('"', "").split(", ")}
     py = (ROOT / "app.py").read_text(encoding="utf-8")
     spaces = {k.split(".")[0] for k in en if "." in k}
     used |= {k for k in re.findall(r'"(\w+\.[\w.]+)"', py) if k.split(".")[0] in spaces and not re.search(r"\.(json|png|jpg|npz)$", k)}  # msg("a.b" if x else "a.c")
