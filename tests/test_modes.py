@@ -2,14 +2,16 @@ import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import Qt  # noqa: E402
+import pytest  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from ultimap.app import MODES, SIZES, THEMES, MainWindow  # noqa: E402
+from ultimap.app import MODES, SIZES, THEMES, MainWindow, upgrade_modes  # noqa: E402
 
-ON = {"explore": True, "gamePhoto": True, "overlay": True, "popout": True}
+ON = {"explore": True, "gamePhoto": True, "overlay": True, "path": True, "popout": True}
 HTML = (Path(__file__).resolve().parents[1] / "ultimap" / "web" / "index.html").read_text(encoding="utf-8")
 
 
@@ -19,16 +21,73 @@ def drawn(mode, **opts):
 
 
 def test_what_each_mode_draws_over_the_game():
-    assert drawn("safe") == set()  # whatever the switches say
-    assert drawn("nearby") == {"explore"}
-    assert drawn("full") == set(ON)
-    assert drawn("full", overlay=False) == set(ON) - {"overlay"}  # the switches still count
+    assert drawn("safe") == set()
+    assert drawn("nearby", explore=False) == {"explore"}  # the switches are Custom's own
+    assert drawn("full", overlay=False) == set(ON) - {"popout"}
+    assert drawn("custom", overlay=False, popout=False) == {"explore", "gamePhoto", "path"}
 
 
-def test_panel_shows_only_the_switches_a_mode_allows():
+def test_the_switches_are_in_the_panel_in_custom_only():
     for key in ON:
         row = re.search(rf'<label class="switch" data-modes="([\w ]+)"[^\n]*data-opt="{key}"', HTML)
-        assert set(row.group(1).split()) == {m for m, allowed in MODES.items() if key in allowed}, key
+        assert row.group(1) == "custom", key
+
+
+def window(tmp_path, **saved):
+    s = QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat)
+    for k, v in saved.items():
+        s.setValue(k, v)
+    upgrade_modes(s)
+    w = MagicMock(settings=s, pos=None, opts={**{k: s.value(k, "false" if k == "popout" else "true") == "true" for k in ON}, "mode": s.value("mode", "safe")})
+    w.shows = lambda k: MainWindow.shows(w, k)
+    w.set = lambda k, v: MainWindow.set_option(w, k, v)
+    w.drawn = lambda: {k for k in ON if w.shows(k)}
+    return w
+
+
+@pytest.mark.parametrize("saved, mode, draws", [
+    ({}, "safe", set()),
+    ({"mode": "full"}, "full", {"explore", "gamePhoto", "overlay", "path"}),
+    ({"mode": "full", "overlay": "false"}, "custom", {"explore", "gamePhoto"}),  # the path went with the icons then
+    ({"mode": "full", "popout": "true"}, "custom", set(ON)),
+    ({"mode": "nearby", "explore": "false"}, "safe", set()),
+])
+def test_an_update_draws_nothing_new_over_the_game(tmp_path, saved, mode, draws):
+    w = window(tmp_path, **saved)
+    assert (w.opts["mode"], w.drawn()) == (mode, draws)
+
+
+def test_custom_starts_from_what_is_drawn_and_is_remembered(tmp_path):
+    w = window(tmp_path)
+    w.set("mode", "custom")
+    assert w.drawn() == set()  # from Safest: nothing until you switch it on
+    w.set("path", "true")
+    w.set("mode", "safe")
+    assert w.drawn() == set()
+    w.set("mode", "custom")
+    assert w.drawn() == {"path"}
+
+
+def test_a_hotkey_in_experimental_switches_one_thing_off(tmp_path):
+    w = window(tmp_path, mode="full")
+    w.set("overlay", "false")  # F10
+    assert w.opts["mode"] == w.settings.value("mode") == "custom" and w.drawn() == {"explore", "gamePhoto", "path"}
+
+
+def test_the_path_draws_without_the_icons(tmp_path):
+    chest = {"id": "a", "type": "Common Chest", "icon": "", "ug": 0, "x": 30, "y": 0}
+    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=0.8,
+                  opts={"radius": 40, "spot": "minimap", "iconSize": 100}, route={"stops": [chest], "next": 0, "name": "", "icon": ""})
+    w.db.nearby_unclaimed.return_value, w.spots_around.return_value, w.route_pin.return_value = [(chest, 30)], [], None
+    for on, items, path in ((("path",), 0, 1), (("overlay",), 1, 0), (("path", "overlay"), 1, 1)):
+        w.shows = lambda key: key in on
+        MainWindow.update_nearby(w)
+        args = w.overlay.update_view.call_args.args
+        assert (len(args[0]), len(args[4])) == (items, path), on
+    w.overlay.hide.reset_mock()
+    w.shows = lambda key: False
+    MainWindow.update_nearby(w)
+    w.overlay.hide.assert_called_once()
 
 
 def test_size_sliders_follow_their_widget_and_start_in_range():
@@ -51,7 +110,6 @@ def test_a_picked_character_comes_before_the_items_you_switched_on():
 
 
 def test_nothing_is_right_here_while_the_position_may_be_old():
-    from unittest.mock import MagicMock
     w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, opts={"radius": 40, "spot": "minimap"}, cap={"state": "tracking", "fixAt": 1.0})
     w.db.nearby_unclaimed.return_value = [({"id": "a", "type": "Common Chest", "x": 1, "y": 1}, 1.4)]
     w.route_pin.return_value, w.shows = None, lambda key: False
