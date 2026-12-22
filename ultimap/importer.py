@@ -352,11 +352,11 @@ def difficulty(p: dict) -> int:
 
 def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
     """Tag markers with their nation ("area"), in-game region (HoYoLAB map anchor), so a whole region can be marked
-    100% explored, and difficulty ("diff"). Writes regions.json. Returns markers tagged (0 if done before)."""
+    100% explored, their patch order ("ord"), and difficulty ("diff"). Writes regions.json. Returns markers tagged (0 if done before)."""
     path = os.path.join(out, "markers.json")
     with open(path, encoding="utf-8") as f:
         markers = json.load(f)
-    if os.path.exists(os.path.join(out, "regions.json")) and all("area" in m and "diff" in m for m in markers):
+    if os.path.exists(os.path.join(out, "regions.json")) and all("ord" in m and "diff" in m for m in markers):
         return 0
     q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
     info = api("/v3/map/info", **q)["info"]["detail_v2"]
@@ -365,6 +365,7 @@ def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
     for a in api("/v1/map/map_anchor/list", **q)["list"]:
         (x0, y0), (x1, y1) = to_map_px(info, a["l_x"], a["l_y"]), to_map_px(info, a["r_x"], a["r_y"])
         regions.append({"name": a["name"].replace("\xa0", " "), "area": areas.get(a.get("area_id"), ""),
+                        "id": int(a["id"]), "area_id": a.get("area_id"),
                         "x0": min(x0, x1), "y0": min(y0, y1), "x1": max(x0, x1), "y1": max(y0, y1)})
     points = {f"hoyolab-{p['id']}": p for p in api("/v3/map/point/list", **q, label_ids="13,4,186")["point_list"]}  # top-level groups only
     for m in markers:
@@ -374,6 +375,9 @@ def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
                   and (not m["area"] or not r["area"] or r["area"] == m["area"])), None)
         m["area"] = m["area"] or (r and r["area"]) or MAPS.get(map_id, "")
         m["region"] = r["name"] if r else ""
+        # HoYoLAB numbers nations and regions as they are released, so its ids are the patch order; no region = last
+        area_id = p.get("area_id") if p.get("area_id") in areas else r["area_id"] if r and r["area"] else 999
+        m["ord"] = area_id * 100_000 + (r["id"] if r else 99_999)
     _write_json(os.path.join(out, "regions.json"), regions)
     _write_json(path, markers)
     return len(markers)
