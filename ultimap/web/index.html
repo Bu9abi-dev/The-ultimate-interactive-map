@@ -1353,8 +1353,7 @@ function claimPop(id) {
 let closeIds = [], nearEls = new Map(), nearHidden = new Set(), nearH = 0;  // nearH: how much of the map's top it covers
 function drawNear() {
   nearHidden = new Set([...nearHidden].filter(id => closeIds.includes(id)));  // walked away: next time it shows again
-  // shortcut: no card on a phone until phone.css lays it out
-  const ids = tracking && !window.PHONE && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
+  const ids = tracking && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
   for (const [id, el] of nearEls)
     if (!ids.includes(id) && !(tracking && el.classList.contains("got")) || ids.includes(id) && el.classList.contains("got")) { el.remove(); nearEls.delete(id); }  // gone, or its claim was undone
   for (const id of ids) if (!nearEls.has(id) && byId.has(id)) { nearEls.set(id, nearCard(markers[byId.get(id)])); fillNear(id); }
@@ -1384,7 +1383,7 @@ function fillNear(id) {
 }
 function hideNear() { nearHidden = new Set(closeIds); drawNear(); }
 new ResizeObserver(() => {  // you glide to the middle of what's left of the map
-  const n = $("near"); nearH = n.hidden ? 0 : n.offsetTop + n.offsetHeight;
+  const n = $("near"); nearH = n.hidden || window.PHONE ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
   if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }).observe($("near"));
 new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));

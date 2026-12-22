@@ -43,7 +43,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
   const resized = new ResizeObserver(() => {
     if (!map) return;
     map.invalidateSize({ pan: false });
-    if (follow && map.hasLayer(player)) centerOn(player.getLatLng(), map.getZoom(), { animate: false });
+    if (follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }  // back to the middle
   });
   addEventListener("DOMContentLoaded", () => resized.observe(document.getElementById("map")));  // once the page's script has run
   document.getElementById("map").addEventListener("touchstart", () => {  // following: pinch zooms around you, not the fingers

@@ -2334,8 +2334,8 @@ class MainWindow(QMainWindow):
         if self.db and "setMarkers" in self.phone.state:  # with what was claimed or skipped since it was sent
             self.phone.state["setMarkers"] = (self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
         self.phone.join(events)
-        if self.card_id:  # photo and hint of the nearest thing
-            self.info.want(self.card_id)
+        for mid in self.asked:  # photo and hint of what's next to you
+            self.info.want(mid)
 
     def on_phone_call(self, name, args):
         if not self.db or name in phone.MARKER_CALLS and not any(m["id"] == args[0] for m in self.db.markers):
