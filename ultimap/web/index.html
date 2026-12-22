@@ -244,6 +244,8 @@
   .popup .info p { margin: 0; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .popup .skipped { display: block; margin: -4px 0 8px; color: var(--muted); font-size: 12px; }
   .popup button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; background: var(--ink); color: var(--on-ink); }
+  .popup .why { margin: 10px 0 0; max-width: 260px; color: var(--muted); font-size: 12px; }
+  .popup .why button { height: auto; padding: 4px 0; background: none; color: var(--fg); font-weight: 400; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   .popup button.alt { margin-inline-start: 8px; background: transparent; color: var(--fg); border: 1px solid var(--line-hi); }
 
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -891,7 +893,7 @@
 </div>
 
 <div class="fabs">
-  <button class="fab" id="charOff" hidden title="Show everything again" data-i18n-title="char.off">
+  <button class="fab" id="charOff" hidden>
     <span id="charOffText"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
   <button class="fab round" id="pickSpot" hidden aria-label="Pick my spot on the map" title="Click where you are on the map; the app searches around there" data-i18n-aria="cap.pick" data-i18n-title="cap.pickHint">
@@ -1473,7 +1475,7 @@ function popup(m) {
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
   div.dataset.id = m.id; div.append(b);
   if (m.item) {  // nothing to claim, no hint: just what it looks like
-    const pic = picture(remoteIcon(m.icon), cfg.dataUrl + m.icon); pic.className = "pic"; div.prepend(pic);
+    const pic = picture(remoteIcon(m.icon), cfg.dataUrl + m.icon); pic.className = "pic"; div.prepend(pic); div.append(why(m));
     return div;
   }
   if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
@@ -1485,9 +1487,22 @@ function popup(m) {
     if (off) { const s = document.createElement("span"); s.className = "skipped"; s.textContent = t("skip.is"); info.before(s); }
     acts.append(skip);
   }
+  div.append(why(m));
   popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
   bridge.pointInfo(m.id);
   return div;
+}
+
+function why(m) {  // what puts this pin on the map, and the way to turn that off
+  const p = document.createElement("p"), b = document.createElement("button"), needed = m.item && character, name = needed ? charName() : m.item ? m.type : t("cat." + catOf(m));
+  p.className = "why"; p.textContent = t(needed ? "why.character" : "why.filter", { name }) + " ";
+  b.textContent = needed ? t("char.off") : t("why.off", { name });
+  b.addEventListener("click", () => {
+    map.closePopup();
+    if (needed) pickCharacter(""); else if (m.item) setItems(picked("items").filter(i => i !== String(m.item)).join(" ")); else bridge.setOption(catOf(m), "false");
+  });
+  p.append(b);
+  return p;
 }
 
 const infos = new Map();  // marker id -> {img, content}, as they arrive
@@ -1826,6 +1841,12 @@ function fillItems() {
   const list = ITEM_GROUPS.flatMap(g => sel.value && g !== sel.value ? [] : routeItems.filter(i => i.group === g && (!q || i.name.toLowerCase().includes(q))));
   itemGrid($("items"), list, itemOn, pickItem);
   $("itemsNone").textContent = list.length ? "" : t(routeItems.length ? "route.noMatch" : "route.loading");
+  showExtra();
+}
+function showExtra() {  // the button on the map: a picked character, or picked items, change what's on it. Click: off
+  const on = cfg ? routeItems.filter(itemOn).map(i => i.name) : [];
+  $("charOff").hidden = !character && !on.length; $("charOff").title = t(character ? "char.off" : "items.off");
+  $("charOffText").textContent = character ? t("char.active", { name: charName() }) : t("items.showing", { name: on[0] + (on.length > 1 ? " +" + (on.length - 1) : "") });
 }
 
 // ---------- routes: which item to farm, and any route's stops and line on the map ----------
@@ -1841,10 +1862,12 @@ function fillCharacters() {
   const names = characters.map(c => [c.name[I18N.lang] || c.name.en, c.id]).sort((a, b) => a[0].localeCompare(b[0]));
   $("routeChar").replaceChildren(new Option(t("char.any"), ""), ...names.map(([n, id]) => new Option(iso(n), id)));
   $("routeChar").value = character;
-  $("charOff").hidden = !character; $("charOffText").textContent = t("char.active", { name: charName() });
+  showExtra();
 }
 function pickCharacter(id) {
-  character = id; $("routeSearch").value = ""; fillCharacters(); fillRouteItems();
+  character = id; $("routeSearch").value = ""; fillCharacters();
+  if (id && !charNeeds().includes(farmId)) farmId = charNeeds().find(n => routeItems.some(i => i.id === n)) || 0;  // their specialty first
+  fillRouteItems();
   bridge.setCharacter(id);  // the spots arrive via setSpots
 }
 function setSpots(list) { spots = list; redrawPins(); }
@@ -1856,10 +1879,16 @@ const farmOn = it => it.id === farmId;
 function fillRouteItems(keep) {
   const q = $("routeSearch").value.trim().toLowerCase(), needs = charNeeds(), mine = character ? routeItems.filter(i => needs.includes(i.id)) : routeItems;
   farmId = keep || farmId;
-  if (character && !mine.some(farmOn)) farmId = needs.find(n => mine.some(i => i.id === n)) || 0;  // their specialty first
+  if (character && !mine.some(farmOn)) farmId = 0;
   const list = ROUTE_GROUPS.flatMap(g => mine.filter(i => i.group === g && (!q || i.name.toLowerCase().includes(q))));
-  itemGrid($("routeItems"), list, farmOn, it => { farmId = it.id; markGrid($("routeItems"), farmOn); farmInfo(); });
+  itemGrid($("routeItems"), list, farmOn, pickFarm);
   farmInfo();
+}
+function pickFarm(it) {  // picked already: unpick it, and end its route
+  const off = farmOn(it);
+  farmId = off ? 0 : it.id;
+  if (off) { bridge.farmItem(0, ""); if (routeData && routeData.id === it.id) bridge.clearRoute(); }
+  markGrid($("routeItems"), farmOn); farmInfo();
 }
 function farmInfo() {  // what Start route would do now
   const it = routeItems.find(farmOn), none = !$("routeItems").children.length;
@@ -2128,6 +2157,7 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   rarities = picked("rarity"); diffs = picked("diff");
   markGrid($("items"), itemOn); $("itemsOff").hidden = !picked("items").length; $("itemsOn").textContent = picked("items").length ? fmt(picked("items").length) : "";
+  showExtra();
   const on = [];
   for (const el of document.querySelectorAll("[data-v]")) {
     const yes = picked(el.parentElement.dataset.pick).includes(el.dataset.v); el.setAttribute("aria-pressed", yes);
@@ -2520,7 +2550,7 @@ $("itemSearch").addEventListener("input", fillItems);
 $("itemGroup").addEventListener("change", fillItems);
 $("itemsOff").addEventListener("click", () => setItems(""));
 $("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
-$("charOff").addEventListener("click", () => { pickCharacter(""); $("routeChar").focus(); });
+$("charOff").addEventListener("click", () => character ? (pickCharacter(""), $("routeChar").focus()) : setItems(""));
 $("routeSearch").addEventListener("input", () => fillRouteItems());
 $("routeGo").addEventListener("click", () => { farmInfo(); routeBusy("routeGo"); bridge.farmItem(farmId, $("routeArea").value); });
 $("retry").addEventListener("click", () => bridge.updateMap());
