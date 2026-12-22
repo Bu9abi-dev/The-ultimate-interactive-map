@@ -267,7 +267,10 @@ HEAD = '''<link rel="stylesheet" href="phone.css">
 def page(owner: PhoneServer) -> str:
     """index.html with the phone's bridge, layout and strings in place of Qt's."""
     strings = json.dumps(owner.page_i18n()).replace("</", "<\\/")
+    last = owner.state.get("setOpts") or owner.state.get("init") or ({},)  # the options, alone or in init's map data
+    dark = last[0].get("opts", last[0]).get("dark")  # as on the PC, from the first paint on
     return ((WEB / "index.html").read_text(encoding="utf-8")
+            .replace("<html", '<html data-theme="dark"' if dark else "<html", 1)
             .replace("<head>", f'<head>\n<base href="/{owner.code}/">', 1)
             .replace("initial-scale=1", "initial-scale=1, viewport-fit=cover", 1)
             .replace("</head>", HEAD + "</head>", 1)

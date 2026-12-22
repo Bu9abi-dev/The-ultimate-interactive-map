@@ -115,6 +115,11 @@
     "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
   },
   {
+    "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
+    "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
+    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
+  },
+  {
     "en": ["Mark a whole nation at once", "Under Filters, Regions, pick All of Mondstadt or any other nation and press Mark 100% explored. What you already claimed stays. One Undo takes it back, and a reset can be undone now too."],
     "ar": ["حدّد أمة كاملة دفعة واحدة", "في «التصفية» ثم «المناطق»، اختر موندشتات بالكامل أو أي أمة أخرى واضغط «تحديد كمكتملة». ما جمعته من قبل يبقى كما هو. ويكفي تراجع واحد لإلغاء ذلك، وصار بالإمكان التراجع عن إعادة التعيين أيضًا."],
     "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."]
