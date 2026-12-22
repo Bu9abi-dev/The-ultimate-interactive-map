@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+# Merges build one at a time: an older build that finished last used to become the latest release.
+concurrency:
+  group: build-${{ github.event_name == 'push' && 'main' || github.run_id }}
+
 jobs:
   build:
     runs-on: windows-latest
