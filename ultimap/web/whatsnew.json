@@ -58,5 +58,10 @@
     "en": ["A better map on your phone", "Nearby, Routes and Filters are tabs now. Drag the sheet up for more list or down for more map, and tap any pin to see its photo large."],
     "ar": ["خريطة أفضل على هاتفك", "أصبحت «بالقرب منك» و«المسارات» و«التصفية» علامات تبويب. اسحب اللوحة للأعلى لقائمة أكبر أو للأسفل لخريطة أكبر، والمس أي علامة لترى صورتها كبيرة."],
     "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
+  },
+  {
+    "en": ["Lighter on your PC", "Following you in the game takes far less processor time and memory than before, and the app is ready sooner after you open it. The first start after this update prepares the map once more, which takes a moment."],
+    "ar": ["أخف على جهازك", "تتبُّع موقعك في اللعبة يستهلك الآن أقل بكثير من المعالج والذاكرة، والتطبيق يصبح جاهزًا أسرع بعد فتحه. عند أول تشغيل بعد هذا التحديث تُجهَّز الخريطة مرة أخرى، ويستغرق ذلك لحظات."],
+    "de": ["Schont deinen PC", "Dich im Spiel zu verfolgen braucht viel weniger Prozessorzeit und Speicher als bisher, und die App ist nach dem Öffnen schneller bereit. Beim ersten Start nach diesem Update wird die Karte einmal neu vorbereitet, das dauert einen Moment."]
   }
 ]

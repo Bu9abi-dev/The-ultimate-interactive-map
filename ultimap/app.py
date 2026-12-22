@@ -455,12 +455,11 @@ class TrackWorker(QThread):
         self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
         self.latest = None  # last minimap crop, for diagnostics
 
-    def step(self, mm, feats=None):
-        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None).
-        feats: the crop's features (tracker.features), if they're already known."""
+    def step(self, mm):
+        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
         vis = self.gate.visible(mm)
         prev = self.tracker.last
-        f = self.tracker.locate(mm, feats)
+        f = self.tracker.locate(mm)
         if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
             self.tracker.last = prev  # keep the last good position while the menu is up
             self.guard.pending.clear()
@@ -508,8 +507,7 @@ class TrackWorker(QThread):
                     matched = bool(cmd) or not (still or slow and n % self.EVERY)
                     if matched:
                         seen = mm
-                        feats = self.tracker.features(mm)
-                        state, f = self.step(mm, feats)
+                        state, f = self.step(mm)
                         if state == "fix":
                             lost_since = None
                             hd = heading(mm)
@@ -517,11 +515,11 @@ class TrackWorker(QThread):
                         elif state == "lost":
                             self.lost.emit(f is not None)
                             lost_since = lost_since or t0
-                            if f is None and feats and self.others and t0 - lost_since > 3:  # one other map per try
+                            if f is None and self.others and t0 - lost_since > 3:  # one other map per try
                                 mid = self.others[probe % len(self.others)]
                                 probe += 1
                                 t = peek_tracker(mid)
-                                g = t and (t.reset() or t.locate(mm, feats))
+                                g = t and (t.reset() or t.locate(mm))
                                 prev = hits.get(mid)
                                 # two fixes in a row at the same spot: a single match could be chance
                                 if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:

@@ -7,6 +7,7 @@ SIFT features of the whole map are computed once and cached (the index). Each fr
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import cv2
@@ -41,29 +42,52 @@ def minimap_mask(size: int) -> np.ndarray:
     return m
 
 
+_SIFT = cv2.SIFT_create()
+_seen = None, None
+
+
+def features(minimap_bgr: np.ndarray):
+    """The minimap's SIFT features (points, descriptors, its size), or None: the costly part of a frame. The last
+    picture's are kept, so trying it on several maps finds them once."""
+    global _seen
+    if _seen[0] is not minimap_bgr:
+        mm = prep(minimap_bgr)
+        kp, desc = _SIFT.detectAndCompute(mm, minimap_mask(mm.shape[0]))
+        _seen = minimap_bgr, None if desc is None or len(kp) < MIN_INLIERS else (cv2.KeyPoint_convert(kp), desc, mm.shape[0])
+    return _seen[1]
+
+
 CELL = 256  # map px: the index is sorted into a grid of these, so the features around a spot are a few slices away
 RATIO = 0.75  # Lowe's test: a match counts when it is this much closer than the runner-up
 
 
 class MinimapTracker:
     def __init__(self, map_bgr, cache_path: str | None = None, shape: tuple[int, int] | None = None, progress=None):
-        """map_bgr: the map image, or a function that loads it. With shape (height, width) and a cached index for a map
-        of that size, the function is never called: reading the image took longer than everything else at startup.
+        """map_bgr: the map image, or a function that loads it. With shape (height, width) it is read beside the cached
+        index, not before it: reading the image took as long as everything else at startup.
         progress(stage: str, fraction: float) is called while building, for a UI progress bar."""
         self._progress = progress or (lambda stage, frac: None)
         self.sift = cv2.SIFT_create()
         self.last: Fix | None = None
         self.shape = tuple(shape or map_bgr.shape[:2])
-        xy, desc = self._load(cache_path) or self._build(map_bgr() if callable(map_bgr) else map_bgr, cache_path)
-        self._progress("Building search index", 0.97)
-        gw = self.shape[1] // CELL + 1
-        cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
-        order = np.argsort(cell, kind="stable")
-        self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
-        self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
-        # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
-        self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
+        with ThreadPoolExecutor(1) as pool:
+            gray = pool.submit(self._gray, map_bgr)
+            xy, desc = self._load(cache_path) or self._build(gray.result(), cache_path)
+            self._progress("Building search index", 0.97)
+            gw = self.shape[1] // CELL + 1
+            cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
+            order = np.argsort(cell, kind="stable")
+            self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
+            self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
+            # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
+            self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
+            self.map_gray = gray.result()  # the whole map as prep() gives it, for looking at a place directly
         self._progress("Ready", 1.0)
+
+    @staticmethod
+    def _gray(map_bgr):
+        img = map_bgr() if callable(map_bgr) else map_bgr
+        return cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
 
     # ---------- the index (cached, it takes a while on the real map) ----------
     def _load(self, cache_path):
@@ -75,8 +99,7 @@ class MinimapTracker:
             return None
         return d["xy"], d["desc"]
 
-    def _build(self, map_bgr, cache_path):
-        gray = cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(map_bgr, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
+    def _build(self, gray, cache_path):
         self.shape = gray.shape
         xy_all, desc_all = [], []
         # SIFT on tiles keeps memory sane and gives the UI fine-grained progress. Each is read with a margin and gives
@@ -103,15 +126,8 @@ class MinimapTracker:
         return xy, desc
 
     # ---------- matching ----------
-    def features(self, minimap_bgr: np.ndarray):
-        """The minimap's SIFT features (points, descriptors), or None. The costly part of a frame: locate() takes them, so
-        trying several maps finds them once."""
-        mm = prep(minimap_bgr)
-        kp, desc = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
-        return None if desc is None or len(kp) < MIN_INLIERS else (cv2.KeyPoint_convert(kp), desc, mm.shape[0])
-
-    def locate(self, minimap_bgr: np.ndarray, feats=None) -> Fix | None:
-        feats = feats or self.features(minimap_bgr)
+    def locate(self, minimap_bgr: np.ndarray) -> Fix | None:
+        feats = features(minimap_bgr)
         if not feats:
             return None
         fix = self.last and self._local(feats, self.last) or self._global(feats)

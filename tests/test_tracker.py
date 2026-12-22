@@ -62,6 +62,7 @@ def test_heading_reads_player_arrow():
 
 def test_index_lookup_finds_what_a_full_scan_finds():
     t = MinimapTracker(fake_map(1500, 1100))
+    assert t.map_gray.shape == (1100, 1500)
     for x0, y0, x1, y1 in [(0, 0, 300, 300), (250, 250, 262, 900), (700, 400, 1500, 1100), (-50, -50, 5000, 5000), (1400, 1000, 1401, 1001)]:
         scan = np.flatnonzero(((t._kp_xy >= (x0, y0)) & (t._kp_xy < (x1, y1))).all(axis=1))
         assert sorted(t._near(x0, y0, x1, y1)) == sorted(scan)
@@ -97,8 +98,8 @@ def test_standing_still_is_not_matched_again():
             pass
 
     t, fixes, matched = MinimapTracker(m), [], []
-    features = t.features
-    t.features = lambda crop: matched.append(1) or features(crop)
+    locate = t.locate
+    t.locate = lambda crop: matched.append(1) or locate(crop)
     w = TrackWorker(Still(), t)
     w.fix.connect(lambda *a: fixes.append(a))
     w.run()
