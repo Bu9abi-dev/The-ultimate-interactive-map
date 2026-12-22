@@ -1127,8 +1127,8 @@ function setPlayer(x, y, hd) {
     if (follow && !firstFix) centerOn(ll(x, y), map.getZoom(), { animate: false });
   } else if (Math.hypot(x - cam.tx, y - cam.ty) > .6) { cam.tx = x; cam.ty = y; }  // less is matching noise: standing still stays still
   const w = player.getElement() && player.getElement().querySelector(".pwrap");
-  if (w && hd >= 0) {  // smooth the arrow: shortest turn, half-way each fix
-    heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
+  if (w && hd >= 0) {  // the short way round; .pwrap's transition makes it a glide
+    heading = heading === null ? hd : heading + ((hd - heading) % 360 + 540) % 360 - 180;
     w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
   }
   drawRoute(); drawRouteLine();
