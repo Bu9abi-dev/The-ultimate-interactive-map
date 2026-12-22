@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from urllib.parse import quote
 import os
 import re
@@ -1942,7 +1943,12 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     w = MainWindow()
     w.show()
-    sys.exit(app.exec())
+    code = app.exec()
+    # A download or the map index may still be running in a worker thread, and Qt aborts the process when a
+    # running QThread is destroyed. Claims are saved on every change, so save settings and logs, then leave.
+    w.settings.sync()
+    logging.shutdown()
+    os._exit(code)
 
 
 if __name__ == "__main__":
