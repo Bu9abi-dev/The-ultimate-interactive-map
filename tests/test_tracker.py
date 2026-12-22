@@ -58,3 +58,49 @@ def test_heading_reads_player_arrow():
             cv2.fillPoly(mm, [(pts * 16).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA, 4)
             got = heading(mm)
             assert got is not None and abs((got - deg + 180) % 360 - 180) < 5, (size, deg, got)
+
+
+def test_index_lookup_finds_what_a_full_scan_finds():
+    t = MinimapTracker(fake_map(1500, 1100))
+    for x0, y0, x1, y1 in [(0, 0, 300, 300), (250, 250, 262, 900), (700, 400, 1500, 1100), (-50, -50, 5000, 5000), (1400, 1000, 1401, 1001)]:
+        scan = np.flatnonzero(((t._kp_xy >= (x0, y0)) & (t._kp_xy < (x1, y1))).all(axis=1))
+        assert sorted(t._near(x0, y0, x1, y1)) == sorted(scan)
+
+
+def test_sources_give_the_minimap_only(tmp_path):
+    from ultimap.capture import FileSource
+
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    frame[15:233, 59:277] = 200  # the minimap's place at 1080p
+    cv2.imwrite(str(tmp_path / "shot.png"), frame)
+    src = FileSource(str(tmp_path / "shot.png"))
+    mm = src.read()
+    assert mm.shape == (218, 218, 3) and mm.min() == 200
+    assert src.size == (1920, 1080) and src.full().shape == frame.shape
+
+
+def test_standing_still_is_not_matched_again():
+    from ultimap.app import TrackWorker
+
+    m = fake_map()
+    mm = fake_minimap(m, 800, 700, 1.3)
+
+    class Still:  # the same picture 11 times, then the game closes
+        closed, size, left = False, (1920, 1080), 11
+
+        def read(self):
+            self.left -= 1
+            self.closed = self.left == 0
+            return mm
+
+        def stop(self):
+            pass
+
+    t, fixes, matched = MinimapTracker(m), [], []
+    features = t.features
+    t.features = lambda crop: matched.append(1) or features(crop)
+    w = TrackWorker(Still(), t)
+    w.fix.connect(lambda *a: fixes.append(a))
+    w.run()
+    assert len(matched) == 2  # a first fix has to repeat (TeleportGuard); the rest is the same picture
+    assert len(fixes) == 3 and fixes[0] == fixes[-1]  # still reported twice a second, for auto-collect

@@ -1,4 +1,7 @@
-"""Frame sources: a live game window (Windows Graphics Capture) or an image/video file for testing."""
+"""Frame sources: a live game window (Windows Graphics Capture) or an image/video file for testing.
+
+read() gives the minimap only, as tracking needs nothing else: copying the whole game picture ten times a second cost
+more than the tracking itself, most of all at 4K. full() gives a whole frame, for diagnostics; size is the game's."""
 from __future__ import annotations
 
 import sys
@@ -8,6 +11,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
+from .tracker import crop_minimap, minimap_rect
 
 log = _logger("capture")
 
@@ -110,8 +114,10 @@ class WindowSource:
         from windows_capture import WindowsCapture
 
         self._latest: np.ndarray | None = None
+        self._full: np.ndarray | None = None
+        self._n = 0
         self._lock = threading.Lock()
-        self.closed = False
+        self.closed, self.size = False, None
         hwnd = find_window(window_title)
         if not hwnd:
             raise RuntimeError("Game window not found. Open the game, then press Start.")
@@ -120,8 +126,13 @@ class WindowSource:
 
         @cap.event
         def on_frame_arrived(frame, control):
+            buf = frame.frame_buffer
             with self._lock:
-                self._latest = frame.frame_buffer[:, :, :3].copy()  # BGRA -> BGR, own the memory
+                self.size = (buf.shape[1], buf.shape[0])
+                self._latest = crop_minimap(buf)[:, :, :3].copy()  # BGRA -> BGR, own the memory
+                if self._n % 20 == 0:  # a whole frame every 2 seconds or so is plenty for a diagnostics screenshot
+                    self._full = buf[:, :, :3].copy()
+                self._n += 1
 
         @cap.event
         def on_closed():
@@ -134,6 +145,10 @@ class WindowSource:
     def read(self) -> np.ndarray | None:
         with self._lock:
             return self._latest
+
+    def full(self) -> np.ndarray | None:
+        with self._lock:
+            return self._full
 
     def stop(self):
         try:
@@ -151,7 +166,7 @@ class ScreenSource:
         import ctypes
         from ctypes import c_void_p, c_int
 
-        self.title, self.closed = window_title, False
+        self.title, self.closed, self.size = window_title, False, None
         self.u, self.g = ctypes.windll.user32, ctypes.windll.gdi32
         for f in ("GetDC",):
             getattr(self.u, f).restype = c_void_p
@@ -169,12 +184,20 @@ class ScreenSource:
         log.info("Screen copy started: rect=%s dpi=%s", window_rect(window_title), window_dpi(window_title))
 
     def read(self) -> np.ndarray | None:
-        import ctypes
-
         r = window_rect(self.title)
         if not r or r[2] <= 0 or r[3] <= 0:
             return None
-        x, y, w, h = r
+        self.size = r[2:]
+        mx, my, mw, mh = minimap_rect(r[3])
+        return self._grab(r[0] + mx, r[1] + my, mw, mh)
+
+    def full(self) -> np.ndarray | None:
+        r = window_rect(self.title)
+        return self._grab(*r) if r and r[2] > 0 and r[3] > 0 else None
+
+    def _grab(self, x, y, w, h) -> np.ndarray:
+        import ctypes
+
         u, g = self.u, self.g
         screen = u.GetDC(None)
         mem = g.CreateCompatibleDC(screen)
@@ -201,17 +224,24 @@ class FileSource:
     def __init__(self, path: str):
         self._img = cv2.imread(path)
         self._vid = None if self._img is not None else cv2.VideoCapture(path)
-        self.closed = False
+        self._frame = self._img
+        self.closed, self.size = False, None
         log.info("Test file opened: %s", "image" if self._img is not None else "video")
 
     def read(self) -> np.ndarray | None:
-        if self._img is not None:
-            return self._img
-        ok, frame = self._vid.read()
-        if not ok:
-            self._vid.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        if self._img is None:
             ok, frame = self._vid.read()
-        return frame if ok else None
+            if not ok:
+                self._vid.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                ok, frame = self._vid.read()
+            self._frame = frame if ok else None
+        if self._frame is None:
+            return None
+        self.size = (self._frame.shape[1], self._frame.shape[0])
+        return crop_minimap(self._frame)
+
+    def full(self) -> np.ndarray | None:
+        return self._frame
 
     def stop(self):
         if self._vid is not None:

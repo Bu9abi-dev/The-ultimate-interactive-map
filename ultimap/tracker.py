@@ -1,10 +1,8 @@
 """Find the player's position on the big map from a minimap crop.
 
-Two stages:
-- local: SIFT-match the minimap against the map's features around the last known
-  position (fast, used every frame once we have a fix).
-- global: match against precomputed features of the whole map (slow, used to get
-  the first fix or after teleporting).
+SIFT features of the whole map are computed once and cached (the index). Each frame matches the minimap's features:
+- local: against the index's features around the last known position (fast, used every frame once we have a fix).
+- global: against all of them (slower, used to get the first fix or after teleporting).
 """
 from __future__ import annotations
 
@@ -15,7 +13,6 @@ import cv2
 import numpy as np
 
 MIN_INLIERS = 10
-SURE_INLIERS = 25  # fewer from the index than this: scan the map image itself too
 
 
 @dataclass
@@ -44,58 +41,80 @@ def minimap_mask(size: int) -> np.ndarray:
     return m
 
 
+CELL = 256  # map px: the index is sorted into a grid of these, so the features around a spot are a few slices away
+RATIO = 0.75  # Lowe's test: a match counts when it is this much closer than the runner-up
+
+
 class MinimapTracker:
-    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0, progress=None):
-        """progress(stage: str, fraction: float) is called while building, for a UI progress bar."""
+    def __init__(self, map_bgr, cache_path: str | None = None, shape: tuple[int, int] | None = None, progress=None):
+        """map_bgr: the map image, or a function that loads it. With shape (height, width) and a cached index for a map
+        of that size, the function is never called: reading the image took longer than everything else at startup.
+        progress(stage: str, fraction: float) is called while building, for a UI progress bar."""
         self._progress = progress or (lambda stage, frac: None)
-        # global_scale 1.0: at 0.5 the real map lost too many features (2/8 real screenshots found vs 8/8)
-        self.map_gray = prep(map_bgr)
         self.sift = cv2.SIFT_create()
-        self.global_scale = global_scale
         self.last: Fix | None = None
-        self._kp_xy, self._desc = self._load_or_build_global(cache_path)
+        self.shape = tuple(shape or map_bgr.shape[:2])
+        xy, desc = self._load(cache_path) or self._build(map_bgr() if callable(map_bgr) else map_bgr, cache_path)
         self._progress("Building search index", 0.97)
-        self._flann = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=64))
-        self._flann.add([self._desc])
-        self._flann.train()
+        gw = self.shape[1] // CELL + 1
+        cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
+        order = np.argsort(cell, kind="stable")
+        self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
+        self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
+        # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
+        self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
         self._progress("Ready", 1.0)
 
-    # ---------- global features (cached, they take a while on the real map) ----------
-    def _load_or_build_global(self, cache_path):
-        if cache_path and os.path.exists(cache_path):
-            self._progress("Loading cached map index", 0.5)
-            d = np.load(cache_path)
-            if d["shape"].tolist() == list(self.map_gray.shape) and float(d["gscale"]) == self.global_scale and "clahe" in d:
-                return d["xy"], d["desc"]
-        small = self.map_gray if self.global_scale == 1 else cv2.resize(
-            self.map_gray, None, fx=self.global_scale, fy=self.global_scale, interpolation=cv2.INTER_AREA)
+    # ---------- the index (cached, it takes a while on the real map) ----------
+    def _load(self, cache_path):
+        if not cache_path or not os.path.exists(cache_path):
+            return None
+        self._progress("Loading cached map index", 0.5)
+        d = np.load(cache_path)
+        if "seamless" not in d or d["shape"].tolist() != list(self.shape):  # an older version's index, or another map size
+            return None
+        return d["xy"], d["desc"]
+
+    def _build(self, map_bgr, cache_path):
+        gray = cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(map_bgr, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
+        self.shape = gray.shape
         xy_all, desc_all = [], []
-        tile = 1024  # SIFT on tiles keeps memory sane and gives the UI fine-grained progress
-        starts = [(x0, y0) for y0 in range(0, small.shape[0], tile) for x0 in range(0, small.shape[1], tile)]
+        # SIFT on tiles keeps memory sane and gives the UI fine-grained progress. Each is read with a margin and gives
+        # only the features inside it: without that the index was thin along the tile edges, and every frame near one
+        # had to find the map's features again.
+        tile, margin = 1024, 96
+        starts = [(x0, y0) for y0 in range(0, gray.shape[0], tile) for x0 in range(0, gray.shape[1], tile)]
         for i, (x0, y0) in enumerate(starts):
             self._progress(f"Indexing map features · tile {i + 1} of {len(starts)}", 0.95 * i / len(starts))
-            kp, desc = self.sift.detectAndCompute(small[y0:y0 + tile + 32, x0:x0 + tile + 32], None)
+            ax, ay = max(0, x0 - margin), max(0, y0 - margin)
+            kp, desc = self.sift.detectAndCompute(gray[ay:y0 + tile + margin, ax:x0 + tile + margin], None)
             if not kp:  # flat ocean tiles have no features
                 continue
-            xy_all.append(np.array([(k.pt[0] + x0, k.pt[1] + y0) for k in kp], np.float32))
-            desc_all.append(desc)
-        xy = np.concatenate(xy_all) / self.global_scale
-        desc = np.concatenate(desc_all)
+            pts = cv2.KeyPoint_convert(kp) + np.float32((ax, ay))
+            own = (pts[:, 0] >= x0) & (pts[:, 0] < x0 + tile) & (pts[:, 1] >= y0) & (pts[:, 1] < y0 + tile)
+            xy_all.append(pts[own])
+            desc_all.append(desc[own].astype(np.uint8))  # SIFT gives whole numbers up to 255
+        xy = np.concatenate(xy_all) if xy_all else np.empty((0, 2), np.float32)
+        desc = np.concatenate(desc_all) if desc_all else np.empty((0, 128), np.uint8)
         if cache_path:
             tmp = cache_path + ".tmp.npz"  # closing the app mid-write must not leave a broken index behind
-            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.map_gray.shape), gscale=self.global_scale, clahe=1)
+            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.shape), seamless=1)
             os.replace(tmp, cache_path)
         return xy, desc
 
     # ---------- matching ----------
-    def locate(self, minimap_bgr: np.ndarray) -> Fix | None:
+    def features(self, minimap_bgr: np.ndarray):
+        """The minimap's SIFT features (points, descriptors), or None. The costly part of a frame: locate() takes them, so
+        trying several maps finds them once."""
         mm = prep(minimap_bgr)
-        if self.last is not None:
-            fix = self._local(mm, self.last)
-            if fix:
-                self.last = fix
-                return fix
-        fix = self._global(mm)
+        kp, desc = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
+        return None if desc is None or len(kp) < MIN_INLIERS else (cv2.KeyPoint_convert(kp), desc, mm.shape[0])
+
+    def locate(self, minimap_bgr: np.ndarray, feats=None) -> Fix | None:
+        feats = feats or self.features(minimap_bgr)
+        if not feats:
+            return None
+        fix = self.last and self._local(feats, self.last) or self._global(feats)
         if fix:
             self.last = fix
         return fix
@@ -119,44 +138,43 @@ class MinimapTracker:
         x, y = M @ np.array([c, c, 1.0])
         return float(x), float(y), float(np.hypot(M[0, 0], M[1, 0])), int(inl.sum())
 
-    def _local(self, mm, last: Fix) -> Fix | None:
-        r = int(mm.shape[0] * last.scale * 1.5)
-        H, W = self.map_gray.shape
-        x0, y0 = max(0, int(last.x) - r), max(0, int(last.y) - r)
-        x1, y1 = min(W, int(last.x) + r), min(H, int(last.y) + r)
-        if x1 - x0 < 16 or y1 - y0 < 16:
+    def _near(self, x0, y0, x1, y1) -> np.ndarray:
+        """Rows of the index inside a box of map px. A grid row's cells follow each other in the index: one slice each."""
+        gx0, gx1 = max(0, x0 // CELL), min(self._gw - 1, (x1 - 1) // CELL)
+        rows = range(max(0, y0 // CELL), min(len(self._starts) // self._gw, (y1 - 1) // CELL + 1))
+        idx = np.concatenate([np.arange(self._starts[gy * self._gw + gx0], self._starts[gy * self._gw + gx1 + 1]) for gy in rows] or [np.empty(0, np.int64)])
+        p = self._kp_xy[idx]
+        return idx[(p[:, 0] >= x0) & (p[:, 0] < x1) & (p[:, 1] >= y0) & (p[:, 1] < y1)]
+
+    def _local(self, feats, last: Fix) -> Fix | None:
+        pts, d1, size = feats
+        # the minimap's own footprint and half as much again: you can't walk out of that in a frame. A spot picked by
+        # hand (relocate: no inliers yet) may be well off, so that looks three times as far
+        r = int(size * last.scale * (0.75 if last.inliers else 1.5))
+        near = self._near(int(last.x) - r, int(last.y) - r, int(last.x) + r, int(last.y) + r)
+        if len(near) < 2:
             return None
-        kp1, d1 = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
-        if d1 is None:
-            return None
-        # the index already has this area's features: finding them again every frame took over half of tracking's CPU
-        near = np.flatnonzero(((self._kp_xy >= (x0, y0)) & (self._kp_xy < (x1, y1))).all(axis=1))
-        res = self._match(kp1, d1, self._kp_xy[near], self._desc[near], mm.shape[0])
-        if not res or res[3] < SURE_INLIERS:  # the index has gaps along its tile seams
-            kp2, d2 = self.sift.detectAndCompute(self.map_gray[y0:y1, x0:x1], None)
-            xy = np.float32([(k.pt[0] + x0, k.pt[1] + y0) for k in kp2]).reshape(-1, 2)
-            res = max(res, self._match(kp1, d1, xy, d2, mm.shape[0]), key=lambda m: m[3] if m else 0)
+        d2 = self._desc[near].astype(np.float32)
+        dist = d1 @ d2.T  # squared distance of every pair at once, built in place
+        dist *= -2
+        dist += (d1 * d1).sum(1)[:, None]
+        dist += (d2 * d2).sum(1)[None, :]
+        rows = np.arange(len(d1))
+        best = dist.argmin(1)
+        a = dist[rows, best]
+        dist[rows, best] = np.inf  # then the minimum is the runner-up
+        good = a < RATIO ** 2 * dist.min(1)
+        res = self._solve(pts[good], self._kp_xy[near[best[good]]], size)
         return Fix(*res, False) if res else None
 
-    def _match(self, kp1, d1, xy2, d2, mm_size):
-        if d2 is None or len(d2) < 2:
+    def _global(self, feats) -> Fix | None:
+        pts, d1, size = feats
+        if len(self._desc) < 2:
             return None
-        good = _ratio_matches(cv2.BFMatcher().knnMatch(d1, d2, k=2))
-        return self._solve(np.float32([kp1[m.queryIdx].pt for m in good]), xy2[[m.trainIdx for m in good]] if good else xy2[:0], mm_size)
-
-    def _global(self, mm) -> Fix | None:
-        kp1, d1 = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
-        if d1 is None or len(kp1) < MIN_INLIERS:
-            return None
-        good = _ratio_matches(self._flann.knnMatch(d1, k=2))
-        src = np.float32([kp1[m.queryIdx].pt for m in good])
-        dst = self._kp_xy[[m.trainIdx for m in good]] if good else np.empty((0, 2), np.float32)
-        res = self._solve(src, dst, mm.shape[0])
-        return Fix(res[0], res[1], res[2], res[3], True) if res else None
-
-
-def _ratio_matches(knn, ratio=0.75):
-    return [p[0] for p in knn if len(p) == 2 and p[0].distance < ratio * p[1].distance]
+        idx, dist = self._flann.knnSearch(d1, 2, params=dict(checks=64))  # squared distances, nearest first
+        good = dist[:, 0] < RATIO ** 2 * dist[:, 1]
+        res = self._solve(pts[good], self._kp_xy[idx[good, 0]], size)
+        return Fix(*res, True) if res else None
 
 
 # The player arrow at 1080p, pointing north, around its centre: tip, right wing, tail plug, left wing. Measured on game footage.
@@ -198,11 +216,14 @@ def heading(minimap_bgr: np.ndarray) -> float | None:
 MINIMAP_RECT_1080P = (59, 15, 218, 218)
 
 
-def crop_minimap(frame_bgr: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray:
-    """Crop the minimap from a game frame. Rect is in 1920x1080 client coords, scaled by height.
+def minimap_rect(height: int, rect_1080p=MINIMAP_RECT_1080P) -> tuple[int, int, int, int]:
+    """Where the minimap is in a game frame this high: (x, y, w, h). Rect is in 1920x1080 client coords, scaled by height.
 
     Default rect is the keyboard/mouse UI layout (same numbers cvAutoTrack uses)."""
-    h = frame_bgr.shape[0]
-    s = h / 1080
-    x, y, w, hh = (int(round(v * s)) for v in rect_1080p)
-    return frame_bgr[y:y + hh, x:x + w]
+    return tuple(int(round(v * height / 1080)) for v in rect_1080p)
+
+
+def crop_minimap(frame: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray:
+    """Crop the minimap from a game frame."""
+    x, y, w, h = minimap_rect(frame.shape[0], rect_1080p)
+    return frame[y:y + h, x:x + w]

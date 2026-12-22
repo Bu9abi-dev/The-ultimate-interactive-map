@@ -47,7 +47,7 @@ from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
 from .routes import REACH, next_stop, path_length, plan_route, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
-from .tracker import MINIMAP_RECT_1080P, MinimapTracker, crop_minimap, heading
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
@@ -170,7 +170,9 @@ def get_tracker(map_id: int, progress=None) -> MinimapTracker:
             d = map_dir(map_id)
             if progress:
                 progress("Loading map image", 0.02)
-            TRACKERS[map_id] = MinimapTracker(cv2.imread(str(d / "map.png")), str(d / "map_features.npz"), progress=progress)
+            meta = json.loads((d / "tiles" / "meta.json").read_text(encoding="utf-8"))
+            TRACKERS[map_id] = MinimapTracker(lambda: cv2.imread(str(d / "map.png")), str(d / "map_features.npz"),
+                                              (meta["height"], meta["width"]), progress)
         return TRACKERS[map_id]
 
 
@@ -442,6 +444,8 @@ class TrackWorker(QThread):
     ended = Signal()  # the source closed by itself (game closed or minimised)
 
     STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
+    SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
+    EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -449,13 +453,14 @@ class TrackWorker(QThread):
         self.others = list(others)  # other downloaded map ids to try once we've been lost a while
         self.gate, self.guard = MinimapGate(), TeleportGuard()
         self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
-        self.latest = (None, None)  # last minimap crop and frame, for diagnostics
+        self.latest = None  # last minimap crop, for diagnostics
 
-    def step(self, mm):
-        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
+    def step(self, mm, feats=None):
+        """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None).
+        feats: the crop's features (tracker.features), if they're already known."""
         vis = self.gate.visible(mm)
         prev = self.tracker.last
-        f = self.tracker.locate(mm)
+        f = self.tracker.locate(mm, feats)
         if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
             self.tracker.last = prev  # keep the last good position while the menu is up
             self.guard.pending.clear()
@@ -469,10 +474,13 @@ class TrackWorker(QThread):
         return "lost", f
 
     def run(self):
+        # One core, steadily: OpenCV's pool spread each frame over every core and kept them spinning in between, which
+        # cost more than it saved and hitched the game. Back to its default below, for building a map's index.
+        cv2.setNumThreads(1)
         n, lost_since, probe, hits = 0, None, 0, {}
         win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
         logged, errors = time.perf_counter(), 0
-        size = None
+        seen, state, fix, shown = None, None, None, False  # the last crop that was matched, what came of it, and is the preview up to date
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             cmd, self.cmd = self.cmd, None
@@ -485,40 +493,53 @@ class TrackWorker(QThread):
                 self.guard.reset(cmd[1], cmd[2])
                 log.info("Relocate: searching around %.0f, %.0f", cmd[1], cmd[2])
             try:
-                frame = self.source.read()
-                if frame is not None:
-                    size = (frame.shape[1], frame.shape[0])
-                    mm = crop_minimap(frame)
-                    self.latest = (mm, frame)
-                    what, f = self.step(mm)
+                mm = self.source.read()
+                if mm is not None:
+                    self.latest = mm
                     win["frames"] += 1
-                    if what == "fix":
-                        lost_since = None
-                        hd = heading(mm)
+                    same = seen is not None and seen.shape == mm.shape and cv2.absdiff(mm, seen).mean() < self.SAME
+                    shown &= same
+                    # Matching is the costly part, so it waits while it couldn't tell us anything new: the picture hasn't
+                    # changed since a fix, a menu still covers the minimap, or nothing has matched for 3 seconds (a
+                    # domain, a loading screen). A far-away match that is waiting to repeat gets its next frame at once.
+                    still = state == "fix" and same
+                    slow = (state == "paused" and self.gate.visible(mm) is False
+                            or state == "lost" and t0 - lost_since > 3 and not self.guard.pending)
+                    matched = bool(cmd) or not (still or slow and n % self.EVERY)
+                    if matched:
+                        seen = mm
+                        feats = self.tracker.features(mm)
+                        state, f = self.step(mm, feats)
+                        if state == "fix":
+                            lost_since = None
+                            hd = heading(mm)
+                            fix = (f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
+                        elif state == "lost":
+                            self.lost.emit(f is not None)
+                            lost_since = lost_since or t0
+                            if f is None and feats and self.others and t0 - lost_since > 3:  # one other map per try
+                                mid = self.others[probe % len(self.others)]
+                                probe += 1
+                                t = peek_tracker(mid)
+                                g = t and (t.reset() or t.locate(mm, feats))
+                                prev = hits.get(mid)
+                                # two fixes in a row at the same spot: a single match could be chance
+                                if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
+                                    log.info("Minimap matches map %s: switching", mid)
+                                    self.elsewhere.emit(mid)
+                                    self.running = False
+                                hits[mid] = g
+                    if state == "fix" and (matched or n % self.EVERY == 0):  # standing still: now and then, so auto-collect keeps counting
                         win["fix"] += 1
-                        win["global"] += f.is_global
-                        win["inl"] += f.inliers
-                        self.fix.emit(f.x, f.y, f.scale, f.inliers, f.is_global, -1.0 if hd is None else hd)
-                    elif what == "paused":
+                        win["global"] += fix[4]
+                        win["inl"] += fix[3]
+                        self.fix.emit(*fix)
+                    elif state == "paused":
                         win["paused"] += 1
                         self.paused.emit()
-                    else:
-                        self.lost.emit(f is not None)
-                        lost_since = lost_since or t0
-                        if f is None and self.others and t0 - lost_since > 3 and n % 3 == 0:  # ~3 probes/s, one map each
-                            mid = self.others[probe % len(self.others)]
-                            probe += 1
-                            t = peek_tracker(mid)
-                            g = t and (t.reset() or t.locate(mm))
-                            prev = hits.get(mid)
-                            # two fixes in a row at the same spot: a single match could be chance
-                            if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:
-                                log.info("Minimap matches map %s: switching", mid)
-                                self.elsewhere.emit(mid)
-                                self.running = False
-                            hits[mid] = g
                     n += 1
-                    if n % 3 == 1:  # preview at ~3 Hz is enough to see what the app sees
+                    if n % 3 == 1 and not shown:  # preview at ~3 Hz is enough to see what the app sees
+                        shown = True
                         jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                         self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
                 errors = 0
@@ -535,7 +556,7 @@ class TrackWorker(QThread):
             if now - win["t"] >= 1.0:
                 dt = now - win["t"]
                 st = {"fps": round(win["frames"] / dt, 1), "ms": round(win["ms"] / max(win["frames"] + win["errors"], 1)),
-                      "size": size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
+                      "size": self.source.size, "fixes": win["fix"], "global": win["global"], "paused": win["paused"],
                       "inliers": round(win["inl"] / max(win["fix"], 1)), "armed": self.gate.armed, "errors": win["errors"]}
                 self.stats.emit(st)
                 if now - logged >= 10:  # low rate: enough to see what tracking was like before a problem
@@ -543,6 +564,7 @@ class TrackWorker(QThread):
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
             time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
+        cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)
             self.ended.emit()
@@ -1399,7 +1421,7 @@ class MainWindow(QMainWindow):
         self.heading: float | None = None  # degrees clockwise from north, from the last fix
         # capture screen: mode (window / screen / file / None), last error, when we last matched
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
-        self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
+        self.snap = (None, None)  # last minimap crop and whole frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
@@ -1968,7 +1990,7 @@ class MainWindow(QMainWindow):
         if self.worker:
             self.worker.running = False
             self.worker.wait(2000)
-            self.snap = self.worker.latest
+            self.snap = (self.worker.latest, self.full_frame(self.worker.source))
             self.worker = None
             log.info("tracking stopped")
         self.pending_source = None
@@ -2060,7 +2082,7 @@ class MainWindow(QMainWindow):
                                                   "Zip (*.zip)")
         if not path:
             return None
-        mm, frame = self.worker.latest if self.worker else self.snap
+        mm, frame = (self.worker.latest, with_frame and self.full_frame(self.worker.source)) if self.worker else self.snap
         try:
             log.info("saving diagnostics (full frame: %s)", with_frame)
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -2079,6 +2101,15 @@ class MainWindow(QMainWindow):
             return None
         self.js("toast", msg("msg.diagSaved", path=path))
         return path
+
+    @staticmethod
+    def full_frame(source):
+        """A whole game frame for the diagnostics screenshot, or None."""
+        try:
+            return source.full()
+        except Exception:  # e.g. the game closed: diagnostics go without it
+            log.debug("no full frame", exc_info=True)
+            return None
 
     def on_fix(self, x, y, scale, inliers, is_global, hd):
         self.pos, self.scale, self.heading = (x, y), scale, hd
