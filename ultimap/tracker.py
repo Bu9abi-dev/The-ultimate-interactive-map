@@ -11,10 +11,8 @@ nearby would look like, which tells the floor you are on as well. _anywhere find
 """
 from __future__ import annotations
 
-import contextlib
-import glob
 import os
-import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 
 import cv2
@@ -49,6 +47,21 @@ def minimap_mask(size: int) -> np.ndarray:
     cv2.circle(m, (c, c), int(size * 0.46), 255, -1)
     cv2.circle(m, (c, c), int(size * 0.12), 0, -1)
     return m
+
+
+_SIFT = cv2.SIFT_create()
+_seen = None, None
+
+
+def features(minimap_bgr: np.ndarray):
+    """The minimap's SIFT features (points, descriptors, its size), or None: the costly part of a frame. The last
+    picture's are kept, so trying it on several maps finds them once."""
+    global _seen
+    if _seen[0] is not minimap_bgr:
+        mm = prep(minimap_bgr)
+        kp, desc = _SIFT.detectAndCompute(mm, minimap_mask(mm.shape[0]))
+        _seen = minimap_bgr, None if desc is None or len(kp) < MIN_INLIERS else (cv2.KeyPoint_convert(kp), desc, mm.shape[0])
+    return _seen[1]
 
 
 VIEW = 109  # the minimap is laid over the map at this size
@@ -93,14 +106,13 @@ RATIO = 0.75  # Lowe's test: a match counts when it is this much closer than the
 
 class MinimapTracker:
     def __init__(self, map_bgr, cache_path: str | None = None, shape: tuple[int, int] | None = None, progress=None, floors=()):
-        """map_bgr: the map image, or a function that loads it. With shape (height, width) and a cached index for a map
-        of that size, the function is never called: reading the image took longer than everything else at startup.
+        """map_bgr: the map image, or a function that loads it. With shape (height, width) it is read beside the cached
+        index, not before it: reading the image took as long as everything else at startup.
         progress(stage: str, fraction: float) is called while building, for a UI progress bar.
         floors: underground layers [{id, x0, y0, x1, y1 (map px), path (image with alpha)}]."""
         self._progress = progress or (lambda stage, frac: None)
         self.sift = cv2.SIFT_create()
         self.last: Fix | None = None
-        self.feats = None  # the last minimap's features, if they were needed
         self.floor_seen, self._held = 0, 0  # what the last frames looked like, and how many: a new floor has to stay
         self._missed = 0  # frames in a row without a match
         self._rest = 0  # frames until _anywhere may run again
@@ -108,16 +120,24 @@ class MinimapTracker:
         self._art = {}  # floor id -> (gray, alpha) in map px, only for floors you've been near
         self._small = None  # every floor as a small picture: [(x0, y0, picture)], made when first needed
         self.shape = tuple(shape or map_bgr.shape[:2])
-        xy, desc = self._load(cache_path) or self._build(map_bgr() if callable(map_bgr) else map_bgr, cache_path)
-        self._progress("Building search index", 0.97)
-        gw = self.shape[1] // CELL + 1
-        cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
-        order = np.argsort(cell, kind="stable")
-        self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
-        self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
-        # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
-        self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
+        with ThreadPoolExecutor(1) as pool:
+            gray = pool.submit(self._gray, map_bgr)
+            xy, desc = self._load(cache_path) or self._build(gray.result(), cache_path)
+            self._progress("Building search index", 0.97)
+            gw = self.shape[1] // CELL + 1
+            cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
+            order = np.argsort(cell, kind="stable")
+            self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
+            self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
+            # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
+            self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
+            self.map_gray = gray.result()  # the whole map as prep() gives it, for looking at a place directly
         self._progress("Ready", 1.0)
+
+    @staticmethod
+    def _gray(map_bgr):
+        img = map_bgr() if callable(map_bgr) else map_bgr
+        return cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
 
     # ---------- the index (cached, it takes a while on the real map) ----------
     def _load(self, cache_path):
@@ -125,14 +145,11 @@ class MinimapTracker:
             return None
         self._progress("Loading cached map index", 0.5)
         d = np.load(cache_path)
-        gray = os.path.join(os.path.dirname(cache_path), str(d["gray"])) if "gray" in d else ""
-        if "seamless" not in d or d["shape"].tolist() != list(self.shape) or not os.path.exists(gray):
-            return None  # an older version's index, or another map size
-        self._gray = np.load(gray, mmap_mode="r")  # only the parts that are looked at get read
+        if "seamless" not in d or d["shape"].tolist() != list(self.shape):  # an older version's index, or another map size
+            return None
         return d["xy"], d["desc"]
 
-    def _build(self, map_bgr, cache_path):
-        gray = cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(map_bgr, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
+    def _build(self, gray, cache_path):
         self.shape = gray.shape
         xy_all, desc_all = [], []
         # SIFT on tiles keeps memory sane and gives the UI fine-grained progress. Each is read with a margin and gives
@@ -152,16 +169,9 @@ class MinimapTracker:
             desc_all.append(desc[own].astype(np.uint8))  # SIFT gives whole numbers up to 255
         xy = np.concatenate(xy_all) if xy_all else np.empty((0, 2), np.float32)
         desc = np.concatenate(desc_all) if desc_all else np.empty((0, 128), np.uint8)
-        self._gray = gray
         if cache_path:
-            folder, name = os.path.dirname(cache_path), f"map_gray_{zlib.crc32(gray):08x}.npy"
-            for old in glob.glob(os.path.join(glob.escape(folder), "map_gray_*.npy")):
-                with contextlib.suppress(OSError):  # Windows: still in use by the tracker this one replaces. Next time then
-                    os.remove(old)
-            if not os.path.exists(os.path.join(folder, name)):
-                np.save(os.path.join(folder, name), gray)
             tmp = cache_path + ".tmp.npz"  # closing the app mid-write must not leave a broken index behind
-            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.shape), seamless=1, gray=name)
+            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.shape), seamless=1)
             os.replace(tmp, cache_path)
         return xy, desc
 
@@ -184,7 +194,7 @@ class MinimapTracker:
         out = np.zeros((h, w), np.uint8)
         ax, ay, bx, by = max(x0, 0), max(y0, 0), min(x0 + w, self.shape[1]), min(y0 + h, self.shape[0])
         if ax < bx and ay < by:
-            out[ay - y0:by - y0, ax - x0:bx - x0] = self._gray[ay:by, ax:bx]
+            out[ay - y0:by - y0, ax - x0:bx - x0] = self.map_gray[ay:by, ax:bx]
         return out
 
     def _floors_near(self, x: float, y: float, r: float) -> list[int]:
@@ -320,20 +330,13 @@ class MinimapTracker:
         return fix if score >= 0.25 else None
 
     # ---------- matching features ----------
-    def features(self, minimap_bgr: np.ndarray):
-        """The minimap's SIFT features (points, descriptors), or None. The costly part of a frame: locate() takes them, so
-        trying several maps finds them once."""
-        mm = prep(minimap_bgr)
-        kp, desc = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
-        return None if desc is None or len(kp) < MIN_INLIERS else (cv2.KeyPoint_convert(kp), desc, mm.shape[0])
-
-    def locate(self, minimap_bgr: np.ndarray, feats=None, quick: bool = False) -> Fix | None:
-        """Where you were a moment ago first, then further and further away. feats: features(minimap_bgr), if they're
-        already known. quick: only near the last position, for when a menu is probably in the way."""
-        last, self.feats = self.last, feats
+    def locate(self, minimap_bgr: np.ndarray, quick: bool = False) -> Fix | None:
+        """Where you were a moment ago first, then further and further away. quick: only near the last position, for when
+        a menu is probably in the way."""
+        last = self.last
         fix = None if last is None or self._missed else self._step(minimap_bgr, last)
         if not fix:
-            feats = self.feats = feats or self.features(minimap_bgr)
+            feats = features(minimap_bgr)
             fix = last and feats and self._sure(minimap_bgr, self._local(feats, last))
             if not fix and not quick:
                 fix = last and self._look_around(minimap_bgr, last, min(NEAR + 8 * self._missed, 100)) \

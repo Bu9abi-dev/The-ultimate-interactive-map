@@ -540,7 +540,7 @@ class TrackWorker(QThread):
                                 mid = self.others[probe % len(self.others)]
                                 probe += 1
                                 t = peek_tracker(mid)
-                                g = t and (t.reset() or t.locate(mm, self.tracker.feats))
+                                g = t and (t.reset() or t.locate(mm))
                                 prev = hits.get(mid)
                                 # two fixes in a row at the same spot: a single match could be chance
                                 if g and prev and abs(g.x - prev.x) + abs(g.y - prev.y) < 60:

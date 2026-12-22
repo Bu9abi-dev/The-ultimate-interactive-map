@@ -78,12 +78,13 @@ def test_underground_floor_is_found_and_told_apart(tmp_path):
     seen = [t.locate(fake_minimap(game, 700 + i, 640, 0.83)).floor for i in range(6)]
     assert seen == [0, 0, 0, 3, 3, 3]  # a floor that shows for a moment only is the game fading a menu out
     assert MinimapTracker(m, str(tmp_path / "map_features.npz")).locate(fake_minimap(game, 850, 700, 0.83)) is None  # what it was like without
-    again = MinimapTracker(None, str(tmp_path / "map_features.npz"), m.shape[:2], floors=floors)  # from the cache, without the map image
+    again = MinimapTracker(lambda: m, str(tmp_path / "map_features.npz"), m.shape[:2], floors=floors)  # from the cache
     assert again.locate(fake_minimap(game, 850, 700, 0.83)).floor == 3
 
 
 def test_index_lookup_finds_what_a_full_scan_finds():
     t = MinimapTracker(fake_map(1500, 1100))
+    assert t.map_gray.shape == (1100, 1500)
     for x0, y0, x1, y1 in [(0, 0, 300, 300), (250, 250, 262, 900), (700, 400, 1500, 1100), (-50, -50, 5000, 5000), (1400, 1000, 1401, 1001)]:
         scan = np.flatnonzero(((t._kp_xy >= (x0, y0)) & (t._kp_xy < (x1, y1))).all(axis=1))
         assert sorted(t._near(x0, y0, x1, y1)) == sorted(scan)
@@ -119,8 +120,8 @@ def test_standing_still_is_not_matched_again():
             pass
 
     t, fixes, matched = MinimapTracker(m), [], []
-    features = t.features
-    t.features = lambda crop: matched.append(1) or features(crop)
+    locate = t.locate
+    t.locate = lambda crop, **kw: matched.append(1) or locate(crop, **kw)
     w = TrackWorker(Still(), t)
     w.fix.connect(lambda *a: fixes.append(a))
     w.run()
