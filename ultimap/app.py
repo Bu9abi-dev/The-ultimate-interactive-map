@@ -57,8 +57,9 @@ DATA = HERE.parent / "data"  # dev checkout; the installed app points this at Ap
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
 HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own keys in
 CATS = ("chests", "oculi", "puzzles", "other")
-# Overlay mode -> the options that may draw over the game in it. "safe" (the default) draws nothing there.
-MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "popout")}
+# Overlay mode -> what draws over the game in it. "safe" (the default): nothing. "custom": those of these that are switched on.
+MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "path"),
+         "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
 SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
@@ -75,6 +76,20 @@ def newer(tag: str, current: str) -> bool:
     """Is release tag "v0.1.20" newer than this build's "0.1.18"? A build from source ("dev") never is."""
     num = lambda s: tuple(int(n) for n in re.findall(r"\d+", s))
     return current != "dev" and bool(num(tag)) and num(tag) > num(current)
+
+
+def upgrade_modes(settings):
+    """Settings from before "custom", when the switches counted in every mode and the route path came with the icons:
+    keep drawing exactly what was drawn."""
+    if settings.contains("path"):
+        return
+    on = {k: settings.value(k, "false" if k == "popout" else "true") == "true" for k in ("explore", "gamePhoto", "overlay", "popout")}
+    mode = settings.value("mode", "safe")
+    if mode == "nearby" and not on["explore"]:
+        settings.setValue("mode", "safe")
+    elif mode == "full" and on != {"explore": True, "gamePhoto": True, "overlay": True, "popout": False}:
+        settings.setValue("mode", "custom")
+    settings.setValue("path", "true" if on["overlay"] else "false")
 
 
 def setup_file(release: dict) -> dict | None:
@@ -1072,6 +1087,10 @@ def paint_path(p: QPainter, pts: list[QPointF], gap: float):
     for col, w in ((QColor(7, 8, 12, 170), 5.5), (ROUTE_COLOR, 3)):  # dark edge: shows on snow and sea alike
         p.setPen(QPen(col, w, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.drawPolyline(line)
+    p.setPen(QPen(QColor(7, 8, 12, 170), 1.5))
+    p.setBrush(ROUTE_COLOR)
+    for stop in pts[1:]:  # under the icons: with those switched off, this is where to stop
+        p.drawEllipse(stop, 4, 4)
 
 
 def paint_teleport(p: QPainter, bottom: QPointF):
@@ -1455,10 +1474,11 @@ class MainWindow(QMainWindow):
         self.upd: dict | None = None  # the "new version" notice: {v, mb, state: new / loading / failed, pct}
         self.upd_file: dict | None = None  # its installer, see setup_file; None = can't install it from here
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
+        upgrade_modes(self.settings)
         mode = self.settings.value("mode", "safe")
         theme = self.settings.value("theme", "system")
         self.opts = {"mode": mode if mode in MODES else "safe", "theme": theme if theme in THEMES else "system",
-                     "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+                     "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "path": flag("path"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
@@ -2248,8 +2268,8 @@ class MainWindow(QMainWindow):
         return {"ids": {s.get("id") for s in r["stops"]}} if r and r["next"] < len(r["stops"]) else self.only()
 
     def shows(self, key) -> bool:
-        """Is this overlay switched on, and does the overlay mode allow it?"""
-        return self.opts[key] and key in MODES[self.opts["mode"]]
+        """Does this overlay draw over the game: always in a mode that has it, in "custom" when it's switched on."""
+        return key in MODES[self.opts["mode"]] and (self.opts["mode"] != "custom" or self.opts[key])
 
     def update_nearby(self):
         self.advance_route()
@@ -2279,9 +2299,10 @@ class MainWindow(QMainWindow):
         elif not flash:
             self.badge.hide()
         near_id = ids[0] if ids else None
-        on_minimap = self.shows("overlay") and self.worker and in_game and not self.stale
+        on_minimap = self.worker and in_game and not self.stale
+        icons, line = on_minimap and self.shows("overlay"), on_minimap and self.shows("path")
         items, mini, path, hop = [], [], [], False  # items: on the pop-out map, mini: on the game's minimap
-        if on_minimap or self.shows("popout"):
+        if icons or line or self.shows("popout"):
             place = lambda ms: [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in ms]
             on_route, mine = "ids" in offer, [m for m, _ in around]
             shown = [m for m, _ in self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())] if on_route else mine
@@ -2299,8 +2320,8 @@ class MainWindow(QMainWindow):
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)]
                 items, mini = (steps + [i for i in some if i[0]["id"] not in ids] for some in (items, mini))
-        if on_minimap:
-            self.overlay.update_view(mini, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
+        if icons or line:
+            self.overlay.update_view(mini if icons else [], self.scale, near_id, rect, path if line else [], line and hop, self.opts["iconSize"])
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
@@ -2482,6 +2503,13 @@ class MainWindow(QMainWindow):
     def set_option(self, key, value):
         if key == "mode" and value not in MODES or key == "theme" and value not in THEMES or key == "dark":  # dark is worked out, never set
             return
+        if self.opts["mode"] != "custom" and (key in MODES["custom"] or (key, value) == ("mode", "custom") and not self.settings.contains("explore")):
+            # a hotkey, or Custom for the first time: your own choice starts from what is drawn now
+            was = {k: self.shows(k) for k in MODES["custom"]}
+            self.opts.update(was, mode="custom")
+            for k, on in was.items():
+                self.settings.setValue(k, "true" if on else "false")
+            self.settings.setValue("mode", "custom")
         self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
         if key == "theme":
@@ -2755,7 +2783,7 @@ class MainWindow(QMainWindow):
                 self.skip_stop()
         elif name in ("explore", "overlay"):
             if name in MODES[self.opts["mode"]]:
-                self.set_option(name, "false" if self.opts[name] else "true")
+                self.set_option(name, "false" if self.shows(name) else "true")
             else:
                 self.js("toast", msg("msg.modeOff"))
         elif name == "undo":
