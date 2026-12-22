@@ -29,11 +29,6 @@ def game_key(combo: str) -> bool:
     return re.fullmatch(r"[a-z0-9]|f[1-5]", combo) is not None
 
 
-def typed(combo: str) -> bool:
-    """A key you'd also press while writing in another app."""
-    return re.fullmatch(r"(shift\+)?([a-z0-9]|num\d|grave)", combo) is not None
-
-
 def load(saved: dict[str, str | None]) -> dict[str, str]:
     """Saved keys over the defaults. Unreadable ones are dropped, and all of them if two actions share a key."""
     keys = {n: s for n in DEFAULTS if (s := saved.get(n)) and valid(s)}
