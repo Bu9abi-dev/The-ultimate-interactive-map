@@ -2223,7 +2223,8 @@ class MainWindow(QMainWindow):
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
             near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
                     if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            offer = self.offered()
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed and wanted(m, **offer)]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
@@ -2240,6 +2241,12 @@ class MainWindow(QMainWindow):
         """The panel's filters, as markers.wanted() takes them."""
         return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
 
+    def offered(self) -> dict:
+        """What you can claim around you, as markers.wanted() takes it: while a route runs only its own stops (a farming
+        route has none to claim), else what the filters show."""
+        r = self.route
+        return {"ids": {s.get("id") for s in r["stops"]}} if r and r["next"] < len(r["stops"]) else self.only()
+
     def shows(self, key) -> bool:
         """Is this overlay switched on, and does the overlay mode allow it?"""
         return self.opts[key] and key in MODES[self.opts["mode"]]
@@ -2248,7 +2255,8 @@ class MainWindow(QMainWindow):
         self.advance_route()
         if not self.pos:
             return
-        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())
+        offer = self.offered()
+        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **offer)
         stop = None if self.stale else self.route_pin()
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
@@ -2272,11 +2280,13 @@ class MainWindow(QMainWindow):
             self.badge.hide()
         near_id = ids[0] if ids else None
         on_minimap = self.shows("overlay") and self.worker and in_game and not self.stale
-        items, path, hop = [], [], False
+        items, mini, path, hop = [], [], [], False  # items: on the pop-out map, mini: on the game's minimap
         if on_minimap or self.shows("popout"):
-            shown = [] if self.character else [m for m, _ in around]
-            shown += self.spots_around()
-            items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
+            place = lambda ms: [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in ms]
+            on_route, mine = "ids" in offer, [m for m, _ in around]
+            shown = [m for m, _ in self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())] if on_route else mine
+            items = place(([] if self.character else shown) + self.spots_around())
+            mini = place(mine) if on_route else items  # the small one shows nothing but the route
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
                 r = self.route
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
@@ -2285,11 +2295,12 @@ class MainWindow(QMainWindow):
                 path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ([r["door"]] if r.get("door") else []) + ahead]
                 ahead = ahead[:3]
                 ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
-                items = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
+                steps = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
-                         for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
+                         for k, s in enumerate(ahead)]
+                items, mini = (steps + [i for i in some if i[0]["id"] not in ids] for some in (items, mini))
         if on_minimap:
-            self.overlay.update_view(items, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
+            self.overlay.update_view(mini, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen

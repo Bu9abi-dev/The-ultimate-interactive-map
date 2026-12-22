@@ -19,9 +19,12 @@ def category(marker: dict) -> str:
     return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
 
 
-def wanted(marker: dict, cats=None, rarity=(), diff=()) -> bool:
+def wanted(marker: dict, cats=None, rarity=(), diff=(), ids=None) -> bool:
     """Do the panel's filters show this marker? cats: allowed categories. rarity: chest kinds (icon ids, the same in
-    every language) and diff: difficulty ratings ("1" to "3", "0" = not rated) to narrow it to; empty = no limit."""
+    every language) and diff: difficulty ratings ("1" to "3", "0" = not rated) to narrow it to; empty = no limit.
+    ids: exactly these markers, whatever the filters say (a route's stops)."""
+    if ids is not None:
+        return marker["id"] in ids
     cat = category(marker)
     if cats is not None and cat not in cats:
         return False
