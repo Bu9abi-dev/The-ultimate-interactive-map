@@ -37,6 +37,7 @@ Pick one in the panel or in setup. All three read the screen the same way; they 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
+- **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in the panel has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
 - **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
 - **Undo** (F9): take back the last claim or skip.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
