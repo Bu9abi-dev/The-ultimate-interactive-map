@@ -143,5 +143,10 @@
     "en": ["Help is at the top now", "Check for updates and Report a problem are buttons at the top of the app. The update check always answers, also when you already have the latest version."],
     "ar": ["المساعدة صارت في الأعلى", "«التحقق من التحديثات» و«الإبلاغ عن مشكلة» زران في أعلى التطبيق. والتحقق من التحديثات يجيبك دائمًا، حتى لو كان لديك أحدث إصدار."],
     "de": ["Hilfe ist jetzt ganz oben", "„Updates suchen“ und „Problem melden“ sind jetzt Schaltflächen oben in der App. Die Update-Suche antwortet immer, auch wenn du schon die neueste Version hast."]
+  },
+  {
+    "en": ["New name and logo: Catlas", "The app is now called Catlas, also in the Start menu, and its logo is a cat folded out of a paper map; your claims and settings are all still here."],
+    "ar": ["اسم وشعار جديدان: Catlas", "صار اسم التطبيق Catlas، وفي قائمة «ابدأ» أيضًا، وشعاره قطة مطوية من خريطة ورقية؛ وكل ما جمعته وإعداداتك باقية كما هي."],
+    "de": ["Neuer Name, neues Logo: Catlas", "Die App heißt jetzt Catlas, auch im Startmenü, und ihr Logo ist eine Katze, gefaltet aus einer Landkarte; alles, was du abgehakt hast, und deine Einstellungen sind noch da."]
   }
 ]

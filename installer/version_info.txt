@@ -4,11 +4,11 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'Bu9abi-dev'),
-      StringStruct('FileDescription', 'Ultimate Map'),
+      StringStruct('FileDescription', 'Catlas'),
       StringStruct('FileVersion', '0.1.0'),
       StringStruct('LegalCopyright', 'Copyright (c) 2026 Bu9abi-dev, MIT License'),
       StringStruct('OriginalFilename', 'UltimateMap.exe'),
-      StringStruct('ProductName', 'Ultimate Map'),
+      StringStruct('ProductName', 'Catlas'),
       StringStruct('ProductVersion', '0.1.0')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]

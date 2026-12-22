@@ -1459,7 +1459,7 @@ class HotkeyRelay(QObject):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Ultimate Interactive Map")
+        self.setWindowTitle("Catlas")
         self.resize(1440, 900)
         self.settings = QSettings("ultimap", "ultimap")
         i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
@@ -1739,7 +1739,7 @@ class MainWindow(QMainWindow):
 
     def report_info(self) -> str:
         """What "Report a problem" fills in on GitHub. The dialog shows it first, as opening the link already sends it."""
-        return f"Ultimate Map {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
+        return f"Catlas {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
 
     def open_link(self, name):
         if name in LINKS:  # only our fixed links, never a URL from the page

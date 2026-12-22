@@ -14,7 +14,7 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
    If a form asks for a phone number or address "shown to customers", an individual account shouldn't need one; don't
    enter your home address before checking with Store support.
 2. **Name.** In [Partner Center](https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA
-   app*, *Check availability* for `Ultimate Map`, *Reserve product name*. If it's taken, try `Ultimate Map Companion`.
+   app*, *Check availability* for `Catlas`, *Reserve product name*. If it's taken, try `Catlas Map`.
    No "Genshin" in the name: it's a trademark, and the Store wants a name that can't be taken for the game.
 3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
    *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
@@ -38,7 +38,7 @@ New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, su
 
 > Needs Genshin Impact for Windows, which is not included.
 >
-> A map that follows you while you explore. Ultimate Map looks at the minimap on your screen, works out where you are and
+> A map that follows you while you explore. Catlas looks at the minimap on your screen, works out where you are and
 > shows the chests, oculi and puzzles around you. Tick them off as you go and see what's left in each region.
 >
 > - Follows your position on the full map, on a second screen or beside the game

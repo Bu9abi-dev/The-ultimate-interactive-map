@@ -1,8 +1,8 @@
-# Privacy policy: Ultimate Map
+# Privacy policy: Catlas
 
 Last updated: 22 December 2026
 
-Ultimate Map has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
+Catlas has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
 
 **What it reads.**
 
