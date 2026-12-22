@@ -5,15 +5,19 @@ The whole UI is the web page in ultimap/web/index.html; this file wires it to ca
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 from urllib.parse import quote
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.request
 import zipfile
 from collections import OrderedDict
 from itertools import takewhile
@@ -60,12 +64,28 @@ log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; main() deletes it on the next start
 
 
 def newer(tag: str, current: str) -> bool:
     """Is release tag "v0.1.20" newer than this build's "0.1.18"? A build from source ("dev") never is."""
     num = lambda s: tuple(int(n) for n in re.findall(r"\d+", s))
     return current != "dev" and bool(num(tag)) and num(tag) > num(current)
+
+
+def setup_file(release: dict) -> dict | None:
+    """The installer in a GitHub release: {url, size, sha256}. None without one, or without a SHA256 to check it against."""
+    for a in release.get("assets") or []:
+        kind, _, sha = (a.get("digest") or "").partition(":")
+        if a.get("name") == SETUP.name and kind == "sha256" and sha:
+            return {"url": a["browser_download_url"], "size": a["size"], "sha256": sha}
+    return None
+
+
+def installed() -> bool:
+    """True when the installer put this copy here: its uninstaller is next to the exe. Then the installer can also
+    update it. Not so for the portable zip or when running from source."""
+    return getattr(sys, "frozen", False) and (Path(sys.executable).parent / "unins000.exe").exists()
 
 
 def is_admin() -> bool:
@@ -97,7 +117,6 @@ def relaunch_as_admin() -> bool:
     if sys.platform != "win32":
         return False
     import ctypes
-    import subprocess
     if getattr(sys, "frozen", False):  # the installed exe
         exe, args = sys.executable, sys.argv[1:]
     else:  # from source: python run.py ... or python -m ultimap.app ...
@@ -184,24 +203,56 @@ class ImportWorker(QThread):
 
 
 class UpdateWorker(QThread):
-    """Asks GitHub for the latest release tag. Sends nothing about you; done(None) when it can't tell
-    (offline, or the repository is private)."""
-    done = Signal(object, bool)  # tag or None, asked from the About dialog
+    """Asks GitHub for the latest release. Sends nothing about you; done({}) when it can't tell (offline...)."""
+    done = Signal(dict, bool)  # GitHub's release or {}, asked from the About dialog
 
     def __init__(self, manual: bool):
         super().__init__()
         self.manual = manual
 
     def run(self):
-        import urllib.request
+        release = {}
         try:
             req = urllib.request.Request(LATEST, headers={"User-Agent": "UltimateMap", "Accept": "application/vnd.github+json"})
             with urllib.request.urlopen(req, timeout=10) as r:
-                tag = json.load(r).get("tag_name")
+                release = json.load(r)
         except (OSError, ValueError) as e:
             log.info("update check failed: %s", e)
-            tag = None
-        self.done.emit(tag if isinstance(tag, str) else None, self.manual)
+        self.done.emit(release, self.manual)
+
+
+class DownloadWorker(QThread):
+    """Downloads the new version's installer to SETUP and checks it is the file GitHub lists."""
+    progress = Signal(int)  # percent
+    done = Signal(str)  # "ready" to run, "failed", or "new": you cancelled, so back to the offer
+
+    def __init__(self, file: dict):
+        super().__init__()
+        self.file = file  # see setup_file
+
+    def run(self):
+        try:
+            self.done.emit("ready" if self.fetch() else "new")
+        except Exception:  # connection lost, disk full, not the listed file...: say so, the app stays as it is
+            log.exception("update download failed")
+            self.done.emit("failed")
+
+    def fetch(self) -> bool:
+        sha, got, shown = hashlib.sha256(), 0, 0
+        req = urllib.request.Request(self.file["url"], headers={"User-Agent": "UltimateMap"})
+        with urllib.request.urlopen(req, timeout=15) as r, open(SETUP, "wb") as out:
+            while chunk := r.read(1 << 18):
+                if self.isInterruptionRequested():
+                    return False
+                out.write(chunk)
+                sha.update(chunk)
+                got += len(chunk)
+                if (pct := min(100, got * 100 // self.file["size"])) != shown:
+                    shown = pct
+                    self.progress.emit(pct)
+        if sha.hexdigest() != self.file["sha256"]:
+            raise ValueError(f"SHA256 of the download is {sha.hexdigest()}, GitHub lists {self.file['sha256']}")
+        return True
 
 
 class IndexWorker(QThread):
@@ -539,6 +590,15 @@ class Bridge(QObject):
 
     @Slot()
     def checkUpdates(self): self.w.check_updates(manual=True)
+
+    @Slot()
+    def installUpdate(self): self.w.install_update()
+
+    @Slot()
+    def cancelUpdate(self): self.w.download.requestInterruption()
+
+    @Slot()
+    def hideUpdate(self): self.w.upd = None
 
     @Slot()
     def exportClaims(self): self.w.export_claims()
@@ -1298,6 +1358,8 @@ class MainWindow(QMainWindow):
         self.after_load: str | None = None  # toast to show once the reloaded page is up
         self.import_error: dict | None = None  # failed "Update map", shown once the page is back
         self.update_asked = False
+        self.upd: dict | None = None  # the "new version" notice: {v, mb, state: new / loading / failed, pct}
+        self.upd_file: dict | None = None  # its installer, see setup_file; None = can't install it from here
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         mode = self.settings.value("mode", "safe")
         self.opts = {"mode": mode if mode in MODES else "safe",
@@ -1325,7 +1387,7 @@ class MainWindow(QMainWindow):
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
         self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
-        self.close: list[dict] = []  # the one or two of them a key claims, in key order
+        self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
@@ -1458,22 +1520,68 @@ class MainWindow(QMainWindow):
         if self.import_error:  # an "Update map" that failed: the page reloaded onto the map we still have
             self.js("importFailed", self.import_error)
             self.import_error = None
+        if self.upd:  # page reloaded, maybe during the download
+            self.js("setUpdate", self.upd)
         if self.opts["updates"] and not self.store and not self.update_asked:
             self.check_updates(manual=False)
 
     def check_updates(self, manual: bool):
         self.update_asked = True  # once per launch
-        if getattr(self, "update_worker", None) and self.update_worker.isRunning():
+        if getattr(self, "update_worker", None) and self.update_worker.isRunning() or self.upd and self.upd["state"] == "loading":
             return
         self.update_worker = UpdateWorker(manual)
         self.update_worker.done.connect(self.on_update)
         self.update_worker.start()
 
-    def on_update(self, tag, manual):
-        if tag and newer(tag, VERSION):
-            self.js("setUpdate", tag.lstrip("v"))
+    def on_update(self, release, manual):
+        tag = release.get("tag_name") or ""
+        if newer(tag, VERSION):
+            self.upd_file = setup_file(release) if installed() else None
+            self.show_update(v=tag.lstrip("v"), mb=round(self.upd_file["size"] / 1e6) if self.upd_file else 0, state="new", pct=0)
         elif manual:
             self.js("toast", msg("update.dev" if VERSION == "dev" else "update.latest" if tag else "update.failed"))
+
+    def show_update(self, **change):
+        self.upd = (self.upd or {}) | change
+        self.js("setUpdate", self.upd)
+
+    def install_update(self):
+        if not self.upd_file or self.upd["state"] == "loading":
+            return
+        self.show_update(state="loading", pct=0)
+        self.retire(getattr(self, "download", None))
+        self.download = DownloadWorker(self.upd_file)
+        self.download.progress.connect(lambda pct: self.show_update(pct=pct))
+        self.download.done.connect(self.on_download)
+        self.download.start()
+
+    def on_download(self, state):
+        if state == "ready":
+            try:  # /SILENT: only its progress window, then it opens the app again ([Run] in installer/UltimateMap.iss)
+                # Reset PyInstaller's variables: the new version would inherit them and take itself for a part of this one.
+                subprocess.Popen([str(SETUP), "/SILENT", "/NORESTART", "/FORCECLOSEAPPLICATIONS"],
+                                 env=os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"})
+                self.close()  # claims are saved on every change
+                return
+            except OSError:  # e.g. blocked by an antivirus
+                log.exception("couldn't start the installer")
+                state = "failed"
+        self.show_update(state=state)
+
+    def whats_new(self):
+        """First launch of a new version: what was added to whatsnew.json since the last one you ran, or only a toast
+        when nothing was. A first install has nothing to compare with, and the setup wizard to show."""
+        news = json.loads((HERE / "web" / "whatsnew.json").read_text(encoding="utf-8"))
+        new = news[int(self.settings.value("newsSeen", 0)):]
+        updated = self.settings.value("version", VERSION) != VERSION
+        self.settings.setValue("newsSeen", len(news))
+        self.settings.setValue("version", VERSION)
+        if self.settings.value(self.setup_key()) != "true":
+            return
+        if new:
+            self.js("showNews", {"v": VERSION, "items": new[::-1]})
+        elif updated:
+            self.js("toast", msg("update.done", v=VERSION))
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -1670,6 +1778,7 @@ class MainWindow(QMainWindow):
         self.icon_worker.done.connect(self.on_icons)
         self.icon_worker.start()
         self.maybe_setup(wait=True)
+        self.whats_new()
         self.routes.load_items(MAP_ID)
         if self.route:  # page reloaded (e.g. same map re-imported): draw it again
             self.send_route()
@@ -1833,7 +1942,7 @@ class MainWindow(QMainWindow):
             self.worker = None
             log.info("tracking stopped")
         self.pending_source = None
-        self.close = []
+        self.closest = []
         self.badge.hide()
         self.overlay.hide()
         if not self.pos:  # never found you: nothing to show (it keeps your last position otherwise)
@@ -1981,8 +2090,8 @@ class MainWindow(QMainWindow):
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
         self.nearby = around[:4]
-        self.close = claimable([m["id"] for m in self.close], self.nearby, self.opts["radius"], stop and stop[0]["id"])
-        ids = [m["id"] for m in self.close]
+        self.closest = claimable([m["id"] for m in self.closest], self.nearby, self.opts["radius"], stop and stop[0]["id"])
+        ids = [m["id"] for m in self.closest]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
                                "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids)
         want = {*ids, *(m["id"] for m, _ in self.nearby[:1])}  # photo + hint: what's next to you, and the nearest thing
@@ -1991,9 +2100,9 @@ class MainWindow(QMainWindow):
         self.asked = want
         rect = self.title and window_rect(self.title)
         in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        flash = self.flash.isActive() and not self.close  # a sample badge is up
+        flash = self.flash.isActive() and not self.closest  # a sample badge is up
         if self.shows("explore") and in_game and not flash:
-            new = self.badge.show_markers(self.close, self.opts["spot"], rect)
+            new = self.badge.show_markers(self.closest, self.opts["spot"], rect)
             for mid in new if self.shows("gamePhoto") else ():
                 self.info.want(mid)
         elif not flash:
@@ -2374,10 +2483,10 @@ class MainWindow(QMainWindow):
             return
         if name in CLAIM_KEYS:
             i = CLAIM_KEYS.index(name)
-            if i < len(self.close):
-                self.claim_from_panel(self.close[i]["id"])
-        elif name == "skip" and self.close:
-            self.set_skipped([self.close[0]["id"]], True)
+            if i < len(self.closest):
+                self.claim_from_panel(self.closest[i]["id"])
+        elif name == "skip" and self.closest:
+            self.set_skipped([self.closest[0]["id"]], True)
         elif name in ("explore", "overlay"):
             if name in MODES[self.opts["mode"]]:
                 self.set_option(name, "false" if self.opts[name] else "true")
@@ -2412,6 +2521,10 @@ def main():
     if getattr(sys, "frozen", False):  # installed: Program Files is read-only, keep the map in AppData
         DATA = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "data"
     DATA.mkdir(parents=True, exist_ok=True)
+    try:
+        SETUP.unlink(missing_ok=True)
+    except OSError:  # the update that just started us is still closing: next time
+        pass
     w = MainWindow()
     w.show()
     code = app.exec()

@@ -32,6 +32,10 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "..\dist\UltimateMap\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
+; An update goes over the old version: clear its libraries first, so files a newer build no longer has don't stay behind.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Icons]
 Name: "{group}\Ultimate Map"; Filename: "{app}\UltimateMap.exe"
 Name: "{group}\Uninstall Ultimate Map"; Filename: "{uninstallexe}"
@@ -39,3 +43,5 @@ Name: "{autodesktop}\Ultimate Map"; Filename: "{app}\UltimateMap.exe"; Tasks: de
 
 [Run]
 Filename: "{app}\UltimateMap.exe"; Description: "Launch Ultimate Map"; Flags: nowait postinstall skipifsilent shellexec
+; "Update now" in the app runs this installer with /SILENT: open the new version, as the user (or administrator) who ran the old one.
+Filename: "{app}\UltimateMap.exe"; Flags: nowait skipifnotsilent runasoriginaluser

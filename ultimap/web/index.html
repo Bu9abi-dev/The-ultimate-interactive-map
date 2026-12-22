@@ -359,7 +359,12 @@
   .notice p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
   .notice .ghost { flex: none; min-height: 36px; }
   .notice.upd { background: rgba(242,196,109,.08); border-color: rgba(242,196,109,.35); }
-  .notice.upd .top b { color: var(--gold); }
+  .notice.upd .top b { color: var(--gold); font-size: 14px; }
+  .notice .primary { flex: 1; margin: 0; }
+  .notice .primary + .ghost, .notice.upd .ghost { min-height: 44px; }
+  .notice .load { display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .notice .load .bar { flex: 1; margin: 0; }
+  .notice [hidden] { display: none; }
   .about details pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04);
     color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
   .about .safe { margin: 0; color: var(--fg); }
@@ -371,6 +376,8 @@
   .about h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--fg); }
   .about ul { margin: 0; padding-inline-start: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
   .about .credit { font-size: 12px; color: var(--dim); }
+  .about .news { padding: 0; list-style: none; gap: 16px; font-size: 14px; line-height: 1.5; }
+  .about .news b { display: block; color: var(--fg); font-weight: 600; }
   .about footer { flex-wrap: wrap; }
   .about footer .ghost { flex: none; height: 44px; padding: 0 14px; }
   .about footer .primary { margin-inline-start: auto; }
@@ -463,6 +470,15 @@
     </button>
   </div>
 
+  <div class="notice upd" id="updNotice" hidden>
+    <div class="top" role="status"><b id="updText"></b>
+      <button class="icon-btn" id="updHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button></div>
+    <p id="updHelp" role="status"></p>
+    <div class="load" id="updLoad"><div class="bar" id="updBar" role="progressbar" aria-labelledby="updText"><i></i></div><span id="updPct"></span></div>
+    <div class="row"><button class="primary" id="updGo"></button><button class="ghost" id="updCancel" data-i18n="update.cancel">Cancel</button><button class="ghost" id="updPage" data-link="releases" data-i18n="update.get">Download</button></div>
+  </div>
   <div class="notice" id="adminNotice" role="note" hidden>
     <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys can't reach the app while you play</b>
       <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
@@ -471,14 +487,6 @@
     <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel; each hotkey has one.</p>
     <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
     <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
-  </div>
-  <div class="notice upd" id="updNotice" role="status" hidden>
-    <div class="top"><b id="updText"></b>
-      <button class="icon-btn" id="updHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button></div>
-    <p data-i18n="update.text">Get the new installer from the Releases page. Your claims and settings stay.</p>
-    <div class="row"><button class="ghost" data-link="releases" data-i18n="update.get">Download</button></div>
   </div>
 
   <section id="nearBox" data-phone hidden>
@@ -891,6 +899,20 @@
   </div>
 </div>
 
+<div class="setup about" id="news" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+    <header>
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="url(#g)" stroke-width="2"/><path d="M17 6l4 11-4 11-4-11z" fill="url(#g)"/></svg>
+      <h2 id="newsTitle"><span data-i18n="news.title">What's new</span><small id="newsVersion"></small></h2>
+      <button class="icon-btn" id="newsX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body"><ul class="news" id="newsList"></ul></div>
+    <footer><button class="primary" id="newsOk" data-i18n="news.ok">Got it</button></footer>
+  </div>
+</div>
+
 <div class="setup about" id="about" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <header>
@@ -908,7 +930,7 @@
           <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and every overlay mode does that. Safest draws nothing over the game. Medium and Experimental add the app's own separate windows on top.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
           <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
-          <li class="not-store" data-i18n="about.github">It also asks GitHub once per start if a new version is out, unless you switch that off below.</li>
+          <li class="not-store" data-i18n="about.github">It also asks GitHub once per start if a new version is out, unless you switch that off below, and downloads it when you press Update now.</li>
           <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
         </ul>
       </section>
@@ -1002,7 +1024,8 @@ function setLang(i18n) {
   if (!$("cap").hidden) renderCap();
   if (last.progress && !$("loader").classList.contains("done")) setProgress(...last.progress);
   if (last.failed) importFailed(last.failed, true);
-  if (last.update) $("updText").textContent = t("update.available", { v: last.update });
+  if (last.update) setUpdate(last.update);
+  if (last.news) fillNews();
   if (last.windows) setWindows(...last.windows);
   if (last.profiles) setProfiles(last.profiles);
   if (cfg && cfg.opts) { fillSpots(); setOpts(cfg.opts); }
@@ -1854,13 +1877,38 @@ $("dataErr").addEventListener("click", e => { if (e.target === $("dataErr")) clo
 $("errRetry").addEventListener("click", () => { closeErr(); bridge.updateMap(); });
 $("errUpdate").addEventListener("click", () => bridge.checkUpdates());
 $("errDiag").addEventListener("click", () => bridge.saveDiagnostics(false));
-// a newer release on GitHub
-function setUpdate(v) {
-  last.update = v;
-  $("updText").textContent = t("update.available", { v });
+// a newer release on GitHub: {v, mb, state: new / loading / failed, pct}. mb 0: the app can't install it itself (portable zip)
+function setUpdate(u) {
+  last.update = u;
+  const loading = u.state === "loading", failed = u.state === "failed", asked = !($("about").hidden && $("dataErr").hidden);
+  const focus = asked || $("updNotice").contains(document.activeElement);  // buttons come and go below: keep the keyboard on one
+  if (asked && u.state === "new") { closeAbout(); closeErr(); }  // checked from one of these: they cover the notice
+  $("updText").textContent = t("update.available", { v: u.v });
+  $("updHelp").textContent = !u.mb ? t("update.text") : loading ? t("update.loading") : failed ? t("update.broken") : t("update.how", { mb: u.mb });
+  $("updGo").textContent = t(failed ? "loader.retry" : "update.now");
+  $("updPct").textContent = u.pct + "%"; $("updBar").firstChild.style.width = u.pct + "%"; $("updBar").setAttribute("aria-valuenow", u.pct);
+  $("updHide").hidden = loading; $("updLoad").hidden = $("updCancel").hidden = !loading;
+  $("updGo").hidden = !u.mb || loading; $("updPage").hidden = !!u.mb && !failed;
   $("updNotice").hidden = false;
+  if (focus) [$("updGo"), $("updCancel"), $("updPage")].find(b => !b.hidden).focus();
 }
-$("updHide").addEventListener("click", () => { $("updNotice").hidden = true; });
+$("updGo").addEventListener("click", () => bridge.installUpdate());
+$("updCancel").addEventListener("click", () => bridge.cancelUpdate());
+$("updHide").addEventListener("click", () => { $("updNotice").hidden = true; last.update = null; bridge.hideUpdate(); });
+// first launch of a new version: {v, items: [{en: [title, text], ar, de}]}, from whatsnew.json
+let newsFrom = null;
+function fillNews() {
+  $("newsVersion").textContent = t("about.version", { v: last.news.v });
+  $("newsList").replaceChildren(...last.news.items.map(n => {
+    const li = document.createElement("li"), b = document.createElement("b"), [title, text] = n[I18N.lang] || n.en;
+    b.textContent = title; li.append(b, text); return li;
+  }));
+}
+function showNews(n) { last.news = n; fillNews(); newsFrom = document.activeElement; $("news").hidden = false; $("newsOk").focus(); }
+function closeNews() { $("news").hidden = true; if (newsFrom && newsFrom.focus) newsFrom.focus(); }
+$("newsX").addEventListener("click", closeNews);
+$("newsOk").addEventListener("click", closeNews);
+$("news").addEventListener("click", e => { if (e.target === $("news")) closeNews(); });
 $("updCheck").addEventListener("click", () => bridge.checkUpdates());
 let toastTimer;
 function toast(text) {
@@ -1950,9 +1998,9 @@ $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "news", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, hoyo: closeHoyo, phone: closePhone, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, setup: closeSetup, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];

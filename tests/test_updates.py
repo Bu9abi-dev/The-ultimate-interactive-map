@@ -1,10 +1,12 @@
+import hashlib
 import json
 import os
+import re
 import urllib.error
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from ultimap import importer
+from ultimap import app, importer
 from ultimap.app import from_store, newer
 
 
@@ -49,3 +51,53 @@ def test_i18n_has_error_and_update_strings():
         for kind in ("offline", "changed", "disk"):
             assert s[f"err.{kind}.title"] and s[f"err.{kind}.text"]
         assert "{v}" in s["update.available"]
+
+
+SETUP = {"name": "UltimateMap-Setup.exe", "browser_download_url": "https://x/s.exe", "size": 9, "digest": "sha256:ab"}
+
+
+def test_setup_file():
+    zipped = {**SETUP, "name": "UltimateMap-portable.zip"}
+    assert app.setup_file({"assets": [zipped, SETUP]}) == {"url": "https://x/s.exe", "size": 9, "sha256": "ab"}
+    assert app.setup_file({"assets": [zipped]}) is None
+    assert app.setup_file({"assets": [{**SETUP, "digest": None}]}) is None  # nothing to check the download against
+    assert app.setup_file({}) is None
+
+
+def test_download_is_checked(tmp_path, monkeypatch):
+    data = os.urandom(700_000)  # a few chunks
+    (tmp_path / "release.exe").write_bytes(data)
+    monkeypatch.setattr(app, "SETUP", tmp_path / "setup.exe")
+    file = {"url": (tmp_path / "release.exe").as_uri(), "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+    def run(file, cancel=False):
+        w, got = app.DownloadWorker(file), []
+        w.done.connect(got.append)
+        w.progress.connect(got.append)
+        if cancel:
+            monkeypatch.setattr(w, "isInterruptionRequested", lambda: True)
+        w.run()
+        return got
+
+    got = run(file)
+    assert got[-1] == "ready" and got[-2] == 100 and app.SETUP.read_bytes() == data
+    assert run({**file, "sha256": "0" * 64})[-1] == "failed"  # never run a file GitHub doesn't list
+    assert run({**file, "url": (tmp_path / "gone").as_uri()}) == ["failed"]
+    assert run(file, cancel=True) == ["new"]
+
+
+def test_whats_new_is_in_every_language():
+    web = os.path.join(os.path.dirname(importer.__file__), "web")
+    langs = {f[:-5] for f in os.listdir(os.path.join(web, "i18n"))}
+    for item in json.load(open(os.path.join(web, "whatsnew.json"), encoding="utf-8")):
+        assert set(item) == langs, item["en"]
+        assert all(len(v) == 2 and all(s.strip() for s in v) for v in item.values()), item["en"]
+
+
+def test_window_methods_are_not_overwritten():
+    """A list once named self.close broke self.close(): the app stayed open next to the new version."""
+    src = open(app.__file__, encoding="utf-8").read()
+    src = src[src.index("class MainWindow"):src.index("\ndef main()")]
+    assigned = set(re.findall(r"self\.(\w+)(?:: [^=\n]+)? = ", src))
+    called = {n for n in re.findall(r"self\.(\w+)\(", src) if hasattr(app.MainWindow, n)}
+    assert "close" in called and not assigned & called, assigned & called
