@@ -2,6 +2,10 @@
 
 **A Genshin Impact map that follows you: it reads your minimap and shows the chests, oculi and puzzles around you, so you can tick them off without alt-tabbing.**
 
+![The map following a short run past chests in Starfell Valley, with auto-collect ticking them off](docs/demo.gif)
+
+<sub>The app itself, driven along a recorded path (chests only, auto-collect on). Not game footage.</sub>
+
 ## What this app touches
 
 - **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture) and draws in its own separate, click-through windows on top.
