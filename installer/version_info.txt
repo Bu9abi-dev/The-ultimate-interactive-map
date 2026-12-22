@@ -1,0 +1,15 @@
+# What Windows shows under the exe's Properties > Details (PyInstaller --version-file). CI fills in the build number.
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(0, 1, 0, 0), prodvers=(0, 1, 0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('CompanyName', 'Bu9abi-dev'),
+      StringStruct('FileDescription', 'Ultimate Map'),
+      StringStruct('FileVersion', '0.1.0'),
+      StringStruct('LegalCopyright', 'Copyright (c) 2026 Bu9abi-dev, MIT License'),
+      StringStruct('OriginalFilename', 'UltimateMap.exe'),
+      StringStruct('ProductName', 'Ultimate Map'),
+      StringStruct('ProductVersion', '0.1.0')])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)

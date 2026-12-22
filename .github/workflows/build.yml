@@ -23,11 +23,19 @@ jobs:
         run: python -m pytest -q
       - name: Stamp version
         shell: pwsh
-        run: Set-Content ultimap\version.py 'VERSION = "0.1.${{ github.run_number }}"'
+        run: |
+          Set-Content ultimap\version.py 'VERSION = "0.1.${{ github.run_number }}"'
+          (Get-Content installer\version_info.txt -Raw).Replace("'0.1.0'", "'0.1.${{ github.run_number }}'").Replace('(0, 1, 0, 0)', '(0, 1, ${{ github.run_number }}, 0)') | Set-Content installer\version_info.txt
       # No --uac-admin: the app runs as a normal user. It offers "Restart as administrator" itself, only
       # needed for hotkeys while the (elevated) game has focus.
       - name: Build exe
-        run: pyinstaller --noconfirm --windowed --name UltimateMap --icon "ultimap\web\icon.ico" --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --windowed --name UltimateMap --icon "ultimap\web\icon.ico" --version-file installer\version_info.txt --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $v = (Get-Item dist\UltimateMap\UltimateMap.exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion), $($v.CompanyName)"
+          if ($v.ProductVersion -ne '0.1.${{ github.run_number }}') { throw "wrong version in the exe" }
       - name: Zip
         shell: pwsh
         run: |
