@@ -44,6 +44,7 @@ New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, su
 > - Lists the closest things you haven't found yet, with a photo and a hint
 > - Plans a walk through everything left in a region
 > - Farming routes for materials, filtered by character
+> - No second screen? Open the map on your phone over your home Wi-Fi
 > - Your progress stays on your PC, with an optional backup folder
 > - English, Arabic and German
 >

@@ -11,6 +11,7 @@
 - **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture), in every overlay mode. In the default mode, *Safest*, it draws nothing over the game; *Medium* and *Experimental* draw in the app's own separate windows on top.
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
 - **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Once per start it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns it off. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
+- **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
 - **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [docs/SIGNING.md](docs/SIGNING.md).
@@ -31,6 +32,14 @@ Pick one in the panel or in setup. All three read the screen the same way; they 
 | **Safest** (default) | Nothing | The map on a second screen |
 | **Medium** | Only the exploration badge, when something is close | One screen, as little as possible on it |
 | **Experimental** | Everything you switch on: badge, location photo, minimap icons, pop-out map | The full overlay, at the highest risk of the three |
+
+### Phone as a second screen
+
+No second monitor? Click *Use my phone as the second screen* (under *Overlay mode*) and scan the QR code. The map opens in the phone's browser, follows you live and claims with a tap; nothing to install. The app sends your position, the pins and the map art, never the game's picture.
+
+- The phone and the PC must be on the same home network. The first time, Windows may ask whether to allow the app: allow it on *private* networks.
+- The link holds a private code, so other people on your Wi-Fi can't open the map without it. *Make a new code* locks out phones that have the old link. The connection is plain `http`, so use it on a network you trust.
+- The phone's screen stays on while the map is open (on an iPhone, after your first tap). Scan once: the open tab reconnects by itself when the app restarts.
 
 ### Features
 
@@ -136,6 +145,10 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 - **Global**: against precomputed features of the whole map. Used for the first fix and after teleports.
 
 RANSAC fits a similarity transform; the minimap centre mapped through it is your position.
+
+## How the phone map works
+
+`ultimap/phone.py` is a small web server (Python's own, port 47830) that serves the app's page, `ultimap/web/index.html`, under `/<code>/`. On the phone, `phone.js` stands in for the Qt bridge: what the app calls on its page arrives as server-sent events, and taps come back as POSTs that only reach the calls listed in `CALLS`. A new `self.js("…")` function has to be put in `STATE`, `EVENTS` or `PC_ONLY` there; a test checks it.
 
 ## Build the .exe
 

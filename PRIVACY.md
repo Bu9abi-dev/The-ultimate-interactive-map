@@ -16,6 +16,10 @@ from GitHub (not the one from the Microsoft Store) also asks GitHub once per sta
 you can switch that off under *About & safety*. Like any website, those servers see your IP address. The app adds
 nothing about you to these requests.
 
+**The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
+on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never
+sent.
+
 **Diagnostics.** Only when you press the button, it saves a zip file where you choose, with the log, technical details
 and the last minimap picture (and the game picture, if you tick that). It is not sent anywhere. You decide who gets it.
 
