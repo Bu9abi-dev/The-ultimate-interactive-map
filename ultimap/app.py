@@ -529,8 +529,9 @@ class Bridge(QObject):
 
     @Slot()
     def importHoyolab(self):  # start where the bookmark saved its file
-        f = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)) / "ultimap-hoyolab.json"
-        self.w.import_claims(str(f) if f.exists() else str(f.parent))
+        d = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation))
+        files = sorted(d.glob("ultimap-hoyolab*.json"), key=lambda f: f.stat().st_mtime)  # a second export is "... (1).json"
+        self.w.import_claims(str(files[-1] if files else d))
 
     @Slot(str, bool)
     def markRegion(self, key, explored): self.w.mark_region(key, explored)

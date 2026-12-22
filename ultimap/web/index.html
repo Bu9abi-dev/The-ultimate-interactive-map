@@ -282,6 +282,12 @@
   .fixes { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .fixes b { display: block; font-weight: 600; }
   .fixes span { color: var(--muted); }
+  /* HoYoLAB import: steps with pictures, each step's button inside it */
+  .guide { gap: 20px; }
+  .guide b { font-size: 14px; }
+  .guide li::marker { font-weight: 600; color: var(--gold); }
+  .guide img { display: block; max-width: 100%; height: auto; margin: 10px 0; border-radius: 10px; border: 1px solid var(--line-hi); }
+  .guide .ghost, .guide .primary { display: block; width: auto; margin: 10px 0 0; padding: 0 20px; height: 44px; }
   .cap details { margin: 0; }
   .cap summary { min-height: 36px; }
   .cap footer { flex-wrap: wrap; }
@@ -644,22 +650,26 @@
       </button>
     </header>
     <div class="body">
-      <p data-i18n="hoyo.pitch">Bring in the points you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file.</p>
+      <p data-i18n="hoyo.pitch">Bring in everything you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file. You add the bookmark once; next time, start at step 3.</p>
       <section>
-        <ol class="fixes">
-          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Make a new bookmark in your browser and paste it as the URL. Name it "Ultimate Map export".</span></li>
-          <li><b data-i18n="hoyo.s2">Open the HoYoLAB map</b><span data-i18n="hoyo.s2t">Sign in there, as you normally do.</span></li>
-          <li><b data-i18n="hoyo.s3">Click the bookmark</b><span data-i18n="hoyo.s3t">It downloads ultimap-hoyolab.json.</span></li>
-          <li><b data-i18n="hoyo.s4">Pick that file here</b><span data-i18n="hoyo.s4t">Imports only add claims, they never remove any.</span></li>
+        <ol class="fixes guide">
+          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Click the button. It copies the bookmark, ready to paste in step 2.</span>
+            <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button></li>
+          <li><b data-i18n="hoyo.s2">Add it to your browser</b><span data-i18n="hoyo.s2t">In Chrome, press Ctrl+Shift+B until the bookmarks bar shows. Right-click an empty part of the bar and choose "Add page…". Edge and Firefox work the same way, with slightly different names.</span>
+            <img src="img/hoyo-add.webp" width="380" height="353" alt="">
+            <span data-i18n="hoyo.s2u">Name it Ultimate Map. Clear the URL box, press Ctrl+V to paste into it, then click Save.</span>
+            <img src="img/hoyo-paste.webp" width="520" height="214" alt=""></li>
+          <li><b data-i18n="hoyo.s3">Open the HoYoLAB map and sign in</b><span data-i18n="hoyo.s3t">Use the browser you added the bookmark to. If the round picture at the top right isn't your profile picture, click it and sign in.</span>
+            <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
+            <img src="img/hoyo-signin.webp" width="380" height="202" alt=""></li>
+          <li><b data-i18n="hoyo.s4">Click the bookmark</b><span data-i18n="hoyo.s4t">Stay on the HoYoLAB map and click Ultimate Map in the bookmarks bar. After a few seconds, a message says how many found points it saved. Click OK.</span>
+            <img src="img/hoyo-click.webp" width="520" height="186" alt=""></li>
+          <li><b data-i18n="hoyo.s5">Pick the file</b><span data-i18n="hoyo.s5t">Your Downloads folder opens. Choose ultimap-hoyolab.json and your marks appear on the map. Importing only adds claims, it never removes any.</span>
+            <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button></li>
         </ol>
       </section>
       <p class="credit" data-i18n="hoyo.safe">The bookmark only reads your found points and saves them on your PC. You can read its code in bookmarklet.js in the source.</p>
     </div>
-    <footer>
-      <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button>
-      <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
-      <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button>
-    </footer>
   </div>
 </div>
 
