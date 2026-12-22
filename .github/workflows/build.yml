@@ -36,6 +36,19 @@ jobs:
           $v = (Get-Item dist\UltimateMap\UltimateMap.exe).VersionInfo
           "$($v.ProductName) $($v.ProductVersion), $($v.CompanyName)"
           if ($v.ProductVersion -ne '0.1.${{ github.run_number }}') { throw "wrong version in the exe" }
+      # A third of what PyInstaller packs is never loaded. Starting the trimmed app proves nothing it needs went with it.
+      - name: Trim and start the packed app
+        shell: pwsh
+        run: |
+          python tools\trim_build.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process dist\UltimateMap\UltimateMap.exe --selftest -PassThru
+          $null = $p.Handle  # without this PowerShell forgets the exit code
+          if (-not $p.WaitForExit(180000)) { $p.Kill() }
+          if (-not $p.HasExited -or $p.ExitCode) {
+            Get-ChildItem "$env:APPDATA\UltimateMap\logs" -File -ErrorAction Ignore | Get-Content -Tail 40
+            throw "the packed app did not start and draw its page (exit code $($p.ExitCode))"
+          }
       - name: Zip
         shell: pwsh
         run: |

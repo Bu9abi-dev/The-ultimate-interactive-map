@@ -2681,6 +2681,20 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
 
+def selftest(w, app):
+    """--selftest, which the build runs on the packed app: exit code 0 once the page is up and drawn, 1 when it stayed
+    blank, 2 when it never loaded. A library the build left out shows here, not on somebody's PC."""
+    def check():
+        img = w.view.grab().toImage()
+        seen = {img.pixel(x, y) for x in range(0, img.width(), 50) for y in range(0, img.height(), 50)}
+        log.info("self-test: %d colours on the page", len(seen))
+        app.exit(len(seen) < 4)
+
+    ready = w.on_page_ready
+    w.on_page_ready = lambda: (ready(), QTimer.singleShot(3000, check))
+    QTimer.singleShot(60000, lambda: app.exit(2))
+
+
 def main():
     global DATA
     app = QApplication(sys.argv)
@@ -2702,6 +2716,8 @@ def main():
         pass
     w = MainWindow()
     w.show()
+    if "--selftest" in sys.argv:
+        selftest(w, app)
     code = app.exec()
     # A download or the map index may still be running in a worker thread, and Qt aborts the process when a
     # running QThread is destroyed. Claims are saved on every change, so save settings and logs, then leave.
