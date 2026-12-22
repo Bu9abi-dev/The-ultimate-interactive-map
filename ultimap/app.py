@@ -1472,10 +1472,10 @@ class MainWindow(QMainWindow):
 
     # ---------- language ----------
     def lang_dir(self):
-        return i18n.strings(i18n.CURRENT).get("_dir", "ltr")
+        return i18n.layout(i18n.CURRENT)
 
     def i18n_payload(self):
-        return {"lang": i18n.CURRENT, "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
+        return {"lang": i18n.base(i18n.CURRENT), "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
                 "en": i18n.strings(i18n.DEFAULT), "langs": i18n.languages()}
 
     def install_i18n(self):

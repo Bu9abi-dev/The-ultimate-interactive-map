@@ -38,5 +38,15 @@
     "en": ["Import from HoYoLAB, made simple", "No bookmark and no file any more: open your list, copy it, import it. You see what it adds first, and you can take it out again."],
     "ar": ["استيراد أسهل من HoYoLAB", "لا إشارة مرجعية ولا ملفات بعد الآن: افتح قائمتك وانسخها ثم استوردها. ترى أولًا ما سيُضاف، ويمكنك إزالته لاحقًا."],
     "de": ["Import aus HoYoLAB, jetzt einfach", "Kein Lesezeichen und keine Datei mehr: Liste öffnen, kopieren, importieren. Du siehst vorher, was dazukommt, und kannst es wieder entfernen."]
+  },
+  {
+    "en": ["Settings in one place", "Language, overlay mode, sizes, hotkeys and profiles are in the new Settings tab at the top of the panel. The language picker is next to the globe."],
+    "ar": ["الإعدادات في مكان واحد", "اللغة ووضع العرض فوق اللعبة والأحجام والاختصارات والملفات الشخصية موجودة الآن في تبويب «الإعدادات» أعلى اللوحة. ولتغيير اللغة، ابحث عن رمز الكرة الأرضية."],
+    "de": ["Einstellungen an einem Ort", "Sprache, Overlay-Modus, Größen, Tastenkürzel und Profile findest du jetzt oben im Panel unter „Einstellungen“. Die Sprachauswahl ist neben der Weltkugel."]
+  },
+  {
+    "en": ["Arabic from left to right", "With the app in Arabic, a switch in Settings keeps the panel and buttons where they are in English."],
+    "ar": ["العربية بترتيب من اليسار إلى اليمين", "عند استخدام التطبيق بالعربية، يمكنك من «الإعدادات» إبقاء اللوحة والأزرار في أماكنها كما في الواجهة الإنجليزية."],
+    "de": ["Arabisch von links nach rechts", "Ist die App auf Arabisch, lässt ein Schalter in den Einstellungen Panel und Knöpfe dort, wo sie auf Deutsch sind."]
   }
 ]
