@@ -51,7 +51,8 @@ New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, su
 >
 > Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
 >
-> It only looks at the screen. It never reads or changes the game's memory and never sends key presses or clicks to it.
+> It looks at the screen and doesn't touch the game: it never reads or changes the game's memory and never sends key
+> presses or clicks to it.
 >
 > This is an unofficial fan-made tool. It is not made, endorsed or supported by HoYoverse. Map art, pins, hints and photos
 > belong to HoYoverse and are downloaded from the public HoYoLAB map. Third-party tools are used at your own risk under

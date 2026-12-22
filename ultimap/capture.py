@@ -77,8 +77,8 @@ def is_foreground(title: str) -> bool:
         return True
     import ctypes
 
-    user32 = ctypes.windll.user32
-    return user32.GetForegroundWindow() == find_window(title)
+    hwnd = find_window(title)
+    return bool(hwnd) and ctypes.windll.user32.GetForegroundWindow() == hwnd
 
 
 def find_window(title: str) -> int:
