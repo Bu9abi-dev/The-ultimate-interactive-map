@@ -1,4 +1,4 @@
-"""Slice map.png into Leaflet tiles: tiles/{z}/{x}_{y}.jpg and tiles/meta.json."""
+"""Slice map.png into Leaflet tiles: tiles/{z}/{x}_{y}.jpg and tiles/meta.json; and find the ones a view needs."""
 import json
 import math
 import os
@@ -27,3 +27,21 @@ def make_tiles(map_path: str, out_dir: str):
         json.dump({"width": w, "height": h, "maxZoom": max_zoom}, f)
     print(f"{w}x{h}, zoom 0..{max_zoom} -> {out_dir}")
 
+
+
+def tile_level(scale: float, max_zoom: int) -> int:
+    """Coarsest tile level still as sharp as the screen. scale: map px per screen px (level max_zoom: 1 tile px = 1 map px)."""
+    return max(0, max_zoom - max(0, math.floor(math.log2(scale))))
+
+
+def view_tiles(cx, cy, w, h, scale, z, max_zoom, width, height) -> list[tuple[int, int]]:
+    """(x, y) of the level-z tiles that cover a w x h screen view centred on map px (cx, cy), inside the map."""
+    k = TILE * 2 ** (max_zoom - z)  # map px per tile
+    xs = range(max(0, math.floor((cx - w * scale / 2) / k)), min(math.ceil(width / k), math.ceil((cx + w * scale / 2) / k)))
+    ys = range(max(0, math.floor((cy - h * scale / 2) / k)), min(math.ceil(height / k), math.ceil((cy + h * scale / 2) / k)))
+    return [(x, y) for y in ys for x in xs]
+
+
+def to_view(x, y, cx, cy, scale, w, h) -> tuple[float, float]:
+    """Map px -> px of a north-up w x h view centred on map px (cx, cy)."""
+    return w / 2 + (x - cx) / scale, h / 2 + (y - cy) / scale
