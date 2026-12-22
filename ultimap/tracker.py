@@ -13,7 +13,7 @@ taking the one that looks most like the real one.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -54,7 +54,10 @@ VIEW = 109  # the minimap is laid over the map at this size
 VIEW_MASK = np.zeros((VIEW, VIEW), np.float32)  # without the arrow, and the rim, where the scene behind shows through
 cv2.circle(VIEW_MASK, (VIEW // 2, VIEW // 2), int(VIEW * 0.40), 1, -1)
 cv2.circle(VIEW_MASK, (VIEW // 2, VIEW // 2), int(VIEW * 0.12), 0, -1)
-NEAR = 20  # map px: further than you get between two frames
+STEP, NEAR = 8, 20  # map px: more than you walk between two frames, and more than you glide or fall
+WIDE = 182  # map px across the minimap, usually
+ZOOMS = 1, 1 / 2, 1 / 3  # the game shows less of the map in some places: half in a palace, a third in Mondstadt's city
+SMALL = 54  # the minimap is this wide in the small pictures of the floors
 DARK = 0.52  # brightness next to the map's own (see _by_light): 0.25 to 0.45 around a cave, 0.6 to 1.2 on the surface
 
 
@@ -94,6 +97,9 @@ class MinimapTracker:
         self.global_scale = global_scale
         self.last: Fix | None = None
         self._missed = 0  # frames in a row without a match
+        self._floor = 0  # what the last frame looked like
+        self._rest = 0  # frames until _anywhere may run again
+        self._small = []  # every floor as a small picture: [(x0, y0, picture)]
         self.floors = {f["id"]: f for f in floors}
         self._art = {}  # floor id -> (gray, alpha) in map px, only for floors you've been near
         self._kp_xy, self._desc = self._load_or_build_global(cache_path)
@@ -148,32 +154,47 @@ class MinimapTracker:
         return self._art[fid]
 
     def _floor_features(self, cache_path):
-        """Features of every floor's art, over the dimmed surface like the game draws it."""
-        ids = np.array(sorted(self.floors))
+        """Features of every floor's art, over the dimmed surface like the game draws it. Fills _small on the way."""
+        ids = sorted(self.floors)
+        boxes = np.array([[i, *(self.floors[i][k] for k in ("x0", "y0", "x1", "y1"))] for i in ids], float)
         if cache_path and os.path.exists(cache_path):
             d = np.load(cache_path)
-            if d["ids"].tolist() == ids.tolist():
+            if "small" in d and np.array_equal(d["boxes"], boxes):
+                self._unpack(d["small"], d["spots"])
                 return d["xy"], d["desc"]
         xy_all, desc_all = [np.empty((0, 2), np.float32)], [np.empty((0, 128), np.float32)]
-        for i, fid in enumerate(ids.tolist()):
+        small, spots, pad = [np.empty(0, np.uint8)], [], int(WIDE * 0.6)
+        for i, fid in enumerate(ids):
             self._progress(f"Indexing underground layers · {i + 1} of {len(ids)}", 0.95 + 0.02 * i / len(ids))
             art, f = self.floor_art(fid), self.floors[fid]
             self._art.clear()
             if art is None:
                 continue
             gray, alpha = art
-            x0, y0 = round(f["x0"]), round(f["y0"])
-            under = cv2.getRectSubPix(self.map_gray, gray.shape[::-1], (x0 + (gray.shape[1] - 1) / 2, y0 + (gray.shape[0] - 1) / 2))
-            kp, desc = self.sift.detectAndCompute(prep(blend(gray, alpha, dimmed(under))), cv2.dilate(alpha, np.ones((5, 5), np.uint8)))
+            h, w = gray.shape
+            around = dimmed(cv2.getRectSubPix(self.map_gray, (w + 2 * pad, h + 2 * pad), (round(f["x0"]) + (w - 1) / 2, round(f["y0"]) + (h - 1) / 2)))
+            floor = around[pad:pad + h, pad:pad + w] = blend(gray, alpha, around[pad:pad + h, pad:pad + w])
+            tiny = cv2.resize(around, None, fx=SMALL / WIDE, fy=SMALL / WIDE, interpolation=cv2.INTER_AREA)
+            small.append(tiny.ravel())
+            spots.append((f["x0"] - pad, f["y0"] - pad, *tiny.shape))
+            kp, desc = self.sift.detectAndCompute(prep(floor), cv2.dilate(alpha, np.ones((5, 5), np.uint8)))
             if kp:
                 xy_all.append(np.float32([k.pt for k in kp]) + np.float32([f["x0"], f["y0"]]))
                 desc_all.append(desc)
-        xy, desc = np.concatenate(xy_all), np.concatenate(desc_all)
+        xy, desc, small, spots = np.concatenate(xy_all), np.concatenate(desc_all), np.concatenate(small), np.array(spots).reshape(-1, 4)
+        self._unpack(small, spots)
         if cache_path:
             tmp = cache_path + ".tmp.npz"
-            np.savez_compressed(tmp, xy=xy, desc=desc, ids=ids)
+            np.savez_compressed(tmp, xy=xy, desc=desc, boxes=boxes, small=small, spots=spots)
             os.replace(tmp, cache_path)
         return xy, desc
+
+    def _unpack(self, small, spots):
+        at = 0
+        for x0, y0, h, w in spots:
+            n = int(h * w)
+            self._small.append((x0, y0, even(small[at:at + n].reshape(int(h), int(w)), 3)))
+            at += n
 
     def _near(self, x: float, y: float, r: float) -> list[int]:
         return [i for i, f in self.floors.items() if f["x0"] < x + r and f["x1"] > x - r and f["y0"] < y + r and f["y1"] > y - r]
@@ -237,24 +258,67 @@ class MinimapTracker:
         return min(shown, key=lambda i: np.where(shown[i], np.hypot(xx, yy), 1e9).min())
 
     # ---------- matching ----------
-    def locate(self, minimap_bgr: np.ndarray) -> Fix | None:
-        """Where you were a moment ago first, then further and further away."""
-        last, fix = self.last, None
-        if last is not None:
-            fix = self._look(minimap_bgr, last, NEAR, 0.5)
+    def locate(self, minimap_bgr: np.ndarray, quick: bool = False) -> Fix | None:
+        """Where you were a moment ago first, then further and further away. quick: only there, for when a menu is
+        probably in the way."""
+        last = self.last
+        fix = None if last is None or self._missed else self._step(minimap_bgr, last)
         if not fix:
             mm = prep(minimap_bgr)
-            fix = last is not None and self._sure(minimap_bgr, self._local(mm, last)) \
-                or last is not None and self._look(minimap_bgr, last, min(NEAR + 8 * self._missed, 100), 0.3) \
-                or self._sure(minimap_bgr, self._global(mm)) or None
+            fix = last and self._sure(minimap_bgr, self._local(mm, last))
+            if not fix and not quick:
+                fix = last and self._look_around(minimap_bgr, last, min(NEAR + 8 * self._missed, 100)) \
+                    or self._sure(minimap_bgr, self._global(mm)) or self._anywhere(minimap_bgr)
         self._missed = 0 if fix else self._missed + 1
         if fix:
+            if last and fix.floor not in (last.floor, self._floor) and np.hypot(fix.x - last.x, fix.y - last.y) < 60:
+                self._floor, fix.floor = fix.floor, last.floor  # while a menu fades out the light is off: wait for a second frame
+            else:
+                self._floor = fix.floor
             self.last = fix
         return fix
 
-    def _look(self, mm_bgr, at: Fix, reach: float, least: float) -> Fix | None:
+    def _step(self, mm_bgr, last: Fix) -> Fix | None:
+        """You a step further. So close by there is no rival to compare with, but the best spot must not be on the edge."""
+        fix, score, _ = self._see(mm_bgr, last, STEP)
+        return fix if score >= 0.4 and np.hypot(fix.x - last.x, fix.y - last.y) < STEP - 1 else None
+
+    def _look(self, mm_bgr, at: Fix, reach: float) -> Fix | None:
+        """None unless it is sure: over 948 wrong places none came to both of these, the right one nearly always does."""
         fix, score, other = self._see(mm_bgr, at, reach)
-        return fix if score >= least and score - other >= 0.1 else None
+        return fix if score >= 0.25 and score - other >= 0.12 else None
+
+    def _look_around(self, mm_bgr, last: Fix, reach: float) -> Fix | None:
+        """Further from where you were, and also in case the game just switched the minimap to another zoom."""
+        zooms = [z for z in (WIDE * z / mm_bgr.shape[0] for z in ZOOMS) if abs(z / last.scale - 1) > 0.1]
+        found = [self._look(mm_bgr, replace(last, scale=z), reach) for z in (last.scale, *zooms)]
+        return max(filter(None, found), key=lambda f: f.inliers, default=None)
+
+    def _anywhere(self, mm_bgr) -> Fix | None:
+        """You from nothing, in the small pictures of all floors: for caves with too little in them for features.
+        Takes about 0.3 s, so while it finds nothing it only runs every tenth time."""
+        self._rest -= 1
+        if not self._small or self._rest > 0:
+            return None
+        n, gray = mm_bgr.shape[0], cv2.cvtColor(mm_bgr, cv2.COLOR_BGR2GRAY)
+        found = []
+        for size in (SMALL, SMALL // 2):  # shortcut: no third zoom, too few pixels; add it if a cave turns out to use it
+            seen = even(cv2.resize(gray, (size, size), interpolation=cv2.INTER_AREA), 3)
+            mask, k, spots = cv2.resize(VIEW_MASK, (size, size), interpolation=cv2.INTER_NEAREST), WIDE / SMALL, []
+            for x0, y0, img in self._small:
+                r = np.nan_to_num(cv2.matchTemplate(img, seen, cv2.TM_CCOEFF_NORMED, mask=mask), nan=-1, posinf=-1, neginf=-1)
+                for _ in range(2):
+                    _, top, _, (px, py) = cv2.minMaxLoc(r)
+                    spots.append((top, x0 + (px + size / 2) * k, y0 + (py + size / 2) * k))
+                    cv2.circle(r, (px, py), 4, -1, -1)
+            for _, x, y in sorted(spots, reverse=True)[:16 if size < SMALL else 6]:
+                fix, score, _ = self._see(mm_bgr, Fix(x, y, k * size / n, 0, True), 6)
+                found.append((score, replace(fix, is_global=True)))
+        score, fix = max(found, key=lambda f: f[0])
+        other = max((s for s, f in found if np.hypot(f.x - fix.x, f.y - fix.y) > 12), default=0)
+        ok = score >= 0.4 and score - other >= 0.12
+        self._rest = 0 if ok else 10
+        return fix if ok else None
 
     def _sure(self, mm_bgr, fix: Fix | None) -> Fix | None:
         """A match of a few points can be chance: it must look like the place too. Also tells the floor."""
@@ -266,13 +330,14 @@ class MinimapTracker:
         return fix if score >= 0.2 else None
 
     def reset(self):
-        self.last = None
+        self.last, self._missed = None, 0
 
     def relocate(self, x: float, y: float, scale: float | None = None):
         """Search around (x, y) next frame, e.g. a spot the user clicked on the map. Falls back to the
         whole map by itself when nothing matches there."""
         s = scale or (self.last.scale if self.last else 0.83)  # 0.83: usual map px per 1080p minimap px
         self.last = Fix(float(x), float(y), s, 0, False)
+        self._missed, self._rest = 10, 0  # a click is not that exact: look further around it
 
     def _solve(self, src_pts, dst_pts, mm_size) -> tuple[float, float, float, int, float] | None:
         if len(src_pts) < MIN_INLIERS:
