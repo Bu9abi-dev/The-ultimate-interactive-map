@@ -1,5 +1,5 @@
 """Draws ultimap/web/icon.ico, the logo from index.html on a dark disc, so it reads on light and dark title bars,
-and the pictures on the installer's pages (installer/*.png).
+the pictures on the installer's pages (installer/*.png), and the Microsoft Store icons (installer/store).
 
     python tools/make_icon.py
 """
@@ -12,6 +12,9 @@ from PySide6.QtGui import QBrush, QColor, QGradient, QImage, QLinearGradient, QP
 ROOT = Path(__file__).resolve().parent.parent
 DARK = QColor("#10121A")
 SIZES = (16, 20, 24, 32, 40, 48, 64, 256)  # title bar and taskbar at 100-250% scaling, then Explorer
+
+STORE = {"Assets/StoreLogo": 50, "Assets/Square150x150Logo": 150, "Assets/Square44x44Logo": 44,
+         "Assets/Square44x44Logo.targetsize-256_altform-unplated": 256, "listing-logo": 300}
 
 
 def draw(size: int) -> QImage:
@@ -61,6 +64,8 @@ def main():
         p.drawImage((w - size) // 2, (h - size) // 2, draw(size))
         p.end()
         img.save(str(ROOT / "installer" / f"wizard-{name}.png"))
+    for name, s in STORE.items():
+        (ROOT / "installer" / "store" / f"{name}.png").write_bytes(to_png(draw(s)))
 
 
 if __name__ == "__main__":

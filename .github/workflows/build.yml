@@ -33,6 +33,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Compress-Archive -Path dist\UltimateMap -DestinationPath out\UltimateMap-portable.zip
+      # The same build as a Microsoft Store package (docs/STORE.md). Uploaded by hand in Partner Center, so not in the Release.
+      - name: Store package
+        shell: pwsh
+        run: installer\store\pack.ps1 -Version 1.0.${{ github.run_number }}.0
       - name: Installer
         shell: pwsh
         run: |
@@ -72,6 +76,12 @@ jobs:
         with:
           name: UltimateMap
           path: out\*
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: UltimateMap-Store
+          path: dist\UltimateMap-Store.msix
+          retention-days: 14
       - name: Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2

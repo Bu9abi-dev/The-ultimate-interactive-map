@@ -78,6 +78,18 @@ def is_admin() -> bool:
         return False
 
 
+def from_store() -> bool:
+    """True in the Microsoft Store build: Windows gives a packaged (MSIX) app an identity, any other exe has none.
+    The Store updates that build and signs it, and a packaged app may not restart itself as administrator."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(ctypes.c_uint32(0)), None) == 122  # name exists, buffer too small
+    except (AttributeError, OSError):
+        return False
+
+
 def relaunch_as_admin() -> bool:
     """Start a second copy of the app elevated (UAC prompt) with the same arguments. True if it started."""
     if sys.platform != "win32":
@@ -1267,7 +1279,7 @@ class MainWindow(QMainWindow):
         self.hotkeys = HotkeyRelay()
         self.hotkeys.pressed.connect(self.on_hotkey)
         self.hotkeys_ok = self.hotkeys.start()
-        self.admin = is_admin()
+        self.admin, self.store = is_admin(), from_store()
 
         self.auto_ok = True  # may start tracking by itself; see auto_start
         self.auto_timer = QTimer(self)
@@ -1334,7 +1346,7 @@ class MainWindow(QMainWindow):
         if self.import_error:  # an "Update map" that failed: the page reloaded onto the map we still have
             self.js("importFailed", self.import_error)
             self.import_error = None
-        if self.opts["updates"] and not self.update_asked:
+        if self.opts["updates"] and not self.store and not self.update_asked:
             self.check_updates(manual=False)
 
     def check_updates(self, manual: bool):
@@ -1355,7 +1367,7 @@ class MainWindow(QMainWindow):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
         when not elevated (the game always is), unless you've hidden it."""
         notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
-        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice})
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store})
 
     def restart_as_admin(self):
         if relaunch_as_admin():
@@ -1786,7 +1798,7 @@ class MainWindow(QMainWindow):
                 "dpi": self.title and window_dpi(self.title), "screens": screens, "map": MAP_ID, "lang": i18n.CURRENT,
                 "options": self.opts, "markers": len(self.db.markers) if self.db else 0,
                 "claimed": len(self.db.claimed) if self.db else 0, "backup": bool(self.backup_dir),
-                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "minimapRect1080p": MINIMAP_RECT_1080P}
+                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "store": self.store, "minimapRect1080p": MINIMAP_RECT_1080P}
 
     def save_diagnostics(self, with_frame=False, path=None):
         desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or str(Path.home())
