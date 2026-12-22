@@ -66,14 +66,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
   }, true);
   for (const b of [$("pickSpot"), $("findMe")]) { more.before(b); b.addEventListener("click", e => e.stopPropagation()); }  // off the map
 
-  const tabs = document.createElement("nav"); tabs.className = "tabs"; tabs.dataset.phone = "";
+  const tabs = document.createElement("nav"); tabs.className = "ptabs"; tabs.dataset.phone = "";
   const show = name => {
-    panel.dataset.tab = name; panel.scrollTop = 0;
-    for (const b of tabs.children) b.dataset.tab === name ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
+    panel.dataset.page = name; panel.scrollTop = 0;
+    for (const b of tabs.children) b.dataset.page === name ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
   };
   for (const [name, key, d] of [["near", "nearby.label", "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7v5M9.5 9.5h5"], ["routes", "phone.routes", "M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"],
     ["show", "phone.filters", "M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"]]) {
-    const b = document.createElement("button"); b.dataset.tab = name; b.innerHTML = icon(d) + `<span data-i18n="${key}"></span>`;
+    const b = document.createElement("button"); b.dataset.page = name; b.innerHTML = icon(d) + `<span data-i18n="${key}"></span>`;
     b.addEventListener("click", () => { show(name); if (body.classList.contains("small")) setSize("half"); });
     tabs.append(b);
   }
