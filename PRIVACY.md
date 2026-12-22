@@ -19,9 +19,9 @@ nothing about you to these requests.
 **Diagnostics.** Only when you press the button, it saves a zip file where you choose, with the log, technical details
 and the last minimap picture (and the game picture, if you tick that). It is not sent anywhere. You decide who gets it.
 
-**Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. For the version from
-GitHub, delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`. Copies in your backup folder stay
-until you delete them.
+**Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. If you use or used the
+version from GitHub, also delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`. Copies in your
+backup folder stay until you delete them.
 
 **Contact.** Use the support contact on the app's Microsoft Store page, or open an issue on
 [GitHub](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues).

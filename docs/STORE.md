@@ -15,8 +15,8 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
    If a form asks for a phone number or address "shown to customers", an individual account shouldn't need one; don't
    enter your home address before checking with Store support.
 2. **Name.** In [Partner Center](https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA
-   app*, *Check availability* for `Ultimate Map`, *Reserve product name*. If it's taken, try `Ultimate Map Companion`. No "Genshin" in the name: it's a
-   trademark, and the Store wants a name that can't be taken for the game.
+   app*, *Check availability* for `Ultimate Map`, *Reserve product name*. If it's taken, try `Ultimate Map Companion`.
+   No "Genshin" in the name: it's a trademark, and the Store wants a name that can't be taken for the game.
 3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
    *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
    aren't secret. Merge, and take the package from that run: Partner Center refuses one with any other identity.
@@ -46,6 +46,8 @@ New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, su
 > - Farming routes for materials, filtered by character
 > - Your progress stays on your PC, with an optional backup folder
 > - English, Arabic and German
+>
+> Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
 >
 > It only looks at the screen. It never reads or changes the game's memory and never sends key presses or clicks to it.
 >
@@ -78,8 +80,13 @@ map companion, second screen
   So its hotkeys don't work while the game has focus (Genshin runs as administrator); the panel says so and has a button
   for each. `RegisterHotKey` is no way around it: tested on Windows Server 2025, a normal app gets neither that nor
   keyboard hook events while an elevated window has focus. People who want hotkeys in game need the installer version;
-- keeps new files in its own private copy of AppData, which Windows deletes when the app is uninstalled. The backup
-  folder isn't touched. Claims from the installer version are found and kept in use.
+- keeps its files in a private copy of AppData, which Windows deletes when the app is uninstalled, so a backup folder
+  matters more here. After the installer version, it goes on using that version's claims, where they are.
+
+Tested on 22 December 2026 on GitHub's Windows Server 2025 machine: installs, starts, downloads the map, finds old claims
+and captures a window without the yellow frame. Microsoft's Windows App Certification Kit passes every required test,
+with one warning (no DPI entry in the exe's manifest; Qt sets that when it starts) and one optional failure ("Blocked
+executables": Python and Qt can start other programs, which only matters for Windows in S mode).
 
 ## What could still stop it
 
