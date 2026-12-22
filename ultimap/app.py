@@ -2349,7 +2349,11 @@ class MainWindow(QMainWindow):
             pass
 
     def start_farm(self, label_id, area):
-        """Guided route through every spot of an item (crystal cores, a flower, an enemy...), in a nation or ("") the whole map."""
+        """Guided route through every spot of an item (crystal cores, a flower, an enemy...), in a nation or ("") the whole map.
+        0: none, you unpicked it."""
+        if not label_id:
+            self.route_item = 0
+            self.settings.setValue("routeItem", 0)
         if not self.db or label_id not in self.route_items:  # may come from a phone
             return
         self.route_item = label_id

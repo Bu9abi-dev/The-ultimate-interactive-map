@@ -11,6 +11,10 @@ from .log import get as _logger
 log = _logger("markers")
 
 
+# Enemies HoYoLAB lists with the puzzles: first-time victories, Local Legends, monsters from gray crystals, floating slimes
+ENEMIES = {"icons/79.png", "icons/547.png", "icons/459.png", "icons/66.png"}
+
+
 def category(marker: dict) -> str:
     """Coarse group used by the filters: chests, oculi, puzzles, or everything else."""
     if marker.get("cat"):
@@ -54,6 +58,9 @@ class MarkerDB:
         self.claimed_path, self.backup_path = claimed_path, backup_path
         with open(markers_path, encoding="utf-8") as f:
             self.markers: list[dict] = json.load(f)
+        for m in self.markers:
+            if m.get("icon") in ENEMIES:  # here, not in the importer: maps downloaded earlier have them as puzzles
+                m["cat"] = "other"
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back

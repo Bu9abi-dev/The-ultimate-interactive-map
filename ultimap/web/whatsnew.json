@@ -108,5 +108,10 @@
     "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
     "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
     "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
+  },
+  {
+    "en": ["No enemies unless you ask for them", "Chests, oculi and puzzles no longer bring hilichurls and slimes along: those are under Other now. Click any pin to see which filter shows it and turn it off. And an item you picked to farm can be unselected: click it again."],
+    "ar": ["لا أعداء إلا إذا طلبتهم", "لم تعد الصناديق والـ Oculi والألغاز تُظهر معها Hilichurl وSlime: صارت الآن ضمن «أخرى». انقر على أي علامة لترى أي تصفية تعرضها وأوقفها. ويمكنك إلغاء اختيار عنصر اخترته للجمع: انقر عليه مرة أخرى."],
+    "de": ["Gegner nur, wenn du sie willst", "Truhen, Oculi und Rätsel bringen keine Hilichurle und Schleime mehr mit: Die stehen jetzt unter Sonstiges. Klick auf einen Pin, um zu sehen, welcher Filter sie zeigt, und schalte ihn aus. Und einen Gegenstand, den du farmen wolltest, wählst du mit einem weiteren Klick wieder ab."]
   }
 ]
