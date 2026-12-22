@@ -118,5 +118,10 @@
     "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
     "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
     "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
+  },
+  {
+    "en": ["Auto-collect follows your route", "While a route runs, auto-collect claims only its stops. It also claims them when a chest or puzzle is close by, as long as the stop is what you're standing at."],
+    "ar": ["الجمع التلقائي يتبع مسارك", "أثناء المسار لا يحدّد الجمع التلقائي إلا محطاته، حتى لو كان بقربها صندوق أو لغز، ما دمت تقف عند المحطة نفسها."],
+    "de": ["Automatisches Abhaken folgt deiner Route", "Während einer Route wird nur an ihren Stopps automatisch abgehakt. Das klappt auch, wenn eine Truhe oder ein Rätsel daneben ist, solange du am Stopp selbst stehst."]
   }
 ]
