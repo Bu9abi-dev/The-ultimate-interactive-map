@@ -908,8 +908,8 @@ class PopoutMap(QWidget):
 
     def update_view(self, at, heading, items, near_id, path=(), hop=False):
         self.at, self.items, self.near_id, self.path, self.hop = at, items, near_id, path, hop
-        if heading is not None:  # turn half-way each fix, the short way round, like the page's arrow
-            self.hd = heading if self.hd is None else (self.hd + ((heading - self.hd + 540) % 360 - 180) * 0.5) % 360
+        if heading is not None:
+            self.hd = heading
         self.show()
         self.update()
 
