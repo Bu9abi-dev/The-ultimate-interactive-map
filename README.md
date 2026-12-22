@@ -8,26 +8,36 @@
 
 ## What this app touches
 
-- **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture) and draws in its own separate, click-through windows on top.
+- **The screen, read only.** It captures the game window's picture the way OBS or Discord screen share do (Windows Graphics Capture), in every overlay mode. In the default mode, *Safest*, it draws nothing over the game; *Medium* and *Experimental* draw in the app's own separate windows on top.
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
 - **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Once per start it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns it off. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
 - **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. See [docs/SIGNING.md](docs/SIGNING.md) for the plan to sign it.
-- **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
+- **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
 The same text is in the app under *About & safety* (panel footer).
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In exploration mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it.
+
+### Overlay modes
+
+Pick one in the panel or in setup. All three read the screen the same way; they differ in what is drawn over the game.
+
+| Mode | Over the game | For |
+|---|---|---|
+| **Safest** (default) | Nothing | The map on a second screen |
+| **Medium** | Only the exploration badge, when something is close | One screen, as little as possible on it |
+| **Experimental** | Everything you switch on: badge, location photo, minimap icons, pop-out map | The full overlay, at the highest risk of the three |
 
 ### Features
 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
-- **Icons on the in-game minimap** (F10): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
-- **Pop-out map**: a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
-- **Exploration badge** (F7): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
+- **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
+- **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
+- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
 - **Undo** (F9): take back the last claim or skip.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
@@ -38,7 +48,7 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Import from HoYoLAB** without signing in to this app: a bookmark ([`ultimap/web/bookmarklet.js`](ultimap/web/bookmarklet.js)) runs on the HoYoLAB map page in your own browser, saves the points you marked as found there to `ultimap-hoyolab.json`, and the app adds them as claims. Importing never removes a claim.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
-- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
+- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental*).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
 - **Farming routes**: pick a local specialty, material, ore or enemy and get a walking route through its nearest spots, on the map and on the in-game minimap. None near you? The route starts at the closest ones, so you can teleport there.
 - **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
@@ -86,7 +96,7 @@ They work in game only when the app runs as administrator (see above); each one 
 
 | Key | Action | Button in the panel |
 |---|---|---|
-| F8 | Claim the nearby marker shown in the popup | ✓ next to it in *Nearby* |
+| F8 | Claim the marker next to you | ✓ next to it in *Nearby* |
 | F7 | Toggle the exploration badge | *Exploration badge* switch |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
 | F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |

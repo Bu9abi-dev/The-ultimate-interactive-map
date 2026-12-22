@@ -44,6 +44,8 @@ DATA = HERE.parent / "data"  # dev checkout; the installed app points this at Ap
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
 HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own keys in
 CATS = ("chests", "oculi", "puzzles", "other")
+# Overlay mode -> the options that may draw over the game in it. "safe" (the default) draws nothing there.
+MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "popout")}
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
@@ -1100,7 +1102,9 @@ class MainWindow(QMainWindow):
         self.import_error: dict | None = None  # failed "Update map", shown once the page is back
         self.update_asked = False
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
-        self.opts = {"updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+        mode = self.settings.value("mode", "safe")
+        self.opts = {"mode": mode if mode in MODES else "safe",
+                     "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
@@ -1504,7 +1508,7 @@ class MainWindow(QMainWindow):
                               | {"has": (map_dir() / f["img"]).exists()} for f in floors if f.get("x0") is not None])
 
     def on_point_info(self, marker_id, info):
-        if self.badge.marker_id == marker_id and self.opts["gamePhoto"]:  # still the marker it was fetched for
+        if self.badge.marker_id == marker_id and self.shows("gamePhoto"):  # still the marker it was fetched for
             self.badge.set_info(info)
         img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
         self.js("setPointInfo", marker_id, {"content": info["content"], "img": img})
@@ -1746,6 +1750,10 @@ class MainWindow(QMainWindow):
         """The panel's filters, as markers.wanted() takes them."""
         return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
 
+    def shows(self, key) -> bool:
+        """Is this overlay switched on, and does the overlay mode allow it?"""
+        return self.opts[key] and key in MODES[self.opts["mode"]]
+
     def update_nearby(self):
         self.advance_route()
         if not self.pos:
@@ -1762,14 +1770,14 @@ class MainWindow(QMainWindow):
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
         rect = self.title and window_rect(self.title)
         in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        if close and self.opts["explore"] and in_game:
-            if self.badge.show_marker(close, self.opts["spot"], rect) and self.opts["gamePhoto"]:
+        if close and self.shows("explore") and in_game:
+            if self.badge.show_marker(close, self.opts["spot"], rect) and self.shows("gamePhoto"):
                 self.info.want(close["id"])
         else:
             self.badge.hide()
-        on_minimap = self.opts["overlay"] and self.worker and in_game
+        on_minimap = self.shows("overlay") and self.worker and in_game
         items = []
-        if on_minimap or self.opts["popout"]:
+        if on_minimap or self.shows("popout"):
             shown = self.spots_around() if self.character else [m for m, _ in around]
             items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
@@ -1783,7 +1791,7 @@ class MainWindow(QMainWindow):
             self.overlay.update_view(items, self.scale, close and close["id"], rect)
         else:
             self.overlay.hide()
-        if self.opts["popout"]:  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
+        if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
             self.popout.update_view(self.pos, self.heading, items, close and close["id"])
 
     # ---------- farming routes ----------
@@ -1916,20 +1924,22 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def set_option(self, key, value):
-        self.opts[key] = int(value) if key == "radius" else value if key in ("spot", "rarity", "diff") else value == "true"
+        if key == "mode" and value not in MODES:
+            return
+        self.opts[key] = int(value) if key == "radius" else value if key in ("mode", "spot", "rarity", "diff") else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()
         if key == "autoStart":
             self.auto_ok = True
-        if key == "gamePhoto":
+        if key in ("gamePhoto", "mode"):
             self.badge.marker_id = None  # treat as a new marker: hides or re-fetches the photo
-        if key == "popout" and not self.opts["popout"]:
+        if key in ("popout", "mode") and not self.shows("popout"):
             self.popout.hide()
-        elif key == "popout" and not self.pos:  # update_nearby() shows the map once there is a fix
+        elif key in ("popout", "mode") and not self.pos:  # update_nearby() shows the map once there is a fix
             self.popout.show_hint("status.looking" if self.worker else "popout.hint")
-        if key == "spot":  # flash a sample badge so you can see where the new spot is
+        if key == "spot" and self.shows("explore"):  # flash a sample badge so you can see where the new spot is
             self.badge.show_marker({"type": "Chest", "icon": "icons/17.png"}, value, self.title and window_rect(self.title))
             QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
         else:
@@ -2070,14 +2080,20 @@ class MainWindow(QMainWindow):
         if self.setup_open or self.recording:  # the wizard is up: hotkeys shouldn't change things behind it
             return
         close = self.nearby[0][0] if self.nearby and self.nearby[0][1] <= self.opts["radius"] else None
-        if name == "claim" and close and self.opts["explore"]:
+        safe = self.opts["mode"] == "safe"  # no badge to look at: the Nearby list on the map says what's next to you
+        if name == "claim" and close and safe:
+            self.claim_from_panel(close["id"])
+        elif name == "claim" and close and self.opts["explore"]:
             self.set_claimed(close["id"], True)
             self.badge.show_marker(close, self.opts["spot"], self.title and window_rect(self.title), claimed=True)
             QTimer.singleShot(800, self.update_nearby)
-        elif name == "skip" and close and self.opts["explore"]:
+        elif name == "skip" and close and (safe or self.opts["explore"]):
             self.set_skipped([close["id"]], True)
         elif name in ("explore", "overlay"):
-            self.set_option(name, "false" if self.opts[name] else "true")
+            if name in MODES[self.opts["mode"]]:
+                self.set_option(name, "false" if self.opts[name] else "true")
+            else:
+                self.js("toast", msg("msg.modeOff"))
         elif name == "undo":
             self.undo_claim()
         elif name == "follow":

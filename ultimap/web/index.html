@@ -199,6 +199,17 @@
   .key button:hover { border-color: var(--gold); }
   .key button.on { color: var(--gold); border-color: var(--gold); }
   .switch + .switch { margin-top: 6px; }
+  [data-modes][hidden] { display: none; }
+  .seg { display: grid; grid-template-columns: auto auto auto; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .seg label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 6px; border-radius: 9px; cursor: pointer;
+    color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; transition: background .15s, color .15s; }
+  .seg label:hover { color: var(--fg); }
+  .seg label:has(:checked) { background: var(--gold); color: var(--gold-ink); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .setup .seg label { min-height: 44px; }
+  .mode-help .hint.warn { color: var(--gold); }
+  .setup .mode-help .hint { margin: 8px 0; }
   details { margin-top: 8px; }
   summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 28px; display: flex; align-items: center; gap: 6px; list-style: none; }
   summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 16px; }
@@ -417,12 +428,23 @@
   </section>
 
   <section class="card">
-    <label class="switch"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
-    <label class="switch"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
-    <label class="switch"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
-    <label class="switch" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
+    <p class="label" id="modeLabel" data-i18n="mode.label">Overlay mode</p>
+    <div class="seg" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
+        <label><input type="radio" name="mode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
+        <label><input type="radio" name="mode" value="nearby" data-mode><span data-i18n="mode.nearby">Medium</span></label>
+        <label><input type="radio" name="mode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
+      </div>
+      <div id="modeHelp" class="mode-help">
+        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen.</p>
+        <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
+        <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
+      </div>
+    <label class="switch" data-modes="nearby full"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch" data-modes="full"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
+    <label class="switch" data-modes="full"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch" data-modes="full" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
     <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Underground ones are never auto-claimed: the minimap can't tell surface from below." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
-    <details>
+    <details data-modes="nearby full">
       <summary data-i18n="badge.settings">Badge settings</summary>
       <div class="field">
         <label for="radius"><span data-i18n="badge.within">Shows within</span><span id="radiusVal"></span></label>
@@ -533,8 +555,17 @@
       </section>
       <section data-title="setup.options.title" hidden>
         <div class="card">
-          <label class="switch"><span data-i18n="setup.opt.explore">Exploration badge in game</span><input type="checkbox" role="switch" data-opt="explore"></label>
-          <label class="switch"><span data-i18n="opt.overlay">Icons on in-game minimap</span><input type="checkbox" role="switch" data-opt="overlay"></label>
+          <p class="label" id="setupModeLabel" data-i18n="mode.label">Overlay mode</p>
+      <div class="seg" role="radiogroup" aria-labelledby="setupModeLabel" aria-describedby="setupModeHelp">
+        <label><input type="radio" name="setupMode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
+        <label><input type="radio" name="setupMode" value="nearby" data-mode><span data-i18n="mode.nearby">Medium</span></label>
+        <label><input type="radio" name="setupMode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
+      </div>
+      <div id="setupModeHelp" class="mode-help">
+        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen.</p>
+        <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
+        <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
+      </div>
           <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
         </div>
         <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Underground ones are never auto-claimed.</p>
@@ -667,7 +698,7 @@
       <section>
         <h3 data-i18n="about.touches">What this app touches</h3>
         <ul>
-          <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and draws its own click-through windows on top.</li>
+          <li data-i18n="about.screen">It reads the screen only, like OBS or Discord screen share, and every overlay mode does that. Safest draws nothing over the game. Medium and Experimental add the app's own separate windows on top.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
           <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to, and GitHub to check for a new version. No account, no sign-in, no analytics.</li>
           <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
@@ -1368,6 +1399,8 @@ function setOpts(o) {
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
+  for (const el of document.querySelectorAll("[data-mode]")) el.checked = el.value === o.mode;
+  for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   rarities = picked("rarity"); diffs = picked("diff");
   const on = [];
@@ -1602,6 +1635,8 @@ $("capPick").addEventListener("click", startPick);
 $("capSave").addEventListener("click", () => bridge.saveDiagnostics($("capFrame").checked));
 for (const el of document.querySelectorAll("[data-opt]"))
   el.addEventListener("change", () => bridge.setOption(el.dataset.opt, String(el.checked)));
+for (const el of document.querySelectorAll("[data-mode]"))
+  el.addEventListener("change", () => bridge.setOption("mode", el.value));
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
 for (const el of document.querySelectorAll("[data-v]"))
