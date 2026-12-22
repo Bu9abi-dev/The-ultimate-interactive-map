@@ -1387,7 +1387,7 @@ class MainWindow(QMainWindow):
         self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
         self.snap = (None, None)  # last minimap crop and frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
-        self.close: list[dict] = []  # the one or two of them a key claims, in key order
+        self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
         self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
@@ -1942,7 +1942,7 @@ class MainWindow(QMainWindow):
             self.worker = None
             log.info("tracking stopped")
         self.pending_source = None
-        self.close = []
+        self.closest = []
         self.badge.hide()
         self.overlay.hide()
         if not self.pos:  # never found you: nothing to show (it keeps your last position otherwise)
@@ -2090,8 +2090,8 @@ class MainWindow(QMainWindow):
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
         self.nearby = around[:4]
-        self.close = claimable([m["id"] for m in self.close], self.nearby, self.opts["radius"], stop and stop[0]["id"])
-        ids = [m["id"] for m in self.close]
+        self.closest = claimable([m["id"] for m in self.closest], self.nearby, self.opts["radius"], stop and stop[0]["id"])
+        ids = [m["id"] for m in self.closest]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
                                "floor": m.get("floorShort") or "▼" if m.get("floorId") else ""} for m, d in self.nearby], ids)
         want = {*ids, *(m["id"] for m, _ in self.nearby[:1])}  # photo + hint: what's next to you, and the nearest thing
@@ -2100,9 +2100,9 @@ class MainWindow(QMainWindow):
         self.asked = want
         rect = self.title and window_rect(self.title)
         in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        flash = self.flash.isActive() and not self.close  # a sample badge is up
+        flash = self.flash.isActive() and not self.closest  # a sample badge is up
         if self.shows("explore") and in_game and not flash:
-            new = self.badge.show_markers(self.close, self.opts["spot"], rect)
+            new = self.badge.show_markers(self.closest, self.opts["spot"], rect)
             for mid in new if self.shows("gamePhoto") else ():
                 self.info.want(mid)
         elif not flash:
@@ -2483,10 +2483,10 @@ class MainWindow(QMainWindow):
             return
         if name in CLAIM_KEYS:
             i = CLAIM_KEYS.index(name)
-            if i < len(self.close):
-                self.claim_from_panel(self.close[i]["id"])
-        elif name == "skip" and self.close:
-            self.set_skipped([self.close[0]["id"]], True)
+            if i < len(self.closest):
+                self.claim_from_panel(self.closest[i]["id"])
+        elif name == "skip" and self.closest:
+            self.set_skipped([self.closest[0]["id"]], True)
         elif name in ("explore", "overlay"):
             if name in MODES[self.opts["mode"]]:
                 self.set_option(name, "false" if self.opts[name] else "true")

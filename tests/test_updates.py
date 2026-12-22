@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import urllib.error
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -91,3 +92,12 @@ def test_whats_new_is_in_every_language():
     for item in json.load(open(os.path.join(web, "whatsnew.json"), encoding="utf-8")):
         assert set(item) == langs, item["en"]
         assert all(len(v) == 2 and all(s.strip() for s in v) for v in item.values()), item["en"]
+
+
+def test_window_methods_are_not_overwritten():
+    """A list once named self.close broke self.close(): the app stayed open next to the new version."""
+    src = open(app.__file__, encoding="utf-8").read()
+    src = src[src.index("class MainWindow"):src.index("\ndef main()")]
+    assigned = set(re.findall(r"self\.(\w+)(?:: [^=\n]+)? = ", src))
+    called = {n for n in re.findall(r"self\.(\w+)\(", src) if hasattr(app.MainWindow, n)}
+    assert "close" in called and not assigned & called, assigned & called
