@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+from urllib.parse import quote
 import os
 import re
 import shutil
@@ -435,6 +436,14 @@ class Bridge(QObject):
 
     @Slot()
     def importClaims(self): self.w.import_claims()
+
+    @Slot()
+    def copyBookmarklet(self): self.w.copy_bookmarklet()
+
+    @Slot()
+    def importHoyolab(self):  # start where the bookmark saved its file
+        f = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)) / "ultimap-hoyolab.json"
+        self.w.import_claims(str(f) if f.exists() else str(f.parent))
 
     @Slot(str, bool)
     def markRegion(self, key, explored): self.w.mark_region(key, explored)
@@ -1445,10 +1454,17 @@ class MainWindow(QMainWindow):
             shutil.copyfile(self.db.claimed_path, path)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
-    def import_claims(self):
+    def copy_bookmarklet(self):
+        """Put the HoYoLAB export bookmark (web/bookmarklet.js as a javascript: URL) on the clipboard."""
+        src = (HERE / "web" / "bookmarklet.js").read_text(encoding="utf-8")
+        code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//"))
+        QGuiApplication.clipboard().setText("javascript:" + quote(code, safe=""))
+        self.js("toast", msg("msg.bookmarkCopied"))
+
+    def import_claims(self, start=""):
         if not self.db:
             return
-        path, _ = QFileDialog.getOpenFileName(self, tr("qt.restoreDialog"), "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("qt.restoreDialog"), start, "JSON (*.json)")
         if not path:
             return
         try:
@@ -1461,7 +1477,8 @@ class MainWindow(QMainWindow):
         self.db.claimed |= new
         self.db.save()
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed))
-        self.js("toast", msg("msg.restored", n=len(new)))
+        here = len(new & {m["id"] for m in self.db.markers})  # the rest belong to other maps
+        self.js("toast", msg("msg.restored", n=len(new), m=here))
         self.update_nearby()
 
     def on_hotkey(self, name):

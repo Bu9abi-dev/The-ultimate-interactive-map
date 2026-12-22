@@ -423,7 +423,7 @@
   <div class="foot">
     <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
 
@@ -528,6 +528,34 @@
       <label class="check"><input type="checkbox" id="capFrame"><span data-i18n="cap.diagFrame">Include a full screenshot (it may show your UID)</span></label>
       <p data-i18n="cap.diagNote">Saves a .zip with the log, settings and the minimap the app sees. Nothing is uploaded.</p>
       <button class="primary" id="capSave" data-i18n="cap.diag">Save diagnostics</button>
+    </footer>
+  </div>
+</div>
+
+<div class="setup about" id="hoyo" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hoyoTitle">
+    <header>
+      <h2 id="hoyoTitle" data-i18n="hoyo.title">Import from HoYoLAB</h2>
+      <button class="icon-btn" id="hoyoX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="hoyo.pitch">Bring in the points you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file.</p>
+      <section>
+        <ol class="fixes">
+          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Make a new bookmark in your browser and paste it as the URL. Name it "Ultimate Map export".</span></li>
+          <li><b data-i18n="hoyo.s2">Open the HoYoLAB map</b><span data-i18n="hoyo.s2t">Sign in there, as you normally do.</span></li>
+          <li><b data-i18n="hoyo.s3">Click the bookmark</b><span data-i18n="hoyo.s3t">It downloads ultimap-hoyolab.json.</span></li>
+          <li><b data-i18n="hoyo.s4">Pick that file here</b><span data-i18n="hoyo.s4t">Imports only add claims, they never remove any.</span></li>
+        </ol>
+      </section>
+      <p class="credit" data-i18n="hoyo.safe">The bookmark only reads your found points and saves them on your PC. You can read its code in bookmarklet.js in the source.</p>
+    </div>
+    <footer>
+      <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button>
+      <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
+      <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button>
     </footer>
   </div>
 </div>
@@ -1161,9 +1189,9 @@ $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = !$("about").hidden ? $("about") : !$("setup").hidden ? $("setup") : !$("cap").hidden ? $("cap") : null;
+  const dlg = ["hoyo", "about", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); dlg === $("about") ? closeAbout() : dlg === $("cap") ? closeCap() : closeSetup(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ hoyo: closeHoyo, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -1183,6 +1211,15 @@ $("aboutBtn").addEventListener("click", openAbout);
 $("aboutX").addEventListener("click", closeAbout);
 $("aboutClose").addEventListener("click", closeAbout);
 $("about").addEventListener("click", e => { if (e.target === $("about")) closeAbout(); });
+// Import from HoYoLAB (bookmarklet, no sign-in to this app)
+let hoyoFrom = null;
+function openHoyo() { hoyoFrom = document.activeElement; $("hoyo").hidden = false; $("hoyoCopy").focus(); }
+function closeHoyo() { $("hoyo").hidden = true; if (hoyoFrom && hoyoFrom.focus) hoyoFrom.focus(); }
+$("hoyoBtn").addEventListener("click", openHoyo);
+$("hoyoX").addEventListener("click", closeHoyo);
+$("hoyo").addEventListener("click", e => { if (e.target === $("hoyo")) closeHoyo(); });
+$("hoyoCopy").addEventListener("click", () => bridge.copyBookmarklet());
+$("hoyoPick").addEventListener("click", () => { closeHoyo(); bridge.importHoyolab(); });
 for (const b of document.querySelectorAll("[data-link]")) b.addEventListener("click", () => bridge.openLink(b.dataset.link));
 $("adminRestart").addEventListener("click", () => bridge.restartAsAdmin());
 $("adminHide").addEventListener("click", () => { $("adminNotice").hidden = true; if (last.about) last.about.adminNotice = false; bridge.hideAdminNotice(); });

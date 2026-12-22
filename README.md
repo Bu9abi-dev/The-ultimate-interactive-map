@@ -27,6 +27,7 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- **Import from HoYoLAB** without signing in to this app: a bookmark ([`ultimap/web/bookmarklet.js`](ultimap/web/bookmarklet.js)) runs on the HoYoLAB map page in your own browser, saves the points you marked as found there to `ultimap-hoyolab.json`, and the app adds them as claims. Importing never removes a claim.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
