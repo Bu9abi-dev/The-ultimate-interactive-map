@@ -14,14 +14,14 @@
 - **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows blocks keyboard hooks of normal apps while an elevated window has focus. So hotkeys only reach the app in game when it runs as administrator too. It starts as a normal user; the panel then shows *Restart as administrator*, and every hotkey also has a button in the panel.
-- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [docs/SIGNING.md](docs/SIGNING.md).
+- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [Code signing policy](#code-signing-policy).
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It works like screen-reading overlays and doesn't touch the game, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
 The same text is in the app under *About & safety* (panel footer). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In *Medium* and *Experimental* mode, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it. The map itself shows the location photo and instructions large, with you on the map below.
 
 ### Overlay modes
 
@@ -47,8 +47,10 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
 - **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in the panel has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
-- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
-- **Undo** (F9): take back the last claim or skip.
+- **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* its photo and instructions show under it too. A claimed one blinks twice and fades.
+- **Next to you**: in every mode, the map page shows the photo and instructions of what you're next to, as large as fits with the map still visible below. Esc or ✕ hides it until you walk away.
+- **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
+- **Undo** (~, the key left of 1): take back the last claim or skip.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
@@ -104,15 +106,16 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 
 ### Hotkeys
 
-They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
+They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
 | Key | Action | Button in the panel |
 |---|---|---|
-| F8 | Claim the marker next to you | ✓ next to it in *Nearby* |
+| F8 | Claim the marker next to you | *Claim* on its card, or ✓ next to it in *Nearby* |
+| F9 | Claim the second one, when two are close | *Claim* on its card |
 | F7 | Toggle the exploration badge | *Exploration badge* switch |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
 | F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |
-| F9 | Undo the last claim or skip | *Undo last change* (footer) |
+| ~ (left of 1) | Undo the last claim or skip | *Undo last change* (footer) |
 | F10 | Toggle icons on the in-game minimap | *Icons on in-game minimap* switch |
 
 ## Map data
@@ -159,6 +162,14 @@ GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the i
 Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` in every language: a title and a sentence. The first launch after an update shows what was added since the version before. Never remove or reorder items, because the app remembers how many you have seen.
 
 `installer/store/pack.ps1` packs the same build for the Microsoft Store (`UltimateMap-Store.msix`, under *Artifacts* of each `main` run): [docs/STORE.md](docs/STORE.md).
+
+## Code signing policy
+
+Releases on GitHub are **not signed yet**. The plan is free signing through [SignPath Foundation](https://signpath.org/): [docs/SIGNING.md](docs/SIGNING.md).
+
+- **What gets signed:** only files that GitHub Actions built from this repository's `main` branch, with the product name *Ultimate Map* and the release's version in them.
+- **Author, reviewer and approver:** [Bu9abi-dev](https://github.com/Bu9abi-dev). Every signing is approved by hand.
+- **Privacy:** [PRIVACY.md](PRIVACY.md).
 
 ## Tests
 

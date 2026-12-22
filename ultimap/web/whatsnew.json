@@ -20,6 +20,11 @@
     "de": ["Geführte Routen", "Wähle eine Region und was du sammeln willst. Die Karte führt dich wie ein Navi: wohin du dich teleportierst und dann, wohin du läufst."]
   },
   {
+    "en": ["See what's next to you, big", "Its photo and instructions open large on the map. When two things are close, press F8 for one or F9 for the other. Undo is now the ~ key, left of 1."],
+    "ar": ["شاهد ما بجانبك بحجم كبير", "تظهر صورته وتعليماته كبيرة على الخريطة. وعند تقارب عنصرين، اضغط F8 لأحدهما أو F9 للآخر. وأصبح «تراجع» على المفتاح ~ بجانب الرقم 1."],
+    "de": ["Groß sehen, was neben dir ist", "Foto und Hinweise öffnen sich groß auf der Karte. Sind zwei Dinge nah, hakt F8 das eine ab und F9 das andere. „Rückgängig“ hat eine neue Taste, siehe „Tastenkürzel ändern“."]
+  },
+  {
     "en": ["Updates with one click", "When a new version is out, the app tells you when it starts. Press Update now and it does the rest."],
     "ar": ["تحديث بنقرة واحدة", "عند صدور إصدار جديد يخبرك التطبيق عند تشغيله. اضغط «حدّث الآن» وسيتولّى الباقي."],
     "de": ["Updates mit einem Klick", "Gibt es eine neue Version, sagt es dir die App beim Start. Klick auf „Jetzt aktualisieren“, den Rest erledigt sie."]

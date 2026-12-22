@@ -8,6 +8,7 @@ AppId={{6B1E7C2A-5D3F-4F7B-9E2C-A1B2C3D4E5F6}
 AppName=Ultimate Map
 AppVersion={#AppVersion}
 AppPublisher=Bu9abi-dev
+VersionInfoVersion={#AppVersion}
 ; Per-user install, no UAC prompt: {autopf} becomes %LOCALAPPDATA%\Programs and the shortcuts go in your own
 ; Start menu. "Install for all users" is still offered in a dialog (that one asks for administrator).
 DefaultDirName={autopf}\Ultimate Map

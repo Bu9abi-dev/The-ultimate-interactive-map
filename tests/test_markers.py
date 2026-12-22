@@ -1,6 +1,6 @@
 import json
 
-from ultimap.markers import MarkerDB, category, wanted
+from ultimap.markers import MarkerDB, category, claimable, wanted
 
 
 def test_nearest_unclaimed_and_persistence(tmp_path):
@@ -56,6 +56,37 @@ def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
     for t in range(10):                              # underground: never, however long
         assert ac.update([(ug, 1)], 20, 10.0 + t) == []
     assert ac.update([], 20, 30.0) == []
+
+
+def test_auto_collect_leaves_overlapping_ones_to_you():
+    from ultimap.markers import AutoCollect
+
+    a, b, ug = {"id": "a"}, {"id": "b"}, {"id": "u", "floorId": 3}
+    for other in (b, ug):
+        ac = AutoCollect(hits=2, dwell=2.0)
+        got = [ac.update([(a, 5), (other, 30)], 20, t) for t in range(5)]  # the prompt shows both: stand there as long as you like
+        got += [ac.update([(a, 5)], 20, 5.0), ac.update([], 20, 6.0)]  # ...and walk away
+        assert got == [[]] * 7
+        ac.update([(a, 5)], 20, 10.0)
+        assert ac.update([(a, 5)], 20, 12.5) == [a]  # back at it, alone this time
+        ac.spared.add("a")  # ...but you undo that: not again while you stand there, even after a menu
+        ac.reset()
+        assert [ac.update([(a, 5)], 20, 13.0 + t) for t in range(5)] == [[]] * 5 and ac.update([], 20, 19.0) == []
+        ac.update([(a, 5)], 20, 20.0)
+        assert ac.update([(a, 5)], 20, 22.5) == [a]
+
+
+def test_claim_keys_stay_put_while_tracking_jitters():
+    a, b, c = {"id": "a"}, {"id": "b"}, {"id": "c"}
+    ids = lambda *args: [m["id"] for m in claimable(*args)]
+    assert ids([], [(a, 41)], 40) == [] and ids([], [(a, 5), (b, 6), (c, 7)], 40) == ["a", "b"]
+    assert ids(["a", "b"], [(b, 5), (a, 6)], 40) == ["a", "b"]  # b is nearer now: same keys
+    assert ids(["a"], [(a, 45)], 40) == ["a"] and ids(["a"], [(a, 51)], 40) == []  # a little past the edge: still there
+    assert ids(["a", "b"], [(b, 5)], 40) == ["b"]  # a claimed: b is the only one
+    assert ids(["a", "b"], [(b, 5), (c, 9)], 40) == ["c", "b"]
+    assert ids(["a"], [(b, 3), (a, 9)], 40) == ["a", "b"]
+    assert ids(["a", "b"], [(c, 2), (b, 20), (a, 30)], 40) == ["c", "b"]  # walked over to c
+    assert ids(["a", "b"], [(b, 30), (a, 2), (c, 3)], 40, "b") == ["b", "a"]  # b is the route's stop: first key, whatever is closer
 
 
 def test_skipped_for_now_stays_unclaimed_but_is_no_target(tmp_path):

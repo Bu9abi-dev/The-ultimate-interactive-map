@@ -246,6 +246,37 @@
   .toast button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600;
     background: var(--gold); color: var(--gold-ink); }
 
+  /* what's next to you: photo and instructions as large as fit, over the top of the map. You stay visible below it */
+  .near { position: absolute; z-index: 1000; top: 16px; inset-inline-start: calc(var(--panel) + 32px); inset-inline-end: 72px; max-height: 68vh;
+    display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; --blink: 1.8s;
+    background: rgba(14, 16, 24, .94); border: 1px solid var(--line-hi); box-shadow: 0 24px 60px rgba(0,0,0,.45); transform: translateZ(0); }
+  .near[hidden] { display: none; }
+  .near .ask { display: flex; align-items: center; min-height: 44px; margin: 0; padding-inline-end: 52px; color: var(--gold); font-weight: 600; }
+  .near .ask[hidden] { display: none; }
+  .near .icon-btn { position: absolute; top: 14px; inset-inline-end: 14px; width: 44px; height: 44px; }
+  .near .two { display: flex; gap: 14px; min-height: 0; }
+  .near article { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .near header { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .near .ask[hidden] ~ .two header { padding-inline-end: 52px; }  /* room for the close button */
+  .near header img { width: 32px; height: 32px; flex: none; }
+  .near header b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; }
+  .near .ug { position: static; flex: none; font-size: 11px; line-height: 16px; padding: 0 5px; }
+  .near .take { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 600;
+    display: flex; align-items: center; gap: 8px; background: var(--gold); color: var(--gold-ink); }
+  .near .take kbd { background: rgba(26,20,8,.14); border-color: rgba(26,20,8,.35); color: inherit; font-size: 13px; line-height: 22px; }
+  .near .take:disabled { background: var(--green); cursor: default; }
+  .near .photo { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; border-radius: 14px; background: #07080C; }
+  .near .where { flex: none; margin: 0; max-height: 7.5em; overflow-y: auto; font-size: 15px; white-space: pre-line; }
+  .near .got, .claimpop { animation: got var(--blink) linear forwards; }
+  .claimpop { --blink: 1.8s; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(7,8,12,.75); border: 2.5px solid var(--green); }
+  .claimpop img { width: 24px; height: 24px; }
+  @keyframes got { 15%, 45% { opacity: .2; } 0%, 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  body.isnear .gps[data-s=here] { display: none; }  /* the card says the same, bigger */
+  body.isnear.guiding .near { top: calc(16px + var(--guideH, 0px)); max-height: calc(68vh - var(--guideH, 0px)); }  /* below the directions */
+  body.isnear #spotCard { display: none; }  /* the same photo, small */
+  body.isnear .toast { top: auto; bottom: 28px; }
+
   /* first-run setup */
   .setup { position: absolute; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 24px;
     background: rgba(4, 5, 8, .62); animation: fade .2s var(--ease); }
@@ -411,7 +442,7 @@
   .gps li [aria-current] { background: rgba(45,212,191,.12); }
   body.guiding .leaflet-pins-pane { opacity: .4; }  /* the rest of the pins step back */
   body.guiding .rstop.way.next { transform: scale(2); background: #07080C; box-shadow: 0 0 0 5px rgba(45,212,191,.45); }
-  body.guiding .toast { top: auto; bottom: 88px; }  /* the directions have its place */
+  body.guiding:not(.isnear) .toast { top: auto; bottom: 88px; }  /* the directions have its place */
   #guideArea { height: 44px; margin-bottom: 8px; }
   #guideGo[aria-busy] { opacity: .6; pointer-events: none; }
   @keyframes pulse { 50% { opacity: .35; } }
@@ -537,7 +568,7 @@
     <label class="switch" data-modes="full"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
     <label class="switch" data-modes="full"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
     <label class="switch" data-modes="full" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
-    <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Underground ones are never auto-claimed: the minimap can't tell surface from below." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
+    <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Underground ones are never auto-claimed: the minimap can't tell surface from below. When two are close together, you pick which." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
     <details data-modes="nearby full">
       <summary data-i18n="badge.settings">Badge settings</summary>
       <div class="field">
@@ -574,6 +605,7 @@
       <summary data-i18n="key.title">Change hotkeys</summary>
       <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
       <div class="field key"><span id="hk-claim" data-i18n="key.claim">Claim what's next to you</span><button id="hkb-claim" data-hotkey="claim" aria-labelledby="hk-claim hkb-claim"></button></div>
+      <div class="field key"><span id="hk-claim2" data-i18n="key.claim2">Claim the second one, when two are close</span><button id="hkb-claim2" data-hotkey="claim2" aria-labelledby="hk-claim2 hkb-claim2"></button></div>
       <div class="field key"><span id="hk-skip" data-i18n="key.skip">Skip what's next to you</span><button id="hkb-skip" data-hotkey="skip" aria-labelledby="hk-skip hkb-skip"></button></div>
       <div class="field key"><span id="hk-undo" data-i18n="key.undo">Undo</span><button id="hkb-undo" data-hotkey="undo" aria-labelledby="hk-undo hkb-undo"></button></div>
       <div class="field key"><span id="hk-follow" data-i18n="key.follow">Follow me</span><button id="hkb-follow" data-hotkey="follow" aria-labelledby="hk-follow hkb-follow"></button></div>
@@ -661,6 +693,14 @@
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<section class="near" id="near" aria-label="Next to you" data-i18n-aria="near.label" hidden>
+  <p class="ask" id="nearAsk" role="status" data-i18n="near.two" hidden>Two things here. Claim the one you picked up, or ignore this and both stay unclaimed.</p>
+  <div class="two" id="nearItems"></div>
+  <button class="icon-btn" id="nearHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</section>
+
 <div class="setup" id="setup" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
     <header>
@@ -703,7 +743,7 @@
       </div>
           <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
         </div>
-        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Underground ones are never auto-claimed.</p>
+        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Underground ones are never auto-claimed. When two are close together, you pick which.</p>
       </section>
     </div>
     <footer>
@@ -989,7 +1029,9 @@ function setLang(i18n) {
   if (last.windows) setWindows(...last.windows);
   if (last.profiles) setProfiles(last.profiles);
   if (cfg && cfg.opts) { fillSpots(); setOpts(cfg.opts); }
-  if (last.nearby) setNearby(last.nearby);
+  if (last.nearby) setNearby(...last.nearby);
+  for (const el of nearEls.values()) el.remove();
+  nearEls.clear(); drawNear();  // its photo and hint follow in the new language
   if (last.about) setAbout(last.about);
   if (markers.length) { updateCount(); setSkipped([...skipped]); }
   fillCharacters();
@@ -1196,6 +1238,7 @@ function setIconUrls(u) {
 
 function openPin(m) {
   map.closePopup();  // first: closing one clears popupFloor, which popup(m) sets
+  if (closeIds.length) hideNear();  // it would cover the popup
   pinPopup = L.popup().setLatLng(ll(m.x, m.y)).setContent(popup(m)).openOn(map);
 }
 
@@ -1222,14 +1265,18 @@ function popup(m) {
   return div;
 }
 
+const infos = new Map();  // marker id -> {img, content}, as they arrive
+function drawSpot() {  // panel card: where the nearest thing is
+  const info = infos.get(target) || {}, img = $("spotImg"); img.hidden = !info.img;
+  if (info.img) { img.src = info.img; img.onerror = () => { img.hidden = true; }; }
+  $("spotHint").textContent = info.content || "";
+  $("spotCard").hidden = !info.img && !info.content;
+}
 // Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
 function setPointInfo(id, info) {
-  if (id === target) {  // panel card: where the nearest thing is
-    const img = $("spotImg"); img.hidden = !info.img;
-    if (info.img) { img.src = info.img; img.onerror = () => { img.hidden = true; }; }
-    $("spotHint").textContent = info.content || "";
-    $("spotCard").hidden = !info.img && !info.content;
-  }
+  infos.set(id, info);
+  if (id === target) drawSpot();
+  if (nearEls.has(id)) fillNear(id);
   for (const div of document.querySelectorAll(".popup")) {
     if (div.dataset.id !== id) continue;
     const box = div.querySelector(".info"), pop = pinPopup;
@@ -1281,9 +1328,66 @@ function drawFloors() {
 }
 
 function setClaimed(id, isClaimed) {
+  if (isClaimed && !claimed.has(id)) claimPop(id);
   isClaimed ? claimed.add(id) : claimed.delete(id);
   updateCount(); setSkipped([...skipped]);
 }
+
+// just claimed: blinks twice and fades, on the map and in the next-to-you card (same timing as the in-game badge)
+const BLINK_MS = 1800;
+function claimPop(id) {
+  const m = markers[byId.get(id)], el = nearEls.get(id);
+  if (el) {
+    el.classList.add("got"); el.querySelector(".take").disabled = true; el.querySelector(".take").textContent = "✓";
+    setTimeout(() => { if (el.classList.contains("got")) { el.remove(); if (nearEls.get(id) === el) nearEls.delete(id); drawNear(); } }, BLINK_MS);
+  }
+  if (!m || map.getZoom() < iconZoom()) return;
+  const d = document.createElement("div"), src = m.icon && pins._img(m.icon); d.className = "claimpop";
+  if (src) { const i = new Image(); i.alt = ""; i.src = src.src; d.append(i); } else d.textContent = "✓";
+  const pop = L.marker(ll(m.x, m.y), { icon: L.divIcon({ className: "", html: d, iconSize: [34, 34] }), interactive: false, keyboard: false }).addTo(map);
+  setTimeout(() => pop.remove(), BLINK_MS);
+}
+
+// ---------- next to you: one card, or two when two things overlap, each with the key that claims it ----------
+let closeIds = [], nearEls = new Map(), nearHidden = new Set(), nearH = 0;  // nearH: how much of the map's top it covers
+function drawNear() {
+  nearHidden = new Set([...nearHidden].filter(id => closeIds.includes(id)));  // walked away: next time it shows again
+  // shortcut: no card on a phone until phone.css lays it out
+  const ids = tracking && !window.PHONE && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
+  for (const [id, el] of nearEls)
+    if (!ids.includes(id) && !(tracking && el.classList.contains("got")) || ids.includes(id) && el.classList.contains("got")) { el.remove(); nearEls.delete(id); }  // gone, or its claim was undone
+  for (const id of ids) if (!nearEls.has(id) && byId.has(id)) { nearEls.set(id, nearCard(markers[byId.get(id)])); fillNear(id); }
+  // only move cards that are out of place: re-inserting one restarts its blink
+  const box = $("nearItems"), order = ids.map(id => nearEls.get(id)).filter(Boolean);
+  if (order.some((el, i) => !el.isConnected || i && !(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) box.append(...order);
+  ids.forEach((id, i) => { const k = nearEls.get(id)?.querySelector("kbd"); if (k) k.textContent = cfg.keys[i ? "claim2" : "claim"]; });
+  $("nearAsk").hidden = ids.length < 2;
+  $("near").hidden = !nearEls.size; document.body.classList.toggle("isnear", !!nearEls.size);
+}
+function nearCard(m) {
+  const el = document.createElement("article"), h = document.createElement("header"), b = document.createElement("b"), go = document.createElement("button");
+  if (m.icon) { const i = new Image(); i.alt = ""; i.src = cfg.dataUrl + m.icon; i.onerror = () => { const url = remoteIcon(m.icon); if (url && i.src !== url) i.src = url; else i.remove(); }; h.append(i); }
+  b.dir = "auto"; b.textContent = m.type + (m.note ? " · " + m.note : ""); h.append(b);  // imported data: textContent only
+  if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); u.title = t("underground"); h.append(u); }
+  go.className = "take"; go.append(document.createElement("kbd"), t("popup.claim")); go.setAttribute("aria-label", t("nearby.claim", { name: m.type }));
+  go.addEventListener("click", () => bridge.claim(m.id));
+  h.append(go); el.append(h);
+  return el;
+}
+function fillNear(id) {
+  const info = infos.get(id), el = nearEls.get(id);
+  if (!info || !el) return;
+  for (const old of el.querySelectorAll(".photo, .where")) old.remove();
+  if (info.img) { const i = new Image(); i.className = "photo"; i.alt = t("popup.photoAlt"); i.src = info.img; i.onerror = () => i.remove(); el.append(i); }
+  if (info.content) { const p = document.createElement("p"); p.className = "where"; p.dir = "auto"; p.textContent = info.content; el.append(p); }
+}
+function hideNear() { nearHidden = new Set(closeIds); drawNear(); }
+new ResizeObserver(() => {  // you glide to the middle of what's left of the map
+  const n = $("near"); nearH = n.hidden ? 0 : n.offsetTop + n.offsetHeight;
+  if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
+}).observe($("near"));
+new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));
+$("nearHide").addEventListener("click", hideNear);
 
 function updateCount() {
   const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
@@ -1345,7 +1449,7 @@ function glide(now) {
   cam.t = now; cam.frame = 0;
   if (!map.hasLayer(player)) return;
   if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
-  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, size.y / 2);
+  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, (size.y + nearH) / 2);
   const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid);  // how far you are from the middle (after a zoom, a resize...): eases to 0
   for (const [p, v, t] of [["x", "vx", "tx"], ["y", "vy", "ty"]]) {  // critically damped spring: no overshoot, even speed
     const d = cam[p] - cam[t], q = cam[v] + w * d;
@@ -1366,11 +1470,11 @@ function glide(now) {
   if (!still) cam.frame = requestAnimationFrame(glide);
 }
 // The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
-// the middle of the visible part.
+// the middle of the visible part. The next-to-you card covers the top of it.
 const panelW = () => window.PHONE ? 0 : document.querySelector(".panel").offsetWidth + 16;  // on a phone the panel is next to the map, not over it
 function centerOn(latlng, zoom, opts) {
   const off = panelW() / 2 * (rtl() ? -1 : 1);
-  map.setView(map.unproject(map.project(latlng, zoom).subtract([off, 0]), zoom), zoom, opts);
+  map.setView(map.unproject(map.project(latlng, zoom).subtract([off, nearH / 2]), zoom), zoom, opts);
 }
 function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
@@ -1386,14 +1490,14 @@ function drawRoute() {
 }
 
 let nearKey = "";
-function setNearby(list) {
-  last.nearby = list;
+function setNearby(list, close) {
+  last.nearby = [list, close];
+  if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
   const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
-  if (first !== target) $("spotCard").hidden = true;  // new nearest: wait for its photo
-  if (first !== target) { target = first; drawFloors(); }
+  if (first !== target) { target = first; drawSpot(); drawFloors(); }  // no photo yet: the card hides until it comes
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
@@ -1618,6 +1722,7 @@ function setStatus(state, sub) {
   tracking = state === "tracking" || state === "searching" || state === "paused";
   $("findMe").hidden = $("pickSpot").hidden = $("nearBox").hidden = !tracking;
   if (!tracking) endPick();
+  drawNear();
   $("status").dataset.s = state;
   $("statusTitle").textContent = t("status." + state);
   $("statusSub").textContent = msg(sub);
@@ -1725,11 +1830,12 @@ function setKeys(keys) {
   if (cfg) cfg.keys = keys;
   for (const [k, v] of Object.entries(keys))
     for (const el of [$("k" + k[0].toUpperCase() + k.slice(1)), $("k" + k[0].toUpperCase() + k.slice(1) + "2"), $("hkb-" + k)]) if (el) el.textContent = v;
+  drawNear();
 }
 // Changing a hotkey: click its button, press the new key. keyCode, not code: it's the Windows key code, the same one the
 // app's keyboard hook sees, so Z is the key that says Z on a German keyboard too.
 let recording = null;
-const KEY_NAMES = { 45: "insert", 46: "delete", 36: "home", 35: "end", 33: "page_up", 34: "page_down" };
+const KEY_NAMES = { 45: "insert", 46: "delete", 36: "home", 35: "end", 33: "page_up", 34: "page_down", 192: "grave" };
 const keyOf = v => v >= 65 && v <= 90 || v >= 48 && v <= 57 ? String.fromCharCode(v).toLowerCase()
   : v >= 96 && v <= 105 ? "num" + (v - 96) : v >= 112 && v <= 135 ? "f" + (v - 111) : KEY_NAMES[v];
 function record(b) { stopRecording(); recording = b; b.classList.add("on"); b.textContent = t("key.press"); bridge.recordKey(true); }
@@ -1894,8 +2000,8 @@ $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNe
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
   const dlg = ["dataErr", "news", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
-  if (!dlg) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
+  if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, setup: closeSetup, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
