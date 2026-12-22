@@ -59,6 +59,7 @@ HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own ke
 CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> the options that may draw over the game in it. "safe" (the default) draws nothing there.
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "popout")}
+THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
 SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
@@ -1455,7 +1456,8 @@ class MainWindow(QMainWindow):
         self.upd_file: dict | None = None  # its installer, see setup_file; None = can't install it from here
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
         mode = self.settings.value("mode", "safe")
-        self.opts = {"mode": mode if mode in MODES else "safe",
+        theme = self.settings.value("theme", "system")
+        self.opts = {"mode": mode if mode in MODES else "safe", "theme": theme if theme in THEMES else "system",
                      "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
@@ -1470,6 +1472,7 @@ class MainWindow(QMainWindow):
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c, "false" if c == "other" else "true") for c in CATS}}
+        self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
@@ -1541,7 +1544,11 @@ class MainWindow(QMainWindow):
         ch.registerObject("bridge", self.bridge)
         self.view.page().setWebChannel(ch)
         self.install_i18n()
-        self.view.load(QUrl.fromLocalFile(str(HERE / "web" / "index.html")))
+        url = QUrl.fromLocalFile(str(HERE / "web" / "index.html"))
+        if self.opts["dark"]:
+            url.setQuery("dark")  # the page reads it before its first paint
+        self.view.load(url)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(self.windows_theme_changed)
         self.setCentralWidget(self.view)
 
         self.recording = False  # the panel is waiting for a new hotkey: pressing one shouldn't also do its action
@@ -2216,7 +2223,8 @@ class MainWindow(QMainWindow):
             r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
             near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **self.only())
                     if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            offer = self.offered()
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed and wanted(m, **offer)]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
@@ -2233,6 +2241,12 @@ class MainWindow(QMainWindow):
         """The panel's filters, as markers.wanted() takes them."""
         return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
 
+    def offered(self) -> dict:
+        """What you can claim around you, as markers.wanted() takes it: while a route runs only its own stops (a farming
+        route has none to claim), else what the filters show."""
+        r = self.route
+        return {"ids": {s.get("id") for s in r["stops"]}} if r and r["next"] < len(r["stops"]) else self.only()
+
     def shows(self, key) -> bool:
         """Is this overlay switched on, and does the overlay mode allow it?"""
         return self.opts[key] and key in MODES[self.opts["mode"]]
@@ -2241,7 +2255,8 @@ class MainWindow(QMainWindow):
         self.advance_route()
         if not self.pos:
             return
-        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())
+        offer = self.offered()
+        around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **offer)
         stop = None if self.stale else self.route_pin()
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
@@ -2265,11 +2280,13 @@ class MainWindow(QMainWindow):
             self.badge.hide()
         near_id = ids[0] if ids else None
         on_minimap = self.shows("overlay") and self.worker and in_game and not self.stale
-        items, path, hop = [], [], False
+        items, mini, path, hop = [], [], [], False  # items: on the pop-out map, mini: on the game's minimap
         if on_minimap or self.shows("popout"):
-            shown = [] if self.character else [m for m, _ in around]
-            shown += self.spots_around()
-            items = [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in shown]
+            place = lambda ms: [(m, m["x"] - self.pos[0], m["y"] - self.pos[1]) for m in ms]
+            on_route, mine = "ids" in offer, [m for m, _ in around]
+            shown = [m for m, _ in self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **self.only())] if on_route else mine
+            items = place(([] if self.character else shown) + self.spots_around())
+            mini = place(mine) if on_route else items  # the small one shows nothing but the route
             if self.route:  # next 1-3 route stops first, so the next one always gets its rim arrow
                 r = self.route
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
@@ -2278,11 +2295,12 @@ class MainWindow(QMainWindow):
                 path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ([r["door"]] if r.get("door") else []) + ahead]
                 ahead = ahead[:3]
                 ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
-                items = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
+                steps = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
-                         for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
+                         for k, s in enumerate(ahead)]
+                items, mini = (steps + [i for i in some if i[0]["id"] not in ids] for some in (items, mini))
         if on_minimap:
-            self.overlay.update_view(items, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
+            self.overlay.update_view(mini, self.scale, near_id, rect, path, hop, self.opts["iconSize"])
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
@@ -2453,11 +2471,25 @@ class MainWindow(QMainWindow):
         self.js("setRoute", None)
         self.update_nearby()
 
+    def apply_theme(self):
+        """opts["dark"]: what the Appearance choice comes to. Qt's own parts, such as the title bar, go along."""
+        hints, choice = QGuiApplication.styleHints(), self.opts["theme"]
+        hints.setColorScheme({"light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}.get(choice, Qt.ColorScheme.Unknown))
+        self.opts["dark"] = choice == "dark" or choice == "system" and hints.colorScheme() == Qt.ColorScheme.Dark
+
+    def windows_theme_changed(self, scheme):
+        dark = scheme == Qt.ColorScheme.Dark
+        if self.opts["theme"] == "system" and dark != self.opts["dark"]:
+            self.opts["dark"] = dark
+            self.js("setOpts", self.opts)
+
     def set_option(self, key, value):
-        if key == "mode" and value not in MODES:
+        if key == "mode" and value not in MODES or key == "theme" and value not in THEMES or key == "dark":  # dark is worked out, never set
             return
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff", "items") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
+        if key == "theme":
+            self.apply_theme()
         self.js("setOpts", self.opts)
         if key == "autoCollect":
             self.auto.reset()
