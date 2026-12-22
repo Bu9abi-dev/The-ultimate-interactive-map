@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -r requirements.txt pyinstaller pytest
+        run: pip install -r requirements.txt pyinstaller==6.22.3 pytest==9.2.0
       - name: Test
         run: python -m pytest -q
       - name: Stamp version

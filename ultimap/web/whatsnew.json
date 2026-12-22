@@ -98,5 +98,15 @@
     "en": ["A lighter, calmer look", "The app has a new look: a plain light sidebar like in any other app, text that is easy to read and clear buttons. The long list in it is now four short tabs: Map, Routes, Filters and Settings. The phone map has the new look too."],
     "ar": ["مظهر أفتح وأهدأ", "للتطبيق مظهر جديد: شريط جانبي فاتح وبسيط كأي تطبيق آخر، ونص سهل القراءة وأزرار واضحة. والقائمة الطويلة فيه صارت أربعة تبويبات قصيرة: الخريطة والمسارات والتصفية والإعدادات. ولخريطة الهاتف المظهر الجديد أيضًا."],
     "de": ["Ein helleres, ruhigeres Aussehen", "Die App sieht neu aus: eine schlichte, helle Seitenleiste wie in anderen Apps, gut lesbarer Text und klare Schaltflächen. Die lange Liste darin ist jetzt in vier kurze Tabs geteilt: Karte, Routen, Filter und Einstellungen. Auch die Karte auf dem Handy sieht neu aus."]
+  },
+  {
+    "en": ["Follows you on more PCs", "On Windows 10 and older versions of Windows 11, the app can now follow you while the game is behind other windows. Windows 10 draws a yellow frame around the game while the app reads it."],
+    "ar": ["يتتبّعك على أجهزة أكثر", "على Windows 10 والإصدارات الأقدم من Windows 11، يستطيع التطبيق الآن تتبّعك حتى واللعبة خلف نوافذ أخرى. ويرسم Windows 10 إطارًا أصفر حول اللعبة أثناء قراءتها."],
+    "de": ["Folgt dir auf mehr PCs", "Unter Windows 10 und älteren Versionen von Windows 11 kann die App dir jetzt auch folgen, wenn das Spiel hinter anderen Fenstern liegt. Windows 10 zeichnet dabei einen gelben Rahmen um das Spiel."]
+  },
+  {
+    "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
+    "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
+    "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
   }
 ]

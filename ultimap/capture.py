@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 
 import cv2
 import numpy as np
@@ -111,8 +112,6 @@ class WindowSource:
     mode = "window"
 
     def __init__(self, window_title: str, fps: int = 10):
-        from windows_capture import WindowsCapture
-
         self._latest: np.ndarray | None = None
         self._full: np.ndarray | None = None
         self._n = 0
@@ -121,8 +120,24 @@ class WindowSource:
         hwnd = find_window(window_title)
         if not hwnd:
             raise RuntimeError("Game window not found. Open the game, then press Start.")
-        cap = WindowsCapture(cursor_capture=False, draw_border=False, window_hwnd=hwnd,
-                             minimum_update_interval=1000 // fps)
+        # Asking for one thing this Windows lacks fails the whole start. No yellow frame needs Windows 11, a frame rate 24H2
+        for extras in ({"draw_border": False, "minimum_update_interval": 1000 // fps}, {"draw_border": False}, {}):
+            try:
+                self._control = self._start(hwnd, 0 if "minimum_update_interval" in extras else .8 / fps, extras)
+                break
+            except Exception as e:
+                if not extras:
+                    raise
+                log.info("Graphics Capture refused %s: %s", list(extras), e)
+        log.info("Graphics Capture started: hwnd=%s rect=%s dpi=%s extras=%s", hwnd, window_rect(window_title),
+                 window_dpi(window_title), list(extras))
+
+    def _start(self, hwnd: int, hold: float, extras: dict):
+        """hold: seconds to keep each frame. Windows sends no new one meanwhile, so the game's every frame isn't copied.
+        Waiting for that next one takes a moment too, hence a bit less than 1 / fps."""
+        from windows_capture import WindowsCapture
+
+        cap = WindowsCapture(cursor_capture=False, window_hwnd=hwnd, **extras)
 
         @cap.event
         def on_frame_arrived(frame, control):
@@ -133,14 +148,14 @@ class WindowSource:
                 if self._n % 20 == 0:  # a whole frame every 2 seconds or so is plenty for a diagnostics screenshot
                     self._full = buf[:, :, :3].copy()
                 self._n += 1
+            time.sleep(hold)
 
         @cap.event
         def on_closed():
             log.info("Graphics Capture session closed (game closed or minimised?)")
             self.closed = True
 
-        self._control = cap.start_free_threaded()
-        log.info("Graphics Capture started: hwnd=%s rect=%s dpi=%s", hwnd, window_rect(window_title), window_dpi(window_title))
+        return cap.start_free_threaded()
 
     def read(self) -> np.ndarray | None:
         with self._lock:
