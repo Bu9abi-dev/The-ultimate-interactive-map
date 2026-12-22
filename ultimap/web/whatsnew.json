@@ -125,6 +125,11 @@
     "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."]
   },
   {
+    "en": ["Choose what shows over the game", "The new Custom overlay mode in Settings has a switch for each part: badge, photo, minimap icons, route path and pop-out map. So you can have the route path without the icons."],
+    "ar": ["اختر ما يظهر فوق اللعبة", "وضع «مخصّص» الجديد في «الإعدادات» فيه مفتاح لكل جزء: الشارة والصورة وأيقونات الخريطة المصغّرة ومسار الطريق والخريطة المنبثقة. فيمكنك إظهار مسار الطريق من دون الأيقونات."],
+    "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]
+  },
+  {
     "en": ["Help is at the top now", "Check for updates and Report a problem are buttons at the top of the app. The update check always answers, also when you already have the latest version."],
     "ar": ["المساعدة صارت في الأعلى", "«التحقق من التحديثات» و«الإبلاغ عن مشكلة» زران في أعلى التطبيق. والتحقق من التحديثات يجيبك دائمًا، حتى لو كان لديك أحدث إصدار."],
     "de": ["Hilfe ist jetzt ganz oben", "„Updates suchen“ und „Problem melden“ sind jetzt Schaltflächen oben in der App. Die Update-Suche antwortet immer, auch wenn du schon die neueste Version hast."]

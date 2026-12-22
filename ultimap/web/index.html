@@ -279,9 +279,12 @@
   .seg label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
   .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .setup .seg label { min-height: 44px; }
+  .modes { grid-template-columns: 1fr 1fr; }
+  .modes label { min-height: 44px; }
   .tabs { grid-template-columns: repeat(4, auto); flex: none; }
   .tabs label { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 0 4px; font-size: 12px; }
-  .mode-help .hint.warn { color: var(--accent); }
+  .mode-help .notice { margin-bottom: 8px; }
+  .modes small { display: block; font-size: 12px; font-weight: 400; }
   .setup .mode-help .hint { margin: 8px 0; }
   details { margin-top: 8px; }
   summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 28px; display: flex; align-items: center; gap: 6px; list-style: none; }
@@ -653,23 +656,27 @@
 
   <section class="card" data-in="settings">
     <p class="label" id="modeLabel" data-i18n="mode.label">Overlay mode</p>
-    <div class="seg" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
+    <div class="seg modes" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
         <label><input type="radio" name="mode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
-        <label><input type="radio" name="mode" value="nearby" data-mode><span data-i18n="mode.nearby">Medium</span></label>
+        <label><input type="radio" name="mode" value="nearby" data-mode><span><span data-i18n="mode.nearby">Medium</span> <small data-i18n="mode.recommended">(recommended)</small></span></label>
         <label><input type="radio" name="mode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
+        <label><input type="radio" name="mode" value="custom" data-mode><span data-i18n="mode.custom">Custom</span></label>
       </div>
       <div id="modeHelp" class="mode-help">
         <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
         <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
-        <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
+        <p class="hint" data-modes="full" data-i18n="mode.fullHelp">Badge, photo, icons and route path all draw over the game.</p>
+        <p class="hint" data-modes="custom" data-i18n="mode.customHelp">Only what you switch on in Settings draws over the game, for example the route path without the icons.</p>
+        <div class="notice" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
       </div>
+    <label class="switch" data-modes="custom"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch" data-modes="custom"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
+    <label class="switch" data-modes="custom"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch" data-modes="custom"><span data-i18n="opt.path">Route path on in-game minimap</span><input type="checkbox" id="path" role="switch" data-opt="path"></label>
+    <label class="switch" data-modes="custom" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
     <button class="ghost tall phone-btn" id="phoneBtn" aria-haspopup="dialog"><i class="dot" aria-hidden="true"></i><span id="phoneText" data-i18n="phone.open">Use my phone as the second screen</span></button>
-    <label class="switch" data-modes="nearby full"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
-    <label class="switch" data-modes="full"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
-    <label class="switch" data-modes="full"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
-    <label class="switch" data-modes="full" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
     <label class="switch" title="Claims a chest or oculus once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
-    <details data-modes="nearby full">
+    <details data-modes="nearby full custom">
       <summary data-i18n="badge.settings">Badge settings</summary>
       <div class="field">
         <label for="radius"><span data-i18n="badge.within">Shows within</span><span id="radiusVal"></span></label>
@@ -686,19 +693,19 @@
         <label for="panelW"><span data-i18n="size.panel">This panel</span><span id="panelWVal"></span></label>
         <input type="range" id="panelW" data-size min="288" max="720" step="4">
       </div>
-      <div class="field" data-modes="nearby full">
+      <div class="field" data-modes="nearby full custom">
         <label for="badgeSize"><span data-i18n="opt.explore">Exploration badge</span><span id="badgeSizeVal"></span></label>
         <input type="range" id="badgeSize" data-size min="50" max="300" step="10">
       </div>
-      <div class="field" data-modes="full">
-        <label for="photoSize"><span data-i18n="opt.gamePhoto">Location photo in game</span><span id="photoSizeVal"></span></label>
+      <div class="field" data-modes="full custom">
+        <label for="photoSize"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><span id="photoSizeVal"></span></label>
         <input type="range" id="photoSize" data-size min="50" max="300" step="10">
       </div>
-      <div class="field" data-modes="full">
+      <div class="field" data-modes="full custom">
         <label for="iconSize"><span data-i18n="opt.overlay">Icons on in-game minimap</span><span id="iconSizeVal"></span></label>
         <input type="range" id="iconSize" data-size min="50" max="200" step="10">
       </div>
-      <p class="hint" data-modes="full" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
+      <p class="hint" data-modes="custom" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
       <button class="link" id="sizesReset" data-i18n="size.reset">Back to the original sizes</button>
     </details>
     <label class="switch" title="Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too." data-i18n-title="opt.hotkeysHint"><span data-i18n="opt.hotkeys">Hotkeys</span><input type="checkbox" role="switch" data-opt="hotkeys"></label>
@@ -852,15 +859,18 @@
       <section data-title="setup.options.title" hidden>
         <div class="card">
           <p class="label" id="setupModeLabel" data-i18n="mode.label">Overlay mode</p>
-      <div class="seg" role="radiogroup" aria-labelledby="setupModeLabel" aria-describedby="setupModeHelp">
+      <div class="seg modes" role="radiogroup" aria-labelledby="setupModeLabel" aria-describedby="setupModeHelp">
         <label><input type="radio" name="setupMode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
-        <label><input type="radio" name="setupMode" value="nearby" data-mode><span data-i18n="mode.nearby">Medium</span></label>
+        <label><input type="radio" name="setupMode" value="nearby" data-mode><span><span data-i18n="mode.nearby">Medium</span> <small data-i18n="mode.recommended">(recommended)</small></span></label>
         <label><input type="radio" name="setupMode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
+        <label><input type="radio" name="setupMode" value="custom" data-mode><span data-i18n="mode.custom">Custom</span></label>
       </div>
       <div id="setupModeHelp" class="mode-help">
         <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
         <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
-        <p class="hint warn" data-modes="full" data-i18n="mode.fullHelp">Everything can draw over the game. Works like the Discord or Game Bar overlay, but it's the riskiest mode.</p>
+        <p class="hint" data-modes="full" data-i18n="mode.fullHelp">Badge, photo, icons and route path all draw over the game.</p>
+        <p class="hint" data-modes="custom" data-i18n="mode.customHelp">Only what you switch on in Settings draws over the game, for example the route path without the icons.</p>
+        <div class="notice" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
       </div>
           <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
         </div>
@@ -1130,7 +1140,7 @@
         <h3 data-i18n="about.touches">What this app touches</h3>
         <ul>
           <li data-i18n="about.screen">The screen: it reads the game's picture, like OBS or Discord screen share, in every overlay mode. If Windows refuses that, it copies the part of the screen where the game is, with anything that lies on top. It reads the names of your open windows to find the game.</li>
-          <li data-i18n="about.draws">Over the game: Safest draws nothing. Medium and Experimental draw in the app's own separate windows.</li>
+          <li data-i18n="about.draws">Over the game: Safest draws nothing. The other modes draw in the app's own separate windows.</li>
           <li data-i18n="about.keys">The keyboard: to notice its hotkeys, it sees every key you press while the game or this app is in front. It acts on its own keys and drops the rest: nothing is saved or sent. It doesn't listen while you type in other apps, and you can turn hotkeys off in Settings.</li>
           <li data-i18n="about.clip">The clipboard: only when you press Import what I copied.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
