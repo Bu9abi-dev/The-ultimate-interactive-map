@@ -33,9 +33,11 @@ Pick one in *Settings* or in setup. All of them read the screen the same way; th
 | Mode | Over the game | For |
 |---|---|---|
 | **Safest** (default) | Nothing | The map on a second screen |
-| **Medium** | Only the exploration badge, when something is close | One screen, as little as possible on it |
-| **Experimental** | Badge, location photo, minimap icons and route path | The full overlay, at the highest risk |
-| **Custom** | Only what you switch on: badge, location photo, minimap icons, route path, pop-out map, each with its own switch | For example the route path without the icons. Anything drawn there adds risk, as in *Experimental* |
+| **Medium** (recommended) | Only the exploration badge, when something is close | One screen, as little as possible on it |
+| **Experimental** | Badge, location photo, minimap icons and route path | The full overlay |
+| **Custom** | Only what you switch on: badge, location photo, minimap icons, route path, pop-out map, each with its own switch | For example the route path without the icons |
+
+*Experimental* and *Custom* work like the Discord or Xbox Game Bar overlay: the app's own window on top of the game, which doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat, and the risk is never zero.
 
 ### Phone as a second screen
 
