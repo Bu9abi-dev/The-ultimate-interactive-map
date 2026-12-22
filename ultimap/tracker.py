@@ -151,6 +151,7 @@ class MinimapTracker:
         self.last: Fix | None = None
         self._cover = None, None  # a minimap and its icons(), so they are looked for once a frame
         self.floor_seen, self._held = 0, 0  # what the last frames looked like, and how many: a new floor has to stay
+        self._dark = False  # the floor in the last frame is a guess: nothing of it to be seen, only that it's dark
         self._missed = 0  # frames in a row without a match
         self._rest = 0  # frames until _anywhere may run again
         self._tries, self._wait, self._found = 0, 0, None  # for search(): how often it ran, frames until it may again, what it found
@@ -309,7 +310,8 @@ class MinimapTracker:
         return Fix(float(x), float(y), at.scale, int(top * 50), False, floor, at.turn), top, float(r.max())
 
     def _by_light(self, small, views, floor, last, px, py) -> int:
-        """Some floors are a small room, hidden under the player arrow. But the surface around it is dark all the same."""
+        """Some floors are a small room, hidden under the player arrow. But the surface around it is dark all the same.
+        Of any other floor there would be something to see: then it's only the game's screen that went dark."""
         here = lambda img: img[py:py + VIEW, px:px + VIEW]
         ring = VIEW_MASK > 0
         shown = {i: here(a) > 127 for i, (_, a) in views.items() if i}
@@ -324,7 +326,12 @@ class MinimapTracker:
         if last in shown:
             return last
         yy, xx = np.mgrid[:VIEW, :VIEW] - VIEW / 2
-        return min(shown, key=lambda i: np.where(shown[i], np.hypot(xx, yy), 1e9).min())
+        far = {i: np.where(a, np.hypot(xx, yy), 1e9).min() for i, a in shown.items() if (a & ring).mean() <= 0.01}
+        room = min(far, key=far.get, default=0)
+        if not room or far[room] > VIEW * 0.12:
+            return 0
+        self._dark = True
+        return room
 
     def _step(self, mm_bgr, last: Fix) -> Fix | None:
         """You a step further. So close by there is no rival to compare with, but the best spot must not be on the edge."""
@@ -418,7 +425,7 @@ class MinimapTracker:
     def locate(self, minimap_bgr: np.ndarray, quick: bool = False) -> Fix | None:
         """Where you were a moment ago first, then further and further away. quick: only near the last position, for when
         a menu is probably in the way."""
-        self._cover = None, None
+        self._cover, self._dark = (None, None), False
         last = self.last
         fix = None if last is None or self._missed else self._step(minimap_bgr, last)
         if not fix:
@@ -433,7 +440,9 @@ class MinimapTracker:
             new = last and last.inliers and fix.floor != last.floor and np.hypot(fix.x - last.x, fix.y - last.y) < 60
             self._held = self._held + 1 if new and fix.floor == self.floor_seen else 1
             self.floor_seen = fix.floor
-            if new and self._held < 4:  # the game shows the surface for a moment after a menu, wherever you are
+            # The game shows the surface for a moment after a menu, wherever you are. And it fades to black and back for a
+            # menu, a door or a cutscene, which looks like going underground: that takes longer to believe
+            if new and self._held < (15 if self._dark else 4):
                 fix.floor = last.floor
             self.last = fix
         return fix or None

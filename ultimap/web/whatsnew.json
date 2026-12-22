@@ -130,6 +130,16 @@
     "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]
   },
   {
+    "en": ["A calmer panel and map", "The panel no longer jumps when the nearest thing changes or you open a menu, and the map no longer goes dark for a moment when the game's screen does."],
+    "ar": ["لوحة وخريطة أكثر ثباتًا", "لم تعد اللوحة تقفز عندما يتغير أقرب شيء إليك أو تفتح قائمة، ولم تعد الخريطة تُظلم للحظة عندما تُظلم شاشة اللعبة."],
+    "de": ["Ruhigere Leiste und Karte", "Die Leiste springt nicht mehr, wenn sich das Nächstgelegene ändert oder du ein Menü öffnest, und die Karte wird nicht mehr kurz dunkel, wenn der Bildschirm im Spiel es wird."]
+  },
+  {
+    "en": ["No enemies unless you ask for them", "Chests, oculi and puzzles no longer bring hilichurls and slimes along: those are under Other now. Click any pin to see which filter shows it and turn it off. And an item you picked to farm can be unselected: click it again."],
+    "ar": ["لا أعداء إلا إذا طلبتهم", "لم تعد الصناديق والـ Oculi والألغاز تُظهر معها Hilichurl وSlime: صارت الآن ضمن «أخرى». انقر على أي علامة لترى أي تصفية تعرضها وأوقفها. ويمكنك إلغاء اختيار عنصر اخترته للجمع: انقر عليه مرة أخرى."],
+    "de": ["Gegner nur, wenn du sie willst", "Truhen, Oculi und Rätsel bringen keine Hilichurle und Schleime mehr mit: Die stehen jetzt unter Sonstiges. Klick auf einen Pin, um zu sehen, welcher Filter sie zeigt, und schalte ihn aus. Und einen Gegenstand, den du farmen wolltest, wählst du mit einem weiteren Klick wieder ab."]
+  },
+  {
     "en": ["Help is at the top now", "Check for updates and Report a problem are buttons at the top of the app. The update check always answers, also when you already have the latest version."],
     "ar": ["المساعدة صارت في الأعلى", "«التحقق من التحديثات» و«الإبلاغ عن مشكلة» زران في أعلى التطبيق. والتحقق من التحديثات يجيبك دائمًا، حتى لو كان لديك أحدث إصدار."],
     "de": ["Hilfe ist jetzt ganz oben", "„Updates suchen“ und „Problem melden“ sind jetzt Schaltflächen oben in der App. Die Update-Suche antwortet immer, auch wenn du schon die neueste Version hast."]
