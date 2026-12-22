@@ -2162,7 +2162,7 @@ class MainWindow(QMainWindow):
                 "dpi": self.title and window_dpi(self.title), "screens": screens, "map": MAP_ID, "lang": i18n.CURRENT,
                 "options": self.opts, "markers": len(self.db.markers) if self.db else 0,
                 "claimed": len(self.db.claimed) if self.db else 0, "backup": bool(self.backup_dir),
-                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "store": self.store, "minimapRect1080p": MINIMAP_RECT_1080P}
+                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "admin": self.admin, "store": self.store, "minimapRect1080p": MINIMAP_RECT_1080P}
 
     def save_diagnostics(self, with_frame=False, path=None):
         desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or str(Path.home())

@@ -275,6 +275,8 @@
   "cap.fix.overlay.d": "HDR, game overlays and some recorders can block Windows capture. The app then falls back to Screen copy, which needs the game visible on screen (no alt-tab).",
   "cap.fix.monitors.t": "Several monitors",
   "cap.fix.monitors.d": "In Screen copy mode, keep the game on your primary monitor.",
+  "cap.fix.frame.t": "Yellow frame around the game",
+  "cap.fix.frame.d": "Windows 10 draws it around any window an app reads, and an app can't switch it off there. It does nothing to the game and goes away when tracking stops.",
   "cap.fix.lost.t": "Wrong place after a menu or teleport",
   "cap.fix.lost.d": "Press Find me to search the whole map, or pick your spot on the map.",
   "cap.diag": "Save diagnostics",

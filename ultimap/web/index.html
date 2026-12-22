@@ -290,13 +290,13 @@
   .near .icon-btn { position: absolute; top: 14px; inset-inline-end: 14px; width: 44px; height: 44px; }
   .near .two { display: flex; gap: 14px; min-height: 0; }
   .near article { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-  .near header { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .near header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; }
   .near .ask[hidden] ~ .two header { padding-inline-end: 52px; }  /* room for the close button */
   .near header img { width: 32px; height: 32px; flex: none; }
-  .near header b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; }
+  .near header b { flex: 999; min-width: min-content; font-size: 16px; line-height: 1.3; }  /* no room for its longest word: the button gets its own row */
   .near .ug { position: static; flex: none; font-size: 11px; line-height: 16px; padding: 0 5px; }
-  .near .take { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 600;
-    display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--on-ink); }
+  .near .take { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--on-ink); }
   .near .take kbd { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.45); color: inherit; font-size: 13px; line-height: 22px; }
   .near .take:disabled { background: var(--green); cursor: default; }
   .near .photo { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; border-radius: 14px; background: var(--fill); }
@@ -1972,7 +1972,7 @@ function setPreview(url) {
 }
 
 // ---------- capture status screen: what the app sees, how fast, why it may fail, diagnostics ----------
-const CAP_FIXES = ["min", "borderless", "lock", "controller", "overlay", "monitors", "lost"];
+const CAP_FIXES = ["min", "borderless", "lock", "controller", "overlay", "monitors", "frame", "lost"];
 let capFrom = null;
 function setCapInfo(c) { last.cap = c; if (!$("cap").hidden) renderCap(); }
 function renderCap() {
@@ -2027,7 +2027,7 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-size]")) { el.value = o[el.id]; showSize(el); }
   sizePanel();
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
-  document.body.classList.toggle("no-keys", !o.hotkeys); showAdminNotice();
+  showAdminNotice();
   for (const el of document.querySelectorAll("[data-mode]")) el.checked = el.value === o.mode;
   for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
@@ -2291,7 +2291,10 @@ function setAbout(a) {
   showAdminNotice();
   document.body.classList.toggle("store", !!a.store);  // Store build: Windows trusts it, updates it and keeps it from elevating
 }
-const showAdminNotice = () => { $("adminNotice").hidden = !(last.about && last.about.adminNotice && (!cfg || cfg.opts.hotkeys)); };
+function showAdminNotice() {
+  $("adminNotice").hidden = !(last.about && last.about.adminNotice && (!cfg || cfg.opts.hotkeys));
+  if (cfg) document.body.classList.toggle("no-keys", !keysReach());
+}
 // Genshin runs as administrator: only an app that does too sees its keys. Otherwise tell people about the buttons instead
 const keysReach = () => !window.PHONE && cfg.hotkeysOk && cfg.opts.hotkeys && last.about && last.about.admin;
 let aboutFrom = null;

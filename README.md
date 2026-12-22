@@ -99,7 +99,7 @@ The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat i
 ## Run from source
 
 ```bat
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python tools\make_demo.py      :: fake map + markers + demo video, so you can try it now
@@ -114,7 +114,7 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. Click *Restart as administrator* in the panel if you want hotkeys in game; otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
 3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
 
-Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised.
+Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised. Windows 10 draws a yellow frame around the game meanwhile; only Windows 11 lets an app leave it out.
 
 ### Hotkeys
 

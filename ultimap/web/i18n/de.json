@@ -275,6 +275,8 @@
   "cap.fix.overlay.d": "HDR, Spiel-Overlays und manche Aufnahmeprogramme können die Windows-Aufnahme blockieren. Die App nutzt dann die Bildschirmkopie, bei der das Spiel sichtbar bleiben muss (kein Alt-Tab).",
   "cap.fix.monitors.t": "Mehrere Bildschirme",
   "cap.fix.monitors.d": "Im Modus Bildschirmkopie muss das Spiel auf dem Hauptbildschirm liegen.",
+  "cap.fix.frame.t": "Gelber Rahmen um das Spiel",
+  "cap.fix.frame.d": "Windows 10 zeichnet ihn um jedes Fenster, das eine App liest, und Apps können ihn dort nicht abschalten. Er ändert nichts am Spiel und verschwindet, wenn das Tracking stoppt.",
   "cap.fix.lost.t": "Falscher Ort nach Menü oder Teleport",
   "cap.fix.lost.d": "Drück „Finde mich“, um die ganze Karte zu durchsuchen, oder wähle deine Position auf der Karte.",
   "cap.diag": "Diagnose speichern",
