@@ -83,7 +83,7 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
 3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
-4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
+4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
 
 **Updates:** when a new version is out, the app says so at the next start. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it and opens the new version, which shows what's new. Your claims and settings stay. The portable zip can't replace itself, so it links to the Releases page instead.
 

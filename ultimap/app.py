@@ -671,6 +671,13 @@ class Bridge(QObject):
 
     @Slot()
     def setupDone(self): self.w.setup_done()
+
+    @Slot(bool)
+    def runTour(self, force): self.w.start_tour(force)
+
+    @Slot()
+    def tourDone(self): self.w.tour_done()
+
     @Slot(int, float, float)
     def showRoute(self, label_id, x, y): self.w.start_route(label_id, x, y)
 
@@ -1396,7 +1403,7 @@ class MainWindow(QMainWindow):
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
-        self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
+        self.setup_open = False  # first-run wizard or walkthrough showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
         self.profile: str = self.settings.value("profile", "Main")
         if self.profile not in self.profiles:
@@ -1514,6 +1521,7 @@ class MainWindow(QMainWindow):
     # ---------- page setup ----------
     def on_page_ready(self):
         self.cap.pop("shown", None)  # fresh page: send the status again
+        self.setup_open = False  # and nothing is open on it
         self.asked = set()
         self.phone.state.clear()  # maybe another map: phones start over too
         self.send_phone()
@@ -1586,9 +1594,11 @@ class MainWindow(QMainWindow):
         if self.settings.value(self.setup_key()) != "true":
             return
         if new:
-            self.js("showNews", {"v": VERSION, "items": new[::-1]})
-        elif updated:
+            self.js("showNews", {"v": VERSION, "items": new[::-1]})  # closing it calls start_tour
+            return
+        if updated:
             self.js("toast", msg("update.done", v=VERSION))
+        self.start_tour()
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -1830,6 +1840,18 @@ class MainWindow(QMainWindow):
     def setup_done(self):
         self.setup_open = False
         self.settings.setValue(self.setup_key(), "true")
+        self.start_tour()
+
+    def start_tour(self, force=False):
+        """The walkthrough of the panel: by itself once per install, or from "Show me around" (force)."""
+        if self.setup_open or not force and self.settings.value("tourSeen") == "true":
+            return
+        self.setup_open = True
+        self.js("startTour")
+
+    def tour_done(self):
+        self.setup_open = False
+        self.settings.setValue("tourSeen", "true")
 
     def send_floors(self):
         """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""

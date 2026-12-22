@@ -48,5 +48,10 @@
     "en": ["Arabic from left to right", "With the app in Arabic, a switch in Settings keeps the panel and buttons where they are in English."],
     "ar": ["العربية بترتيب من اليسار إلى اليمين", "عند استخدام التطبيق بالعربية، يمكنك من «الإعدادات» إبقاء اللوحة والأزرار في أماكنها كما في الواجهة الإنجليزية."],
     "de": ["Arabisch von links nach rechts", "Ist die App auf Arabisch, lässt ein Schalter in den Einstellungen Panel und Knöpfe dort, wo sie auf Deutsch sind."]
+  },
+  {
+    "en": ["A tour of the app", "It points at each part and says how to use it. It starts by itself once; to see it again, press Show me around at the bottom of the panel."],
+    "ar": ["جولة في التطبيق", "تشير إلى كل جزء وتشرح طريقة استخدامه. تبدأ تلقائيًا مرة واحدة، ولمشاهدتها مجددًا اضغط «جولة في التطبيق» أسفل اللوحة."],
+    "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."]
   }
 ]
