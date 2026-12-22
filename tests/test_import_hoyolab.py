@@ -156,3 +156,33 @@ def test_ensure_hd_downloads_every_level_once(monkeypatch, tmp_path):
     (tmp_path / "hd.json").unlink()
     (tmp_path / "tiles" / "meta.json").write_text(json.dumps({"width": w - 1, "height": h, "maxZoom": 2}))
     assert importer.ensure_hd(str(tmp_path)) is None  # HoYoLAB's map grew since ours was made: pins would be off
+
+
+def test_regions_and_difficulty_are_tagged_once(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    calls = []
+
+    def fake_api(path, **q):
+        calls.append(path)
+        if path == "/v3/map/info":
+            return {"info": {"detail_v2": INFO}}
+        if path == "/v3/map/point/list":
+            return {"point_list": [{"id": 1, "area_id": 7, "ext_attrs_map": {"9": 70}}, {"id": 2, "area_id": 7}]}
+        return {"list": [], "tree": [], "area_list": []}
+
+    monkeypatch.setattr(importer, "api", fake_api)
+    monkeypatch.setattr(importer, "MAPS", {2: "Teyvat"})
+    f = tmp_path / "markers.json"
+    f.write_text(json.dumps([{"id": f"hoyolab-{i}", "type": "Common Chest", "x": 1, "y": 1, "area": ""} for i in (1, 2)]))
+    (tmp_path / "regions.json").write_text("[]")  # an install from before difficulty existed
+    assert importer.ensure_regions(str(tmp_path)) == 2
+    assert [m["diff"] for m in json.loads(f.read_text())] == [3, 0]
+    assert importer.ensure_regions(str(tmp_path)) == 0
+
+
+def test_waypoints_are_what_you_can_teleport_to(monkeypatch, tmp_path):
+    from ultimap import importer
+    pts = [{"label_id": lid, "x_pos": 0, "y_pos": 0} for lid in (2, 3, 154, 99)]
+    monkeypatch.setattr(importer, "api", lambda path, **q: {"info": {"detail_v2": INFO}} if "info" in path else {"point_list": pts})
+    assert importer.waypoints(str(tmp_path)) == [{"x": 650, "y": 600, "ug": False}] * 3

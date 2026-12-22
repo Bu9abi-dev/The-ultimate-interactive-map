@@ -341,13 +341,22 @@ def ensure_puzzles(out: str, lang: str = "en-us", map_id: int = 2) -> int:
     return len(new)
 
 
+# HoYoLAB's "Difficulty of Obtaining", rated by players: value ids of chests, special items (oculi) and puzzles
+DIFFICULTY = {65: 1, 66: 2, 67: 3, 68: 1, 69: 2, 70: 3, 71: 1, 72: 2, 73: 3}  # 1 low, 2 mid, 3 high
+
+
+def difficulty(p: dict) -> int:
+    """1 to 3, or 0 when nobody rated this pin (most from before game version 4.0)."""
+    return next((DIFFICULTY[v] for v in (p.get("ext_attrs_map") or {}).values() if v in DIFFICULTY), 0)
+
+
 def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
-    """Tag markers with their nation ("area") and in-game region (HoYoLAB map anchor), so a whole
-    region can be marked 100% explored. Writes regions.json. Returns markers tagged (0 if done before)."""
+    """Tag markers with their nation ("area"), in-game region (HoYoLAB map anchor), so a whole region can be marked
+    100% explored, and difficulty ("diff"). Writes regions.json. Returns markers tagged (0 if done before)."""
     path = os.path.join(out, "markers.json")
     with open(path, encoding="utf-8") as f:
         markers = json.load(f)
-    if os.path.exists(os.path.join(out, "regions.json")) and all("area" in m for m in markers):
+    if os.path.exists(os.path.join(out, "regions.json")) and all("area" in m and "diff" in m for m in markers):
         return 0
     q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
     info = api("/v3/map/info", **q)["info"]["detail_v2"]
@@ -357,11 +366,10 @@ def ensure_regions(out: str, lang: str = "en-us", map_id: int = 2) -> int:
         (x0, y0), (x1, y1) = to_map_px(info, a["l_x"], a["l_y"]), to_map_px(info, a["r_x"], a["r_y"])
         regions.append({"name": a["name"].replace("\xa0", " "), "area": areas.get(a.get("area_id"), ""),
                         "x0": min(x0, x1), "y0": min(y0, y1), "x1": max(x0, x1), "y1": max(y0, y1)})
-    area_of = {}
-    for p in api("/v3/map/point/list", **q, label_ids="13,4,186")["point_list"]:  # top-level groups only
-        area_of[f"hoyolab-{p['id']}"] = areas.get(p.get("area_id"), "")
+    points = {f"hoyolab-{p['id']}": p for p in api("/v3/map/point/list", **q, label_ids="13,4,186")["point_list"]}  # top-level groups only
     for m in markers:
-        m["area"] = area_of.get(m["id"], "")
+        p = points.get(m["id"], {})
+        m["area"], m["diff"] = areas.get(p.get("area_id"), ""), difficulty(p)
         r = next((r for r in regions if r["x0"] <= m["x"] <= r["x1"] and r["y0"] <= m["y"] <= r["y1"]
                   and (not m["area"] or not r["area"] or r["area"] == m["area"])), None)
         m["area"] = m["area"] or (r and r["area"]) or MAPS.get(map_id, "")
@@ -483,16 +491,29 @@ def route_points(out: str, label_id: int, map_id: int = 2, lang: str = "en-us") 
     item = next((i for i in route_items(out, map_id, lang) if i["id"] == int(label_id)), None)
     if not item:
         raise KeyError(f"no route item {label_id}")
-    path = os.path.join(out, "routes", f"{item['parent']}.json")
+    return _spots(out, item["parent"], {int(label_id)}, map_id, lang)
+
+
+WAYPOINTS = {2, 3, 154}  # label ids in group 1 you can teleport to: Statue of The Seven, Teleport Waypoint, Domain
+
+
+def waypoints(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
+    """Where you can teleport, in map px: [{x, y, ug}]."""
+    return _spots(out, 1, WAYPOINTS, map_id, lang)
+
+
+def _spots(out: str, group: int, label_ids: set[int], map_id: int, lang: str) -> list[dict]:
+    path = os.path.join(out, "routes", f"{group}.json")
     hit = _cached(path)
     if not hit:
         q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
         info = api("/v3/map/info", **q)["info"]["detail_v2"]
         pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])), int(bool(p.get("point_group")))]
-               for p in api("/v3/map/point/list", **q, label_ids=item["parent"])["point_list"]]
+               for p in api("/v3/map/point/list", **q, label_ids=group)["point_list"]]
         hit = {"time": time.time(), "points": pts}
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         _write_json(path, hit)
-    return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid == int(label_id)]
+    return [{"x": x, "y": y, "ug": bool(ug)} for lid, x, y, ug in hit["points"] if lid in label_ids]
 
 
 def spots_of(out: str, label_ids: list[int], map_id: int = 2, lang: str = "en-us") -> list[dict]:
