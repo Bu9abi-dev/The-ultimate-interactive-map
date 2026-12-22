@@ -310,7 +310,8 @@ class MinimapTracker:
         return Fix(float(x), float(y), at.scale, int(top * 50), False, floor, at.turn), top, float(r.max())
 
     def _by_light(self, small, views, floor, last, px, py) -> int:
-        """Some floors are a small room, hidden under the player arrow. But the surface around it is dark all the same."""
+        """Some floors are a small room, hidden under the player arrow. But the surface around it is dark all the same.
+        Of any other floor there would be something to see: then it's only the game's screen that went dark."""
         here = lambda img: img[py:py + VIEW, px:px + VIEW]
         ring = VIEW_MASK > 0
         shown = {i: here(a) > 127 for i, (_, a) in views.items() if i}
@@ -324,9 +325,13 @@ class MinimapTracker:
             return 0
         if last in shown:
             return last
-        self._dark = True
         yy, xx = np.mgrid[:VIEW, :VIEW] - VIEW / 2
-        return min(shown, key=lambda i: np.where(shown[i], np.hypot(xx, yy), 1e9).min())
+        far = {i: np.where(a, np.hypot(xx, yy), 1e9).min() for i, a in shown.items() if (a & ring).mean() <= 0.01}
+        room = min(far, key=far.get, default=0)
+        if not room or far[room] > VIEW * 0.12:
+            return 0
+        self._dark = True
+        return room
 
     def _step(self, mm_bgr, last: Fix) -> Fix | None:
         """You a step further. So close by there is no rival to compare with, but the best spot must not be on the edge."""

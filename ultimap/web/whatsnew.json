@@ -120,6 +120,11 @@
     "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
   },
   {
+    "en": ["Mark a whole nation at once", "Under Filters, Regions, pick All of Mondstadt or any other nation and press Mark 100% explored. What you already claimed stays. One Undo takes it back, and a reset can be undone now too."],
+    "ar": ["حدّد أمة كاملة دفعة واحدة", "في «التصفية» ثم «المناطق»، اختر موندشتات بالكامل أو أي أمة أخرى واضغط «تحديد كمكتملة». ما جمعته من قبل يبقى كما هو. ويكفي تراجع واحد لإلغاء ذلك، وصار بالإمكان التراجع عن إعادة التعيين أيضًا."],
+    "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."]
+  },
+  {
     "en": ["A calmer panel and map", "The panel no longer jumps when the nearest thing changes or you open a menu, and the map no longer goes dark for a moment when the game's screen does."],
     "ar": ["لوحة وخريطة أكثر ثباتًا", "لم تعد اللوحة تقفز عندما يتغير أقرب شيء إليك أو تفتح قائمة، ولم تعد الخريطة تُظلم للحظة عندما تُظلم شاشة اللعبة."],
     "de": ["Ruhigere Leiste und Karte", "Die Leiste springt nicht mehr, wenn sich das Nächstgelegene ändert oder du ein Menü öffnest, und die Karte wird nicht mehr kurz dunkel, wenn der Bildschirm im Spiel es wird."]
