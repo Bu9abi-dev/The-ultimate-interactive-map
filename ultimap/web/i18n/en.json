@@ -281,6 +281,8 @@
   "about.repo": "Source code",
   "about.releases": "Releases & checksums",
   "tools.hoyo": "Import from HoYoLAB",
+  "tools.tip": "Support the app",
+  "tools.tipHint": "Leave a tip on Ko-fi. Opens in your browser.",
   "hoyo.title": "Import from HoYoLAB",
   "hoyo.pitch": "Bring in everything you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file. You add the bookmark once; next time, start at step 3.",
   "hoyo.s1": "Copy the bookmark",

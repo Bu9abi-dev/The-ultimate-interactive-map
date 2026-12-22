@@ -281,6 +281,8 @@
   "about.repo": "Quellcode",
   "about.releases": "Versionen & Prüfsummen",
   "tools.hoyo": "Aus HoYoLAB importieren",
+  "tools.tip": "App unterstützen",
+  "tools.tipHint": "Gib ein Trinkgeld über Ko-fi. Öffnet sich im Browser.",
   "hoyo.title": "Aus HoYoLAB importieren",
   "hoyo.pitch": "Übernimm alles, was du auf der HoYoLAB-Karte als gefunden markiert hast. Du meldest dich nie in dieser App an: Ein Lesezeichen läuft auf der HoYoLAB-Seite in deinem Browser und speichert deine Markierungen in einer Datei. Das Lesezeichen legst du nur einmal an; beim nächsten Mal beginnst du bei Schritt 3.",
   "hoyo.s1": "Lesezeichen kopieren",

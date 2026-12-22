@@ -69,6 +69,10 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - Overlays hide automatically when you alt-tab away from the game.
 - **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
+## Support the app
+
+The app is free, with no ads and nothing locked. If it helped you, you can [leave a tip on Ko-fi](https://ko-fi.com/bu9abidev). A tip unlocks nothing: everyone gets the same app.
+
 ## Status
 
 Prototype. Tracking works on real game screenshots (8/8 found). Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
