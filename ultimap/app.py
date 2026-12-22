@@ -47,6 +47,7 @@ HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own ke
 CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> the options that may draw over the game in it. "safe" (the default) draws nothing there.
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "popout")}
+SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
@@ -552,6 +553,9 @@ class Bridge(QObject):
     @Slot()
     def resetHotkeys(self): self.w.use_hotkeys(dict(hotkeys.DEFAULTS))
 
+    @Slot()
+    def resetSizes(self): self.w.reset_sizes()
+
     @Slot(bool)
     def recordKey(self, on): self.w.record_key(on)
 
@@ -643,16 +647,12 @@ class BadgeSlot(QWidget):
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(2)
         self.icon = QLabel()
-        self.icon.setFixedSize(self.SIZE, self.SIZE)
         self.icon.setAlignment(Qt.AlignCenter)
         self.key = QLabel()  # plus "▼ B1" when the marker is underground
         self.key.setAlignment(Qt.AlignCenter)
-        self.key.setStyleSheet(self.BOX + "font: 600 12px 'Segoe UI'; padding: 1px 6px;")
         self.photo = QLabel()
-        self.photo.setFixedSize(*self.PHOTO)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet(self.BOX + "font: 12px 'Segoe UI'; padding: 4px 8px;")
         for w in (self.icon, self.key, self.photo, self.hint):
             self.lay.addWidget(w)
         self.fade = QGraphicsOpacityEffect(self)
@@ -662,6 +662,7 @@ class BadgeSlot(QWidget):
         self.anim.setDuration(self.BLINK_MS)
         for t, v in self.BLINK:
             self.anim.setKeyValueAt(t, v)
+        self.set_sizes(100, 100)
         self.clear()
 
     @property
@@ -701,10 +702,20 @@ class BadgeSlot(QWidget):
         self.fade.setEnabled(True)
         self.anim.start()
 
+    def set_sizes(self, badge: int, photo: int):
+        """In % of the original: the icon with its key, and the photo with its hint."""
+        self.side = self.SIZE * badge // 100
+        self.photo_wh = [v * photo // 100 for v in self.PHOTO]
+        self.icon.setFixedSize(self.side, self.side)
+        self.key.setMinimumWidth(self.side)  # centred under the icon, whichever side the badge lines up on
+        self.key.setStyleSheet(self.BOX + f"font: 600 {max(10, 12 * badge // 100)}px 'Segoe UI'; padding: 1px 6px;")
+        self.photo.setFixedSize(*self.photo_wh)
+        self.hint.setStyleSheet(self.BOX + f"font: {max(10, 12 * photo // 100)}px 'Segoe UI'; padding: 4px 8px;")
+
     def set_info(self, info: dict):
         pm = QPixmap(info["img"]) if info.get("img") else QPixmap()
         if not pm.isNull():  # crop to fill, then round the corners
-            w, h = self.PHOTO
+            w, h = self.photo_wh
             pm = pm.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
             pm = pm.copy((pm.width() - w) // 2, (pm.height() - h) // 2, w, h)
             out = QPixmap(w, h)
@@ -720,13 +731,13 @@ class BadgeSlot(QWidget):
         self.photo.setVisible(not pm.isNull())
         self.hint.setText(info.get("content") or "")
         # wrapped labels don't report their height to the layout: size it ourselves, ≤ photo width
-        w = min(self.PHOTO[0], self.hint.sizeHint().width())
+        w = min(self.photo_wh[0], self.hint.sizeHint().width())
         self.hint.setFixedSize(w, self.hint.heightForWidth(w))
         self.hint.setVisible(bool(info.get("content")))
 
     def _style(self, border: str):
         self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
-                                f"border-radius: {self.SIZE // 2}px;")
+                                f"border-radius: {self.side // 2}px;")
 
 
 class ClaimBadge(QWidget):
@@ -747,6 +758,12 @@ class ClaimBadge(QWidget):
             s.anim.finished.connect(lambda s=s: self._left(s))
         self._icons: dict[str, QPixmap] = {}
         self._at = (None, None)  # spot, game rect of the last show, to re-place when the size changes
+
+    def set_sizes(self, badge: int, photo: int):
+        for s in self.slots:
+            s.set_sizes(badge, photo)
+        self._icons.clear()  # scaled for the old size
+        self.forget()  # photos are drawn again at this size
 
     def forget(self):
         """Treat what's near as new: its photo is fetched again, or stays away if it was switched off."""
@@ -795,7 +812,8 @@ class ClaimBadge(QWidget):
         path = marker.get("icon")
         if path not in self._icons:
             pm = QPixmap(str(map_dir() / path)) if path else QPixmap()
-            self._icons[path] = pm.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
+            side = self.slots[0].side * 5 // 8
+            self._icons[path] = pm.scaled(side, side, Qt.KeepAspectRatio, Qt.SmoothTransformation) if not pm.isNull() else pm
         return self._icons[path]
 
     def _place(self):
@@ -822,13 +840,18 @@ class ClaimBadge(QWidget):
             g = screen.geometry()
             gx, gy, gw, gh = g.x(), g.y(), g.width(), g.height()
         anchor, x, y = _anchor(spot)
-        s, half = gh / 1080, BadgeSlot.SIZE / 2
+        s, half = gh / 1080, self.slots[0].side / 2
         # photos and a second marker grow away from the anchored edge, so they never cover the minimap
         left = {"left": x * s - half, "center": gw / 2 + (x - 960) * s - self.width() / 2,
                 "right": gw - (1920 - x) * s + half - self.width()}[anchor]
         # keep the whole badge (photo and hint included) on the game screen
         left = min(max(gx + left, gx), gx + gw - self.width())
         top = min(max(gy + y * s - half, gy), gy + gh - self.height())
+        mx, my, mw, mh = (v * s for v in MINIMAP_RECT_1080P)  # and off the game's minimap, which tracking reads
+        if y * s < my + mh:
+            left = max(left, gx + mx + mw + 8)
+        else:
+            top = max(top, gy + my + mh + 8)
         return int(left), int(top)
 
 
@@ -891,9 +914,10 @@ class MinimapOverlay(QWidget):
         self.items: list[tuple[dict, float, float]] = []  # marker, dx, dy in map px from the player
         self.scale = 0.83  # map px per minimap screen px (physical); updated from every fix
         self.near_id = None
+        self.pct = 100  # icon size
         self._icons = {}
 
-    def update_view(self, items, scale, near_id, game_rect):
+    def update_view(self, items, scale, near_id, game_rect, pct=100):
         screen = QGuiApplication.primaryScreen()
         self.dpr = screen.devicePixelRatio()
         if game_rect:
@@ -904,7 +928,7 @@ class MinimapOverlay(QWidget):
         s = gh / 1080
         x, y, w, h = MINIMAP_RECT_1080P
         self.setGeometry(*(int(v / self.dpr) for v in (gx + x * s, gy + y * s, w * s, h * s)))
-        self.items, self.scale, self.near_id = items, scale, near_id
+        self.items, self.scale, self.near_id, self.pct = items, scale, near_id, pct
         self.show()
         self.update()
 
@@ -916,7 +940,7 @@ class MinimapOverlay(QWidget):
         r = size * 0.46  # visible map circle inside the minimap frame
         clip = QPainterPath()
         clip.addEllipse(c, r, r)
-        ico = max(14, int(size * 0.09))
+        ico = max(14, int(size * 0.09)) * self.pct // 100
         arrows = 0
         for m, dx, dy in self.items:  # nearest first
             # map px -> minimap physical px -> our logical px
@@ -940,6 +964,7 @@ class PopoutMap(QWidget):
 
     Drawn from the map's own tiles. Drag to move, drag the lower right corner to resize, scroll to zoom."""
     ZOOMS = (0.5, 0.7, 1.0, 1.4, 2.0)  # map px per screen px
+    SIZE = (280, 280)
     BG = QColor(15, 15, 35)  # the colour the tiles are padded with, so the map's edge blends in
     closed = Signal()
 
@@ -956,7 +981,7 @@ class PopoutMap(QWidget):
         geo = settings.value("popoutGeometry")
         if not (geo and self.restoreGeometry(geo)):
             g = QGuiApplication.primaryScreen().availableGeometry()
-            self.setGeometry(g.right() - 280 - 24, g.top() + 96, 280, 280)
+            self.setGeometry(g.right() - self.SIZE[0] - 24, g.top() + 96, *self.SIZE)
         self.at: tuple[float, float] | None = None  # player in map px; None: show the hint
         self.hd: float | None = None
         self.items: list[tuple[dict, float, float]] = []  # same as the overlay's: marker, dx, dy
@@ -1218,6 +1243,7 @@ class MainWindow(QMainWindow):
                      "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
+                     **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c) for c in CATS}}
         self.scale = 0.83
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
@@ -1242,6 +1268,9 @@ class MainWindow(QMainWindow):
         self.asked: set[str] = set()  # markers whose photo and hint the page has asked for and still shows
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
+        self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
+        self.flash = QTimer(self, singleShot=True)  # running: overlays show for a moment while you're in the panel, see set_option
+        self.flash.timeout.connect(lambda: self.update_nearby() if self.pos else self.badge.hide())
         self.overlay = MinimapOverlay()
         self.popout = PopoutMap(self.settings)
         self.popout.closed.connect(lambda: self.set_option("popout", "false"))
@@ -1877,12 +1906,13 @@ class MainWindow(QMainWindow):
             self.info.want(mid)
         self.asked = want
         rect = self.title and window_rect(self.title)
-        in_game = not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        if self.shows("explore") and in_game:
+        in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
+        flash = self.flash.isActive() and not self.close  # a sample badge is up
+        if self.shows("explore") and in_game and not flash:
             new = self.badge.show_markers(self.close, self.opts["spot"], rect)
             for mid in new if self.shows("gamePhoto") else ():
                 self.info.want(mid)
-        else:
+        elif not flash:
             self.badge.hide()
         near_id = ids[0] if ids else None
         on_minimap = self.shows("overlay") and self.worker and in_game
@@ -1898,7 +1928,7 @@ class MainWindow(QMainWindow):
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
                          for k, s in enumerate(ahead)] + [i for i in items if i[0]["id"] not in ids]
         if on_minimap:
-            self.overlay.update_view(items, self.scale, near_id, rect)
+            self.overlay.update_view(items, self.scale, near_id, rect, self.opts["iconSize"])
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
@@ -2036,7 +2066,7 @@ class MainWindow(QMainWindow):
     def set_option(self, key, value):
         if key == "mode" and value not in MODES:
             return
-        self.opts[key] = int(value) if key == "radius" else value if key in ("mode", "spot", "rarity", "diff") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "spot", "rarity", "diff") else value == "true"
         self.settings.setValue(key, value)
         self.js("setOpts", self.opts)
         if key == "autoCollect":
@@ -2045,15 +2075,26 @@ class MainWindow(QMainWindow):
             self.auto_ok = True
         if key in ("gamePhoto", "mode"):
             self.badge.forget()
+        if key in ("badgeSize", "photoSize"):
+            self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
         if key in ("popout", "mode") and not self.shows("popout"):
             self.popout.hide()
         elif key in ("popout", "mode") and not self.pos:  # update_nearby() shows the map once there is a fix
             self.popout.show_hint("status.looking" if self.worker else "popout.hint")
-        if key == "spot" and self.shows("explore"):  # flash a sample badge so you can see where the new spot is
-            self.badge.show_markers([{"id": "sample", "type": "Chest", "icon": "icons/17.png"}], value, self.title and window_rect(self.title))
-            QTimer.singleShot(1500, lambda: self.update_nearby() if self.pos else self.badge.hide())
-        else:
-            self.update_nearby()
+        if key in ("spot", "badgeSize", "photoSize", "iconSize"):
+            self.flash.start(1500)
+            if key != "iconSize" and self.shows("explore"):  # a sample badge, so you can see where and how big it is
+                self.badge.show_markers([{"id": "sample", "type": "Chest", "icon": "icons/17.png"}], self.opts["spot"], self.title and window_rect(self.title))
+                photo = next((i for i in reversed(self.info.cache.values()) if i["img"]), None)
+                if photo and self.shows("gamePhoto"):
+                    self.badge.set_info("sample", photo)
+        self.update_nearby()
+
+    def reset_sizes(self):
+        for k, d in SIZES.items():
+            self.set_option(k, d)
+        self.popout.resize(*self.popout.SIZE)
+        self.settings.setValue("popoutGeometry", self.popout.saveGeometry())
 
     # ---------- claims / hotkeys ----------
     def set_claimed(self, marker_id, claimed):
