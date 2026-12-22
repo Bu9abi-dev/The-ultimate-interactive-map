@@ -1,16 +1,12 @@
-"""Routes: order spots (flowers, ores, enemies, or what's left in a region) into a short path.
+"""Routes: order spots (every one of an item, or what's left in a region) into short walks with teleports in between.
 
-Pure functions, no Qt: the app calls plan_route() with the spots of one item and where you stand, or
-region_route() with the pins you still need.
+Pure functions, no Qt: the app calls region_route() with the pins you still need, or with an item's spots.
 """
 from __future__ import annotations
 
 from math import hypot
 
 import numpy as np
-
-REACH = 1500  # map px: a route stays this close to where it starts
-
 
 def _d(a, b) -> float:
     return hypot(a["x"] - b["x"], a["y"] - b["y"])
@@ -33,16 +29,10 @@ def nearest_neighbour(points: list[dict], start: dict) -> list[dict]:
     return order
 
 
-def plan_route(points: list[dict], start: dict, max_points: int = 40, max_dist: float | None = REACH) -> list[dict]:
-    """Points ({"x", "y", ...}) ordered into an open path from start: the max_points nearest within
-    max_dist map px (so the route stays local), nearest-neighbour first, then 2-opt until no swap helps.
-    Nothing within max_dist: the route starts at the closest spot instead (teleport there).
-    Each point is visited once; ties break by input order, so the same input gives the same route."""
-    if points and max_dist is not None and _d(start, first := min(points, key=lambda p: _d(start, p))) > max_dist:
-        start = first
-    near = sorted(range(len(points)), key=lambda i: (_d(start, points[i]), i))
-    near = [i for i in near if max_dist is None or _d(start, points[i]) <= max_dist][:max_points]
-    path = [start] + nearest_neighbour([points[i] for i in near], start)
+def plan_route(points: list[dict], start: dict) -> list[dict]:
+    """Points ({"x", "y", ...}) ordered into an open path from start: nearest-neighbour first, then 2-opt until no swap
+    helps. Each point is visited once; ties break by input order, so the same input gives the same route."""
+    path = [start] + nearest_neighbour(points, start)
     improved, rounds = True, 0
     while improved and rounds < 50:  # 2-opt on an open path with a fixed start: reverse path[i..j]
         improved, rounds = False, rounds + 1
@@ -66,10 +56,18 @@ def teleport_to(pin: dict) -> dict:
     return {**pin["way"], "waypoint": True, "place": pin.get("place", "")}
 
 
-def region_route(left: list[dict], waypoints: list[dict], start: dict | None = None) -> list[dict]:
+def located(spots: list[dict], pins: list[dict]) -> list[dict]:
+    """Item spots with their nation ("area") and "place", from the pin closest to each (the item lists don't have them)."""
+    xy = np.array([(m["x"], m["y"]) for m in pins], np.float64)
+    near = [pins[int(np.hypot(*(xy - (s["x"], s["y"])).T).argmin())] if pins else {} for s in spots]
+    return [{**s, "area": m.get("area", ""), "place": m.get("region") or m.get("area", "")} for s, m in zip(spots, near)]
+
+
+def region_route(left: list[dict], waypoints: list[dict], start: dict | None = None, best_first: bool = False) -> list[dict]:
     """Every pin to get (a region's, a nation's...) in an order with little walking, from start (you). Where teleporting
     beats walking on, there's a stop {"waypoint": True} first. Pins get "way": the waypoint nearest to them (none when
-    the waypoints are unknown: then it's one long walk)."""
+    the waypoints are unknown: then it's one long walk). best_first: the walks with the most pins for the time come first,
+    for when you'll stop once you have enough."""
     if not left:
         return []
     if not waypoints:
@@ -97,10 +95,12 @@ def region_route(left: list[dict], waypoints: list[dict], start: dict | None = N
     mine = walk.get(-1, [-1])[1:]
     walks = [w for w in {id(w): w for w in walk.values()}.values() if w[0] >= 0]
     walks = [shorter([pins[i] for i in w], pins[w[0]]["way"]) for w in walks]
+    if best_first:
+        walks.sort(key=lambda w: (TELEPORT + path_length(w, w[0]["way"])) / len(w))
     order, here = shorter([pins[i] for i in mine], start), start or left[0]
     while walks:  # then the walk whose waypoint is closest to where the last one ended
         here = order[-1] if order else here
-        walks.remove(w := min(walks, key=lambda w: _d(here, w[0]["way"])))
+        walks.remove(w := walks[0] if best_first else min(walks, key=lambda w: _d(here, w[0]["way"])))
         order += w
     out, here = [], start
     for p in order:
@@ -115,7 +115,7 @@ def shorter(walk: list[dict], begin: dict | None) -> list[dict]:
     """The walk as it is or replanned from begin, whichever is shorter."""
     if len(walk) > 150:  # shortcut: replanning takes seconds beyond this, so a very long walk stays as it was joined
         return nearest_neighbour(walk, begin) if "way" not in walk[0] else walk
-    return min(walk, plan_route(walk, begin, max_points=len(walk), max_dist=None), key=lambda w: path_length(w, begin))
+    return min(walk, plan_route(walk, begin), key=lambda w: path_length(w, begin))
 
 
 def next_stop(stops: list[dict], left, at: dict | None = None, now: int = 0) -> tuple[int, bool]:

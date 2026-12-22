@@ -79,8 +79,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
   }
   panel.append(tabs); show("near"); setSize("half");
   panel.addEventListener("click", e => {  // these show something on the map: make room for it
-    if (e.target.closest("#guideGo")) setSize("small");
-    else if (body.classList.contains("tall") && e.target.closest(".go, #routeGo")) setSize("half");
+    if (e.target.closest("#guideGo, #routeGo")) setSize("small");
+    else if (body.classList.contains("tall") && e.target.closest(".go")) setSize("half");
   });
 
   if (document.fullscreenEnabled) {  // not on iPhones: there it takes the home screen, see HEAD in phone.py

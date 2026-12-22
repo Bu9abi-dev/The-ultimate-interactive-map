@@ -37,7 +37,7 @@ PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone"
            "importFailed", "showNews", "showSetup", "startTour")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
-         "setOption": (str, str), "setCharacter": (str,), "showRoute": (int, float, float), "startGuide": (str,),
+         "setOption": (str, str), "setCharacter": (str,), "farmItem": (int, str), "skipStop": (), "startGuide": (str,),
          "clearRoute": (), "findMe": (), "relocate": (float, float)}
 MARKER_CALLS = ("toggleClaim", "claim", "setSkipped", "pointInfo")  # their first argument must be a pin on this map
 OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "floors", "rarity", "diff", "items")

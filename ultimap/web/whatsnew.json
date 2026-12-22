@@ -63,5 +63,10 @@
     "en": ["Pick what's on the map", "It starts with chests, oculi and puzzles. Everything else is off until you switch it on: enemies, flowers, ores and more are under Show, each with its picture."],
     "ar": ["اختر ما يظهر على الخريطة", "تبدأ الخريطة بالصناديق وOculi والألغاز. وكل ما عدا ذلك مخفي حتى تختاره: الأعداء والأزهار والخامات وغيرها تحت «إظهار»، ولكل منها صورته."],
     "de": ["Du bestimmst, was die Karte zeigt", "Am Anfang sind es Truhen, Oculi und Rätsel. Alles andere ist aus, bis du es einschaltest: Gegner, Blumen, Erze und mehr sind unter „Anzeigen“, jeweils mit Bild."]
+  },
+  {
+    "en": ["Farming routes for any item", "Under Farm an item, pick crystal cores, a flower, an ore or an enemy, and a nation. It leads you like the guided route, the places with the most first."],
+    "ar": ["مسارات تجميع لأي عنصر", "ضمن «تجميع عنصر» اختر Crystal Core أو زهرة أو خامة أو عدوًا، ثم اختر الأمة. يقودك كالمسار الموجَّه، والأماكن الأغنى أولًا."],
+    "de": ["Farm-Routen für jeden Gegenstand", "Unter „Gegenstand farmen“ wählst du Kristallkerne, eine Blume, ein Erz oder einen Gegner und die Nation. Es führt dich wie die geführte Route, die ergiebigsten Orte zuerst."]
   }
 ]
