@@ -133,6 +133,8 @@
   "setup.step": "Step {i} of {n}",
   "msg.waitDownload": "Wait for the map download to finish",
   "msg.switched": "Switched to {map}",
+  "msg.hdStart": "Downloading sharper map art in the background…",
+  "msg.hdReady": "Sharper map art is ready",
   "msg.recovered": "Recovered {n} claims from your backup folder",
   "msg.profileExists": "There's already a profile called {name}",
   "msg.backupOn": "Claims are now backed up to that folder on every change",

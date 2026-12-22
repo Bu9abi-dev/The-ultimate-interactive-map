@@ -275,6 +275,31 @@ class RouteData(QObject):
             self.failed.emit(str(e))
 
 
+class HdArt(QObject):
+    """Full-size map art, downloaded once the map is already usable (minutes; resumes next launch if you quit)."""
+    started = Signal(int)  # map id
+    ready = Signal(int, dict)  # map id, hd.json
+
+    def __init__(self):
+        super().__init__()
+        self.busy: set[int] = set()
+
+    def load(self, map_id):
+        if map_id not in self.busy:
+            self.busy.add(map_id)
+            threading.Thread(target=self._run, args=(map_id,), daemon=True).start()
+
+    def _run(self, map_id):
+        try:
+            hd = importer.ensure_hd(str(map_dir(map_id)), map_id=map_id, started=lambda: self.started.emit(map_id))
+            if hd:
+                self.ready.emit(map_id, hd)
+        except Exception as e:  # offline, disk full...: the normal art stays, try again next launch
+            log.warning("full-size art failed: %s", e)
+        finally:
+            self.busy.discard(map_id)
+
+
 class TrackWorker(QThread):
     fix = Signal(float, float, float, int, bool, float)  # x, y, scale, inliers, is_global, heading (-1 = unknown)
     lost = Signal(bool)  # True: a far-away match is waiting to repeat before we believe it
@@ -761,6 +786,9 @@ class MainWindow(QMainWindow):
         self.badge = ClaimBadge()
         self.overlay = MinimapOverlay()
         self.info = PointInfo()
+        self.hd = HdArt()
+        self.hd.started.connect(lambda mid: mid == MAP_ID and self.js("toast", msg("msg.hdStart")))
+        self.hd.ready.connect(self.on_hd)
         self.routes = RouteData()
         self.routes.items.connect(self.on_route_items)
         self.routes.points.connect(self.on_route_points)
@@ -988,6 +1016,11 @@ class MainWindow(QMainWindow):
             meta["iconUrls"] = json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             meta["iconUrls"] = {}
+        try:
+            meta["hd"] = self.hd_art(json.loads((map_dir() / "hd.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            meta["hd"] = None
+            self.hd.load(MAP_ID)
         meta["dataUrl"] = QUrl.fromLocalFile(str(map_dir())).toString() + "/"
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
@@ -1009,6 +1042,14 @@ class MainWindow(QMainWindow):
         self.routes.load_items(MAP_ID)
         if self.route:  # page reloaded (e.g. same map re-imported): draw it again
             self.send_route()
+
+    def hd_art(self, hd):
+        return hd | {"url": QUrl.fromLocalFile(str(map_dir() / hd["dir"])).toString() + "/{z}/{x}_{y}.webp"}
+
+    def on_hd(self, map_id, hd):
+        if map_id == MAP_ID:
+            self.js("setArt", self.hd_art(hd))
+            self.js("toast", msg("msg.hdReady"))
 
     def on_icons(self, fetched):
         try:  # icons that failed to download: the page can still load them straight from HoYoLAB

@@ -133,6 +133,8 @@
   "setup.step": "Schritt {i} von {n}",
   "msg.waitDownload": "Warte, bis der Karten-Download fertig ist",
   "msg.switched": "Zu {map} gewechselt",
+  "msg.hdStart": "Schärfere Kartengrafik wird im Hintergrund geladen…",
+  "msg.hdReady": "Schärfere Kartengrafik ist bereit",
   "msg.recovered": "{n} Haken aus deinem Sicherungsordner wiederhergestellt",
   "msg.profileExists": "Es gibt bereits ein Profil namens {name}",
   "msg.backupOn": "Abgehakte werden jetzt bei jeder Änderung in diesem Ordner gesichert",

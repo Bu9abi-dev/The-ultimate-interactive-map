@@ -20,7 +20,7 @@
   /* Arabic: Segoe UI / Tahoma carry Arabic on Windows; letter-spacing would break the joined letters */
   html[lang=ar] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
   html[lang=ar] .label, html[lang=ar] .brand h1 { letter-spacing: 0; text-transform: none; }
-  #map { position: absolute; inset: 0; background: var(--bg); direction: ltr; }  /* Leaflet lays out in ltr */
+  #map { position: absolute; inset: 0; background: #10181E;  /* the art's own colour past the map's edge */ direction: ltr; }  /* Leaflet lays out in ltr */
   [dir=rtl] .leaflet-popup-content { direction: rtl; }
   button, select, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -109,7 +109,7 @@
 
   /* indexing progress */
   .loader { position: absolute; z-index: 1100; left: calc(50% + 166px); bottom: 28px; transform: translateX(-50%); width: min(440px, 50vw);
-    padding: 16px 18px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(18px);
+    padding: 16px 18px; border-radius: 16px; background: rgba(16, 18, 26, .94);
     border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.4); transition: opacity .4s, transform .4s var(--ease); }
   [dir=rtl] .loader, [dir=rtl] .toast { left: calc(50% - 166px); }  /* panel on the right */
   .loader.done { opacity: 0; transform: translateX(-50%) translateY(16px); pointer-events: none; }
@@ -124,35 +124,34 @@
   .fabs { position: absolute; z-index: 1000; right: 18px; bottom: 28px; display: flex; gap: 8px; align-items: center; }
   [dir=rtl] .fabs { right: auto; left: 18px; }
   .fab { height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer; justify-content: center;
-    display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--glass); backdrop-filter: blur(14px);
+    display: flex; align-items: center; gap: 8px; font-weight: 600; background: rgba(16, 18, 26, .92);
     border: 1px solid var(--line-hi); transition: opacity .25s, transform .25s var(--ease), border-color .15s; }
   .fab:hover { border-color: var(--gold); }
   .fab.round { padding: 0; }
   .fab[hidden] { display: none; }
   body.picking .leaflet-container, body.picking .leaflet-interactive { cursor: crosshair !important; }
   body.picking #pickSpot { border-color: var(--gold); color: var(--gold); }
-  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+  .leaflet-container.overpin { cursor: pointer; }
+  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .15s linear; }
   .pwrap .cone { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px;
     border: 9px solid transparent; border-bottom: 16px solid rgba(242,196,109,.9); border-top: 0; opacity: 0; transition: opacity .3s; }
   .pwrap.dir .cone { opacity: 1; }
   .route { animation: dash 1s linear infinite; }
   @keyframes dash { to { stroke-dashoffset: -16; } }
-  .player { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff;
-    box-shadow: 0 0 0 0 rgba(242,196,109,.6); animation: ring 1.8s infinite; }
-  .pin { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(7,8,12,.55); border: 1.5px solid rgba(255,255,255,.35); transition: opacity .3s, filter .3s, transform .2s var(--ease); }
-  .pin img { width: 24px; height: 24px; }
-  .pin .l { font-weight: 700; font-size: 12px; }
-  .pin.claimed { opacity: .35; filter: grayscale(1); }
-  /* underground / other floor: little chip on the pin's corner, in the nearby list and popup */
+  .player { position: relative; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff; }
+  .player::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: rgba(242,196,109,.6); z-index: -1;
+    animation: ring 1.8s infinite; }  /* scale and fade only: a growing box-shadow repainted the map every frame */
+  /* underground / other floor: little chip on a route stop's corner and in the nearby list (pins draw their own) */
   .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
     background: #07080C; border: 1px solid var(--gold); color: var(--gold); font: 700 9px/12px "Segoe UI", sans-serif; }
   .nearby .ug { position: static; flex: none; font-size: 10px; line-height: 14px; padding: 0 4px; }
   .popup .floor { display: block; margin: -4px 0 8px; color: var(--gold); font-size: 12px; }
   .floor-label { width: max-content !important; height: auto !important; padding: 2px 8px; border-radius: 8px; white-space: nowrap;
     background: rgba(7,8,12,.85); border: 1px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 600; pointer-events: none; }
-  .pin.near { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(242,196,109,.35); transform: scale(1.15); }
-  .leaflet-container { background: var(--bg); font: inherit; }
+  .leaflet-container { font: inherit; }
+  /* own layer per tile: Chromium then shrinks it from all its pixels, inside a shared layer it used a half-size copy (blurry).
+     Leaflet's blend mode is for fading tiles, which is off, and costs a pass each */
+  .leaflet-container img.leaflet-tile { mix-blend-mode: normal; will-change: transform; }
   .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: 16px 18px 0 0 !important; }
   .leaflet-left .leaflet-control-zoom { margin: 16px 0 0 18px !important; }
   .leaflet-control-zoom a { background: var(--glass) !important; color: var(--fg) !important; border-color: var(--line) !important;
@@ -196,7 +195,7 @@
   .tools { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; }
   .tools .link { padding: 0; font-size: 12px; }
   .toast { position: absolute; z-index: 1200; top: 18px; left: calc(50% + 166px); transform: translate(-50%, -8px); opacity: 0;
-    padding: 8px 14px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line-hi);
+    padding: 8px 14px; border-radius: 12px; background: rgba(16, 18, 26, .94); border: 1px solid var(--line-hi);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.act { display: flex; align-items: center; gap: 12px; padding-block: 4px; padding-inline: 14px 4px; pointer-events: auto; }
@@ -301,7 +300,7 @@
   .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
   .rstop.done { opacity: .35; filter: grayscale(1); }
   @keyframes pulse { 50% { opacity: .35; } }
-  @keyframes ring { 70% { box-shadow: 0 0 0 14px rgba(242,196,109,0); } 100% { box-shadow: 0 0 0 0 rgba(242,196,109,0); } }
+  @keyframes ring { 70%, 100% { transform: scale(2.4); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -579,11 +578,11 @@
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <script>
 // Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
-let map, cfg, maxZoom, bridge, player, dots, follow = true, firstFix = true, tracking = false;
-let markers = [], byId = new Map(), claimed = new Set(), pins = new Map(), nearIds = new Set();
+let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, follow = true, firstFix = true, tracking = false;
+let markers = [], byId = new Map(), claimed = new Set(), nearIds = new Set();
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
-const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show canvas dots instead
+const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
 const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA" };
@@ -652,17 +651,28 @@ function setLang(i18n) {
 
 function init(c) {
   cfg = c; maxZoom = c.maxZoom;
-  map = L.map("map", { crs: L.CRS.Simple, minZoom: 0, maxZoom: maxZoom + 1, zoomSnap: 0.25, doubleClickZoom: false,
+  map = L.map("map", { crs: L.CRS.Simple, minZoom: 0, maxZoom: maxZoom + 1, fadeAnimation: false, zoomSnap: 0.25, doubleClickZoom: false,
                        zoomControl: false, preferCanvas: true });
   placeZoom();
   const bounds = L.latLngBounds(ll(0, c.height), ll(c.width, 0));
-  L.tileLayer(c.tileUrl, { bounds, maxNativeZoom: maxZoom, noWrap: true, keepBuffer: 4 }).addTo(map);
+  setArt(c.hd);
   map.fitBounds(bounds);
   map.on("dragstart", () => setFollow(false));
-  map.on("moveend zoomend", drawPins);
   map.on("moveend zoomend", drawFloors);
   map.createPane("floorDim").style.zIndex = 380;  // under the canvas dots (overlayPane 400) and pins
   map.createPane("floorImg").style.zIndex = 390;
+  Object.assign(map.createPane("pins").style, { zIndex: 590, pointerEvents: "none" });  // under the player and route stops
+  pins = new Pins().addTo(map);
+  map.on("mousemove", e => {
+    const m = pins.at(e.layerPoint), el = map.getContainer();
+    el.classList.toggle("overpin", !!m); el.title = m ? m.type : "";
+  });
+  map.on("click", e => { const m = !picking && pins.at(e.layerPoint); if (m) openPin(m); });
+  const wheel = map.scrollWheelZoom, zoomBy = wheel._performZoom;  // following: zoom around you, not the mouse
+  wheel._performZoom = function () {
+    if (follow && map.hasLayer(player)) this._lastMousePos = map.latLngToContainerPoint(player.getLatLng());
+    zoomBy.call(this);
+  };
   map.on("popupclose", () => { popupFloor = null; drawFloors(); });
   player = L.marker(ll(0, 0), { icon: L.divIcon({ className: "", html: '<div class="pwrap"><div class="cone"></div><div class="player"></div></div>', iconSize: [44, 44] }),
                                 keyboard: false, interactive: false, zIndexOffset: 1000 });
@@ -672,54 +682,147 @@ function init(c) {
 }
 function fillSpots() { $("spot").replaceChildren(...cfg.spots.map(s => new Option(t(spotKey(s)), s))); }
 
-// ---------- markers: none on the world view, canvas dots per area, real icons (only those in view) zoomed in ----------
-function setMarkers(list, done) {
-  markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
-  if (dots) map.removeLayer(dots);
-  dots = L.layerGroup(list.map(m => L.circleMarker(ll(m.x, m.y), m.floorId  // underground: hollow ring
-    ? { radius: 3, weight: 1.5, color: CAT(m), fillColor: "#07080C", interactive: false }
-    : { radius: 3, stroke: false, fillColor: CAT(m), interactive: false })));
-  for (const p of pins.values()) map.removeLayer(p);
-  pins.clear(); styleDots(); drawPins(); updateCount();
+// ---------- map art ----------
+// Tiles come from HoYoLAB as they are (hd: every level up to full size, their grid starts hd.x0, hd.y0 map px before
+// ours) or, until those are downloaded, cut from map.png.
+const Art = L.TileLayer.extend({
+  _setView(center, zoom, ...rest) { this._zoomNow = zoom; L.TileLayer.prototype._setView.call(this, center, zoom, ...rest); },
+  _clampZoom() {  // enough tile pixels for the screen's: Leaflet's own choice stretches tiles up to 1.4x, more on scaled displays
+    const o = this.options, z = Math.ceil(this._zoomNow + Math.log2(devicePixelRatio) - .01);
+    return Math.max(o.minNativeZoom, Math.min(o.maxNativeZoom, z));
+  },
+  _shift(z) { const s = 2 ** (z - maxZoom); return L.point(this.options.x0 * s, this.options.y0 * s); },
+  _getTiledPixelBounds(center) {  // half a tile more on each side, so edges are there before you see them
+    const b = L.TileLayer.prototype._getTiledPixelBounds.call(this, center), o = this._shift(this._tileZoom);
+    return L.bounds(b.min.add(o).subtract([128, 128]), b.max.add(o).add([128, 128]));
+  },
+  _getTilePos(c) { return L.TileLayer.prototype._getTilePos.call(this, c).subtract(this._shift(c.z)); },
+  _tileCoordsToNwSe(c) {
+    const nw = c.scaleBy(this.getTileSize()).subtract(this._shift(c.z));
+    return [map.unproject(nw, c.z), map.unproject(nw.add(this.getTileSize()), c.z)];
+  }
+});
+function setArt(hd) {
+  const old = art, bounds = L.latLngBounds(ll(0, cfg.height), ll(cfg.width, 0)), url = hd ? hd.url : cfg.tileUrl;
+  const o = { bounds, noWrap: true, x0: hd ? hd.x0 : 0, y0: hd ? hd.y0 : 0, minNativeZoom: hd ? hd.minZoom : 0, maxNativeZoom: hd ? hd.maxZoom : maxZoom };
+  const far = Math.max(o.minNativeZoom, maxZoom - 3);  // a coarse copy underneath: shows while sharp tiles load, and hides the hairlines between them
+  const sharp = new Art(url, { ...o, zIndex: 2 });
+  art = L.layerGroup([new Art(url, { ...o, minNativeZoom: far, maxNativeZoom: far, keepBuffer: 8 }), sharp]).addTo(map);
+  if (hd) map.setMaxZoom(hd.maxZoom + 1);
+  if (old) sharp.once("load", () => old.remove());
 }
 
-function styleDots() {
-  dots.getLayers().forEach((d, i) => { const m = markers[i], o = shown(m) ? (claimed.has(m.id) ? .2 : .9) : 0; d.setStyle({ fillOpacity: o, opacity: o }); });
+// ---------- markers: none on the world view, dots per area, icons zoomed in ----------
+// All drawn on one canvas: as page elements, thousands of them made dragging and zooming stutter.
+const Pins = L.Renderer.extend({
+  options: { pane: "pins", padding: .3 },
+  list: [], hits: [], imgs: new Map(), sprites: new Map(),
+  _initContainer() { this._container = document.createElement("canvas"); this._ctx = this._container.getContext("2d"); },
+  _destroyContainer() { this._container.remove(); },
+  _updatePaths() {},
+  _update() {
+    if (map._animatingZoom && this._bounds) return;  // it scales with the map; redrawn once the zoom ends
+    L.Renderer.prototype._update.call(this);
+    const c = this._container, size = this._bounds.getSize(), r = devicePixelRatio;
+    L.DomUtil.setPosition(c, this._bounds.min);
+    c.width = size.x * r; c.height = size.y * r; c.style.width = size.x + "px"; c.style.height = size.y + "px";
+    if (r !== this._dpr) { this._dpr = r; this.sprites.clear(); }
+    this._draw();
+  },
+  redraw() { if (!this._frame) this._frame = requestAnimationFrame(() => { this._frame = 0; this._update(); }); },
+  retry() { for (const [k, v] of this.imgs) if (!v) this.imgs.delete(k); this.redraw(); },  // icons may have been downloaded since
+  _draw() {
+    this.hits = [];
+    const z = map.getZoom(), icons = z >= iconZoom();
+    if (!icons && z < dotZoom()) return;
+    const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
+    const size = Math.round(30 * Math.min(1, Math.max(.55, 2 ** ((z - maxZoom) / 2)))), late = [];  // smaller further out, where they crowd
+    const put = (m, x, y) => {
+      const done = claimed.has(m.id), near = nearIds.has(m.id), sp = icons ? this._icon(m, size, done, near) : this._dot(m);
+      g.globalAlpha = done ? (icons ? .35 : .2) : icons ? 1 : .9;
+      g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
+      if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
+      if (icons) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
+    };
+    for (const m of this.list) {
+      const x = m.x * s - o.x, y = m.y * s - o.y;
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20 || !shown(m)) continue;
+      nearIds.has(m.id) ? late.push([m, x, y]) : put(m, x, y);
+    }
+    for (const a of late) put(...a);
+  },
+  at(p) {  // marker under a layer point, topmost first
+    for (let i = this.hits.length - 1; i >= 0; i--) { const [x, y, r, m] = this.hits[i]; if (Math.hypot(p.x - x, p.y - y) <= r) return m; }
+  },
+  _sprite(key, size, paint) {  // size: css px; painted once per look, around its centre
+    let c = this.sprites.get(key);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = c.height = Math.ceil(size * this._dpr);
+      const g = c.getContext("2d"); g.scale(this._dpr, this._dpr); g.translate(size / 2, size / 2); g.imageSmoothingQuality = "high";
+      paint(g); this.sprites.set(key, c);
+    }
+    return c;
+  },
+  _dot(m) {
+    return this._sprite("dot" + CAT(m) + !!m.floorId, 9, g => {
+      g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fillStyle = m.floorId ? "#07080C" : CAT(m); g.fill();
+      if (m.floorId) { g.strokeStyle = CAT(m); g.lineWidth = 1.5; g.stroke(); }  // underground: hollow ring
+    });
+  },
+  _icon(m, size, done, near) {
+    const img = this._img(m.icon);
+    return this._sprite([m.icon, img ? "" : m.type[0], CAT(m), size, done, near].join(), 46, g => {
+      const k = size / 30 * (near ? 1.15 : 1); g.scale(k, k);
+      if (done) g.filter = "grayscale(1)";
+      if (near) { g.beginPath(); g.arc(0, 0, 16.5, 0, 7); g.strokeStyle = "rgba(242,196,109,.35)"; g.lineWidth = 3; g.stroke(); }
+      g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.fillStyle = "rgba(7,8,12,.55)"; g.fill();
+      if (img) g.drawImage(img, -12, -12, 24, 24);
+      else { g.fillStyle = "#EEF1F7"; g.font = "700 12px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(m.type[0], 0, .5); }
+      g.strokeStyle = near ? "#F2C46D" : CAT(m); g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 14.25, 0, 7); g.stroke();
+    });
+  },
+  _floorTag(short) {  // underground / other floor: chip on the icon's corner
+    let c = this.sprites.get("ug" + short);
+    if (!c) {
+      const text = "▼" + (short ? " " + short : ""), font = "700 9px 'Segoe UI', sans-serif", r = this._dpr;
+      c = document.createElement("canvas"); let g = c.getContext("2d"); g.font = font;
+      const w = Math.ceil(g.measureText(text).width) + 8;
+      c.width = w * r; c.height = 14 * r; g = c.getContext("2d"); g.scale(r, r);
+      g.beginPath(); g.roundRect(.5, .5, w - 1, 13, 6); g.fillStyle = "#07080C"; g.fill(); g.strokeStyle = g.fillStyle = "#F2C46D"; g.stroke();
+      g.font = font; g.textBaseline = "middle"; g.fillText(text, 4, 7.5);
+      this.sprites.set("ug" + short, c);
+    }
+    return c;
+  },
+  _img(path) {  // the icon once it has loaded; until then (or if it never does) the type's first letter
+    if (!path) return null;
+    if (!this.imgs.has(path)) {
+      const img = new Image(); this.imgs.set(path, null);
+      img.onload = () => { this.imgs.set(path, img); this.redraw(); };
+      img.onerror = () => { const url = remoteIcon(path); if (url && img.src !== url) img.src = url; };  // download failed: straight from HoYoLAB
+      img.src = cfg.dataUrl + path;
+    }
+    return this.imgs.get(path);
+  }
+});
+
+function setMarkers(list, done) {
+  markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
+  for (const m of list) m.cat = catOf(m);
+  pins.list = list.slice().sort((a, b) => a.y - b.y);  // lower on the map draws on top
+  pins.retry(); updateCount();
 }
 
 const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && (cfg.iconUrls || {})[id[1]]; };
 
 function setIconUrls(u) {
-  const had = Object.keys(cfg.iconUrls || {}).length; cfg.iconUrls = u;
-  if (!had && Object.keys(u).length && markers.length) { for (const p of pins.values()) map.removeLayer(p); pins.clear(); drawPins(); }
+  const had = Object.keys(cfg.iconUrls || {}).length; cfg.iconUrls = u; nearKey = "";
+  if (!had && Object.keys(u).length && markers.length) pins.retry();
 }
 
-function pinIcon(m) {
-  const el = document.createElement("div");
-  el.className = "pin" + (claimed.has(m.id) ? " claimed" : "") + (nearIds.has(m.id) ? " near" : "");
-  el.style.borderColor = CAT(m);
-  const img = new Image(); img.alt = ""; img.src = cfg.dataUrl + (m.icon || "");
-  img.onerror = () => {
-    const url = remoteIcon(m.icon);
-    if (url && img.src !== url) { img.src = url; return; }  // icon download failed: load it straight from HoYoLAB
-    const s = document.createElement("span"); s.className = "l"; s.textContent = m.type[0]; img.replaceWith(s);
-  };
-  el.append(img);
-  if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); el.append(u); }
-  return L.divIcon({ className: "", html: el, iconSize: [30, 30] });
-}
-
-function drawPins() {
-  if (!map || !markers.length) return;
-  const z = map.getZoom(), showIcons = z >= iconZoom(), showDots = !showIcons && z >= dotZoom();
-  if (showDots !== map.hasLayer(dots)) showDots ? map.addLayer(dots) : map.removeLayer(dots);
-  const view = map.getBounds().pad(0.3);
-  for (const m of markers) {
-    const want = showIcons && shown(m) && view.contains(ll(m.x, m.y)), pin = pins.get(m.id);
-    if (want && !pin) {
-      pins.set(m.id, L.marker(ll(m.x, m.y), { icon: pinIcon(m), title: m.type, keyboard: false }).bindPopup(() => popup(m)).addTo(map));
-    } else if (!want && pin) { map.removeLayer(pin); pins.delete(m.id); }
-  }
+function openPin(m) {
+  map.closePopup();  // first: closing one clears popupFloor, which popup(m) sets
+  pinPopup = L.popup().setLatLng(ll(m.x, m.y)).setContent(popup(m)).openOn(map);
 }
 
 function popup(m) {
@@ -747,8 +850,7 @@ function setPointInfo(id, info) {
   }
   for (const div of document.querySelectorAll(".popup")) {
     if (div.dataset.id !== id) continue;
-    const box = div.querySelector(".info"), pop = pins.get(id) && pins.get(id).getPopup();
-    // re-fit the open popup; pop.update() would rebuild it via popup(m) and ask for the info again
+    const box = div.querySelector(".info"), pop = pinPopup;
     const fit = () => { if (pop && pop.isOpen()) { pop._updateLayout(); pop._updatePosition(); pop._adjustPan(); } };
     box.replaceChildren();
     if (info.img) {
@@ -796,11 +898,9 @@ function drawFloors() {
   }
 }
 
-function refreshPin(id) { const p = pins.get(id); if (p) p.setIcon(pinIcon(markers[byId.get(id)])); }
-
 function setClaimed(id, isClaimed) {
   isClaimed ? claimed.add(id) : claimed.delete(id);
-  styleDots(); refreshPin(id); drawPins(); updateCount();
+  pins.redraw(); updateCount();
 }
 
 function updateCount() {
@@ -831,10 +931,17 @@ function updateRegions() {
 }
 
 // ---------- player ----------
+// Fixes come ~10 times a second and Leaflet moves in whole pixels, so stepping to each one looked jerky. Instead the dot
+// glides to the newest fix at screen rate, and while following it stays put and the map slides under it.
 let route, target, heading = null;
+const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t: 0, frame: 0, drawn: null };
 function setPlayer(x, y, hd) {
-  if (!map.hasLayer(player)) player.addTo(map);
-  player.setLatLng(ll(x, y));
+  const fresh = !map.hasLayer(player);
+  if (fresh || Math.hypot(x - cam.x, y - cam.y) > 300) {  // first fix or a teleport: be there at once
+    Object.assign(cam, { x, y, vx: 0, vy: 0, tx: x, ty: y }); player.setLatLng(ll(x, y));
+    if (fresh) player.addTo(map);
+    if (follow && !firstFix) centerOn(ll(x, y), map.getZoom(), { animate: false });
+  } else if (Math.hypot(x - cam.tx, y - cam.ty) > .6) { cam.tx = x; cam.ty = y; }  // less is matching noise: standing still stays still
   const w = player.getElement() && player.getElement().querySelector(".pwrap");
   if (w && hd >= 0) {  // smooth the arrow: shortest turn, half-way each fix
     heading = heading === null ? hd : heading + (((hd - heading + 540) % 360) - 180) * 0.5;
@@ -842,7 +949,33 @@ function setPlayer(x, y, hd) {
   }
   drawRoute(); drawRouteLine();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom, { animate: true }); }  // zoom in on you once
-  else if (follow) centerOn(ll(x, y), map.getZoom(), { animate: true, pan: { duration: 0.12, easeLinearity: 1 } });
+  if (!cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
+}
+const layerPt = (x, y) => map.project(ll(x, y), map.getZoom()).subtract(map.getPixelOrigin());  // latLngToLayerPoint, unrounded
+function glide(now) {
+  const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt);
+  cam.t = now; cam.frame = 0;
+  if (!map.hasLayer(player)) return;
+  if (map._animatingZoom || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
+  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, size.y / 2);
+  const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid);  // how far you are from the middle (after a zoom, a resize...): eases to 0
+  for (const [p, v, t] of [["x", "vx", "tx"], ["y", "vy", "ty"]]) {  // critically damped spring: no overshoot, even speed
+    const d = cam[p] - cam[t], q = cam[v] + w * d;
+    cam[p] = cam[t] + (d + q * dt) * k; cam[v] = (cam[v] - w * q * dt) * k;
+  }
+  const still = Math.hypot(cam.x - cam.tx, cam.y - cam.ty) < .03 && Math.hypot(cam.vx, cam.vy) < .1 && (!follow || Math.hypot(off.x, off.y) < .6);
+  player.setLatLng(ll(cam.x, cam.y));
+  const at = layerPt(cam.x, cam.y);
+  L.DomUtil.setPosition(player.getElement(), at);  // setLatLng rounded it
+  if (follow) {
+    let to = mid.add(off.multiplyBy(Math.exp(-dt / .12))).subtract(at);
+    if (still) to = to.multiplyBy(devicePixelRatio).round().divideBy(devicePixelRatio);  // at rest on whole pixels: sharpest
+    if (!to.equals(pane)) {
+      L.DomUtil.setPosition(map._mapPane, to); map.fire("move");
+      if (still || !cam.drawn || to.distanceTo(cam.drawn) > 100) { cam.drawn = to; map.fire("moveend"); }  // pins and lines have room to spare
+    }
+  }
+  if (!still) cam.frame = requestAnimationFrame(glide);
 }
 // The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
 // the middle of the visible part.
@@ -863,14 +996,17 @@ function drawRoute() {
   else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
 }
 
+let nearKey = "";
 function setNearby(list) {
   last.nearby = list;
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, rad, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  if (key === nearKey) return;  // sent with every fix; the list only changes now and then
+  nearKey = key;
   const first = list.length ? list[0].id : null;
   if (first !== target) $("spotCard").hidden = true;  // new nearest: wait for its photo
   if (first !== target) { target = first; drawFloors(); }
   drawRoute();
-  const old = nearIds; nearIds = new Set(list.filter(n => n.d <= cfg.opts.radius).map(n => n.id));
-  for (const id of new Set([...old, ...nearIds])) refreshPin(id);
+  nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren();
   if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("nearby.none"); ul.append(li); return; }
   for (const n of list) {
@@ -1044,7 +1180,7 @@ function setOpts(o) {
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
-  if (refilter) { styleDots(); drawPins(); }
+  if (refilter) pins.redraw();
   if (refloor) drawFloors();
 }
 function setProfiles(p) {

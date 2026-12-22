@@ -1,7 +1,7 @@
 """Download a map's art (Teyvat by default, see MAPS) and pins from the HoYoLAB interactive map into a data folder.
 
 The app runs this itself on first launch; tools/import_hoyolab.py is the command-line way.
-Writes map.png, markers.json, icons/, tiles/, floors.json + floors/ (underground layers). Your claims live elsewhere and are never touched.
+Writes map.png, markers.json, icons/, tiles/, floors.json + floors/ (underground layers); ensure_hd adds hd.json + hd-*/ after. Your claims live elsewhere and are never touched.
 The data belongs to HoYoverse: it stays on your PC (data/ is gitignored), don't redistribute it.
 
 Endpoints and tile layout were read from the HoYoLAB map page on 2026-12-21:
@@ -9,12 +9,14 @@ Endpoints and tile layout were read from the HoYoLAB map page on 2026-12-21:
 - labels:    {API}/v2/map/label/tree  top-level categories (13 Chests, 4 Special Items/oculi, 1 Waypoints, ...)
 - pins:      {API}/v3/map/point/list  only accepts top-level label ids; x_pos/y_pos are relative to `origin`
 - floors:    {API}/v2/map/point_group   list of groups, each with floors [{id, floor_name, overlay{url,l_x,l_y,r_x,r_y}, point_ids}]
-- tiles:     {TILES}/{map_id}/{map_version}/{x}_{y}_N{level}.webp, 256 px, N1 = half of total_size (finest level)
+- tiles:     {TILES}/{map_id}/{map_version}/{x}_{y}_{level}.webp, 256 px, level P0 = total_size, N1 = half of it, N2 = a quarter...
+             down to -min_zoom. map.png is stitched from N1 (closest to the minimap's scale); ensure_hd gets them all for display.
 """
 import json
 import time
 import os
 import re
+import shutil
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -31,7 +33,7 @@ TILES = "https://act-webstatic.hoyoverse.com/map_manage/map"
 # HoYoLAB map ids (from /v1/map/list) -> our names. Each has its own art, labels and pins under the same endpoints.
 MAPS = {2: "Teyvat", 7: "Enkanomiya", 9: "The Chasm: Underground Mines", 34: "Sea of Bygone Eras",
         36: "Ancient Sacred Mountain", 37: "Temple of Space", 40: "Frost Moon"}
-TILE, LEVEL = 256, 1  # N1 tiles: finest level served
+TILE, LEVEL = 256, 1  # N1 tiles: what map.png, pins and tracking use
 SCALE = 0.5 ** LEVEL
 EMPTY = (35, 15, 15)
 # act.hoyoverse.com (some icons) refuses bare clients: look like the map page in a browser
@@ -201,6 +203,62 @@ def download_floors(out: str, floors: list[dict]) -> int:
         return sum(pool.map(one, todo))
 
 
+def ensure_hd(out: str, lang: str = "en-us", map_id: int = 2, started=lambda: None) -> dict | None:
+    """The map art as HoYoLAB serves it, up to full size (twice map.png), for display only: pins and tracking keep
+    map.png's pixels. Saved as hd-<map version>/<zoom>/<x>_<y>.webp, resuming where it stopped, then described in hd.json:
+    {dir, x0, y0 (our map's corner on HoYoLAB's grid, in map px), minZoom, maxZoom}. started() is called if there is
+    anything to download. None when the art changed size since map.png was made ("Update map" brings both in line)."""
+    path = os.path.join(out, "hd.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    meta_path = os.path.join(out, "tiles", "meta.json")
+    made = os.path.getmtime(meta_path)
+    with open(meta_path, encoding="utf-8") as f:
+        meta = json.load(f)
+    info = api("/v3/map/info", map_id=map_id, app_sn="ys_obc", lang=lang)["info"]["detail_v2"]
+    x0, y0, w, h = content_box(info)
+    if (w, h) != (meta["width"], meta["height"]):
+        log.info("full-size art skipped: map is %sx%s now, ours is %sx%s", w, h, meta["width"], meta["height"])
+        return None
+    top, name = meta["maxZoom"] + LEVEL, f"hd-{info['map_version']}"
+    todo = []
+    for lv in range(1 - info["min_zoom"]):
+        d, s = os.path.join(out, name, str(top - lv)), 2 ** (LEVEL - lv)  # s: this level's px per map px
+        os.makedirs(d, exist_ok=True)
+        have = set(os.listdir(d))
+        todo += [(f"{x}_{y}_{f'N{lv}' if lv else 'P0'}", os.path.join(d, f"{x}_{y}.webp"))
+                 for y in range(int(y0 * s) // TILE, int((y0 + h) * s - 1) // TILE + 1)
+                 for x in range(int(x0 * s) // TILE, int((x0 + w) * s - 1) // TILE + 1) if f"{x}_{y}.webp" not in have]
+
+    def one(t):
+        for attempt in range(3):
+            try:
+                data = get(f"{TILES}/{map_id}/{info['map_version']}/{t[0]}.webp")
+                break
+            except OSError:
+                if attempt == 2:
+                    raise
+                time.sleep(2 ** attempt)
+        with open(t[1] + ".tmp", "wb") as f:
+            f.write(data or b"")  # empty: no such tile (open sea), don't ask again next time
+        os.replace(t[1] + ".tmp", t[1])
+
+    if todo:
+        started()
+        with ThreadPoolExecutor(16) as pool:
+            for _ in pool.map(one, todo):
+                pass
+    if os.path.getmtime(meta_path) != made:  # "Update map" ran meanwhile: start over on the new art
+        return ensure_hd(out, lang, map_id, started)
+    hd = {"dir": name, "x0": x0, "y0": y0, "minZoom": top + info["min_zoom"], "maxZoom": top}
+    _write_json(path, hd)
+    for old in os.listdir(out):
+        if old.startswith("hd-") and old != name:
+            shutil.rmtree(os.path.join(out, old), ignore_errors=True)
+    return hd
+
+
 def _write_json(path: str, data):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -344,6 +402,8 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
     cache = os.path.join(out, "map_features.npz")
     if os.path.exists(cache):
         os.remove(cache)  # map changed: tracker rebuilds its feature index on next start
+    if os.path.exists(os.path.join(out, "hd.json")):
+        os.remove(os.path.join(out, "hd.json"))  # the art may be a new version: ensure_hd checks and fetches it
     say("Cutting map tiles", 0.9)
     make_tiles(os.path.join(out, "map.png"), os.path.join(out, "tiles"))
     if floors is not None:

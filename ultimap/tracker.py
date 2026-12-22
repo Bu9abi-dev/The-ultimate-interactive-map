@@ -1,7 +1,7 @@
 """Find the player's position on the big map from a minimap crop.
 
 Two stages:
-- local: SIFT-match the minimap against a window of the map around the last known
+- local: SIFT-match the minimap against the map's features around the last known
   position (fast, used every frame once we have a fix).
 - global: match against precomputed features of the whole map (slow, used to get
   the first fix or after teleporting).
@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 MIN_INLIERS = 10
+SURE_INLIERS = 25  # fewer from the index than this: scan the map image itself too
 
 
 @dataclass
@@ -123,16 +124,23 @@ class MinimapTracker:
         x1, y1 = min(W, int(last.x) + r), min(H, int(last.y) + r)
         if x1 - x0 < 16 or y1 - y0 < 16:
             return None
-        win = self.map_gray[y0:y1, x0:x1]
         kp1, d1 = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
-        kp2, d2 = self.sift.detectAndCompute(win, None)
-        if d1 is None or d2 is None or len(kp2) < 2:
+        if d1 is None:
+            return None
+        # the index already has this area's features: finding them again every frame took over half of tracking's CPU
+        near = np.flatnonzero(((self._kp_xy >= (x0, y0)) & (self._kp_xy < (x1, y1))).all(axis=1))
+        res = self._match(kp1, d1, self._kp_xy[near], self._desc[near], mm.shape[0])
+        if not res or res[3] < SURE_INLIERS:  # the index has gaps along its tile seams
+            kp2, d2 = self.sift.detectAndCompute(self.map_gray[y0:y1, x0:x1], None)
+            xy = np.float32([(k.pt[0] + x0, k.pt[1] + y0) for k in kp2]).reshape(-1, 2)
+            res = max(res, self._match(kp1, d1, xy, d2, mm.shape[0]), key=lambda m: m[3] if m else 0)
+        return Fix(*res, False) if res else None
+
+    def _match(self, kp1, d1, xy2, d2, mm_size):
+        if d2 is None or len(d2) < 2:
             return None
         good = _ratio_matches(cv2.BFMatcher().knnMatch(d1, d2, k=2))
-        src = np.float32([kp1[m.queryIdx].pt for m in good])
-        dst = np.float32([(kp2[m.trainIdx].pt[0] + x0, kp2[m.trainIdx].pt[1] + y0) for m in good])
-        res = self._solve(src, dst, mm.shape[0])
-        return Fix(res[0], res[1], res[2], res[3], False) if res else None
+        return self._solve(np.float32([kp1[m.queryIdx].pt for m in good]), xy2[[m.trainIdx for m in good]] if good else xy2[:0], mm_size)
 
     def _global(self, mm) -> Fix | None:
         kp1, d1 = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
