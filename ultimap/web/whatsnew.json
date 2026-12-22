@@ -108,5 +108,10 @@
     "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
     "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
     "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
+  },
+  {
+    "en": ["Mark a whole nation at once", "Under Filters, Regions, pick All of Mondstadt or any other nation and press Mark 100% explored. What you already claimed stays. One Undo takes it back, and a reset can be undone now too."],
+    "ar": ["حدّد أمة كاملة دفعة واحدة", "في «التصفية» ثم «المناطق»، اختر موندشتات بالكامل أو أي أمة أخرى واضغط «تحديد كمكتملة». ما جمعته من قبل يبقى كما هو. ويكفي تراجع واحد لإلغاء ذلك، وصار بالإمكان التراجع عن إعادة التعيين أيضًا."],
+    "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."]
   }
 ]

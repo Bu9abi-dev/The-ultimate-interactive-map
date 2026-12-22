@@ -84,6 +84,8 @@
   "regions.doneHint": "Claim everything in this region (Undo reverts it)",
   "regions.reset": "Reset",
   "regions.resetHint": "Unclaim everything in this region",
+  "regions.askDone": "Claim everything still open in {name} ({n} pins)? What you already claimed stays claimed. You can undo this until you close the app or switch maps.",
+  "regions.askReset": "Unclaim everything in {name} ({n} pins)? That includes what you claimed one by one. You can undo this until you close the app or switch maps.",
   "regions.option": "{region} · {pct}% ({c}/{n})",
   "regions.elsewhere": "Elsewhere",
   "regions.other": "Other",
