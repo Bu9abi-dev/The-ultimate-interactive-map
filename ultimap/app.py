@@ -487,6 +487,8 @@ class TrackWorker(QThread):
         vis = self.gate.visible(mm)
         prev = self.tracker.last
         f = self.tracker.locate(mm, quick=vis is False)
+        if not f and vis is not False:
+            f = self.tracker.search(mm)
         if vis is False and not (f and not f.is_global and f.inliers >= self.STRONG):
             self.tracker.last = prev  # keep the last good position while the menu is up
             self.guard.pending.clear()

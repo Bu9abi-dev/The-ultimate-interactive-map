@@ -82,6 +82,37 @@ def test_underground_floor_is_found_and_told_apart(tmp_path):
     assert again.locate(fake_minimap(game, 850, 700, 0.83)).floor == 3
 
 
+def test_search_finds_you_in_a_city_and_under_pins():
+    """A city's minimap is drawn 3x closer, and pins hide much of it. What isn't on the map is never found."""
+    from ultimap.tracker import _ARROW
+
+    def minimap(m, x, y, zoom, pins):
+        mm, rng = fake_minimap(m, x, y, 0.835 / zoom), np.random.default_rng(3)
+        for a, r in zip(rng.uniform(0, 2 * np.pi, pins), rng.uniform(30, 95, pins)):
+            at = int(109 + r * np.cos(a)), int(109 + r * np.sin(a))
+            cv2.circle(mm, at, 10, (255, 255, 255), -1)
+            cv2.circle(mm, at, 8, (60, 50, 50), -1)
+        return cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20))
+
+    fine = lambda seed: cv2.resize(fake_map(seed=seed), None, fx=0.4, fy=0.4, interpolation=cv2.INTER_AREA)  # enough detail for a city
+    m = fine(1)
+    t = MinimapTracker(m)
+    for zoom, x, y, pins in [(3, 400, 300, 0), (3, 900, 600, 15), (1, 600, 480, 25), (2, 300, 700, 15)]:
+        t.reset()
+        mm = minimap(m, x, y, zoom, pins)
+        fix = next(filter(None, (t.search(mm) for _ in range(3))), None)  # one zoom per call
+        assert fix and fix.is_global and abs(fix.x - x) < 3 and abs(fix.y - y) < 3 and abs(fix.scale * zoom - 0.835) < 0.01, (zoom, fix)
+        t._rough = None  # the second look, which TeleportGuard asks for, is only at that spot
+        assert t.search(mm)
+        del t._rough
+    t.reset()
+    elsewhere, looked = minimap(fine(5), 400, 300, 3, 10), []
+    rough = t._rough
+    t._rough = lambda *a: looked.append(1) or rough(*a)
+    assert not any(t.search(elsewhere) for _ in range(13))
+    assert len(looked) == 4  # every zoom once, then after a pause
+
+
 def test_index_lookup_finds_what_a_full_scan_finds():
     t = MinimapTracker(fake_map(1500, 1100))
     assert t.map_gray.shape == (1100, 1500)
