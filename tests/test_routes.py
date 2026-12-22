@@ -35,3 +35,8 @@ def test_deterministic_and_local():
 
 def test_empty():
     assert plan_route([], {"x": 0, "y": 0}) == []
+
+
+def test_nothing_near_starts_at_the_closest_spot():
+    p = [{"x": x, "y": 0} for x in (5000, 5100, 5200, 9000)]
+    assert [q["x"] for q in plan_route(p, {"x": 0, "y": 0}, max_dist=1000)] == [5000, 5100, 5200]

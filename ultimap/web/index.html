@@ -286,7 +286,9 @@
   .search { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
   .search::placeholder { color: var(--dim); }
   .search:hover { border-color: var(--line-hi); }
-  #routeItem { height: 44px; margin-top: 8px; }
+  #routeChar, #routeItem { height: 44px; }
+  #routeChar { margin-bottom: 8px; }
+  #routeItem { margin-top: 8px; }
   .ghost.tall { min-height: 44px; }
   .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
   .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
@@ -352,6 +354,18 @@
     <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
   </section>
 
+  <section>
+    <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
+    <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
+    <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
+    <select id="routeItem" aria-labelledby="routeLabel"><option value="" data-i18n="route.loading">Items load after the map…</option></select>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost tall" id="routeGo" disabled title="Plan a short route through the nearest spots (from you, or the middle of the map view)" data-i18n="route.show" data-i18n-title="route.showHint">Show route</button>
+      <button class="ghost tall" id="routeClear" disabled data-i18n="route.clear">Clear</button>
+    </div>
+    <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="card">
     <label class="switch"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
     <label class="switch"><span data-i18n="opt.gamePhoto">Location photo in game</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
@@ -403,17 +417,6 @@
   </section>
 
   <section>
-    <p class="label" id="routeLabel" data-i18n="route.label">Farming route</p>
-    <input type="search" class="search" id="routeSearch" placeholder="Search: Cecilia, Crystal Core, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
-    <select id="routeItem" aria-labelledby="routeLabel"><option value="" data-i18n="route.loading">Items load after the map…</option></select>
-    <div class="row" style="margin-top:8px">
-      <button class="ghost tall" id="routeGo" disabled title="Plan a short route through the nearest spots (from you, or the middle of the map view)" data-i18n="route.show" data-i18n-title="route.showHint">Show route</button>
-      <button class="ghost tall" id="routeClear" disabled data-i18n="route.clear">Clear</button>
-    </div>
-    <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
-  </section>
-
-  <section>
     <p class="label" data-i18n="nearby.label">Nearby</p>
     <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
     <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">Start tracking to see what's around you.</li></ul>
@@ -422,7 +425,7 @@
   <div class="foot">
     <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last claim</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
 
@@ -481,6 +484,9 @@
 </div>
 
 <div class="fabs">
+  <button class="fab" id="charOff" hidden title="Show everything again" data-i18n-title="char.off">
+    <span id="charOffText"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
   <button class="fab round" id="pickSpot" hidden aria-label="Pick my spot on the map" title="Click where you are on the map; the app searches around there" data-i18n-aria="cap.pick" data-i18n-title="cap.pickHint">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
   </button>
@@ -527,6 +533,34 @@
       <label class="check"><input type="checkbox" id="capFrame"><span data-i18n="cap.diagFrame">Include a full screenshot (it may show your UID)</span></label>
       <p data-i18n="cap.diagNote">Saves a .zip with the log, settings and the minimap the app sees. Nothing is uploaded.</p>
       <button class="primary" id="capSave" data-i18n="cap.diag">Save diagnostics</button>
+    </footer>
+  </div>
+</div>
+
+<div class="setup about" id="hoyo" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hoyoTitle">
+    <header>
+      <h2 id="hoyoTitle" data-i18n="hoyo.title">Import from HoYoLAB</h2>
+      <button class="icon-btn" id="hoyoX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="hoyo.pitch">Bring in the points you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file.</p>
+      <section>
+        <ol class="fixes">
+          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Make a new bookmark in your browser and paste it as the URL. Name it "Ultimate Map export".</span></li>
+          <li><b data-i18n="hoyo.s2">Open the HoYoLAB map</b><span data-i18n="hoyo.s2t">Sign in there, as you normally do.</span></li>
+          <li><b data-i18n="hoyo.s3">Click the bookmark</b><span data-i18n="hoyo.s3t">It downloads ultimap-hoyolab.json.</span></li>
+          <li><b data-i18n="hoyo.s4">Pick that file here</b><span data-i18n="hoyo.s4t">Imports only add claims, they never remove any.</span></li>
+        </ol>
+      </section>
+      <p class="credit" data-i18n="hoyo.safe">The bookmark only reads your found points and saves them on your PC. You can read its code in bookmarklet.js in the source.</p>
+    </div>
+    <footer>
+      <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button>
+      <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
+      <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button>
     </footer>
   </div>
 </div>
@@ -585,9 +619,9 @@ const ll = (x, y) => map.unproject([x, y], maxZoom);
 const iconZoom = () => maxZoom - 2;  // below this, thousands of icons clutter: show dots instead
 const dotZoom = () => maxZoom - 2.5;  // whole-world view: no markers at all, zoom into an area to see them
 const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.type) ? "oculi" : "other");  // same rule as markers.category
-const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA" };
+const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA", farm: "#F472B6", foe: "#A78BFA" };
 const CAT = m => COLORS[catOf(m)];
-const shown = m => cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
+const shown = m => m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id));
 
 // ---------- language: web/i18n/<lang>.json, put in window.I18N by the app before this page runs ----------
 const I18N = Object.assign({ lang: "en", dir: "ltr", strings: {}, en: {}, langs: [["en", "English"]] }, window.I18N);
@@ -636,6 +670,7 @@ function setLang(i18n) {
   if (last.nearby) setNearby(last.nearby);
   if (last.about) setAbout(last.about);
   if (markers.length) updateCount();
+  fillCharacters();
   if (routeItems.length) fillRouteItems();
   if (routeData) setRouteNext(routeData.next);
   if (!$("setup").hidden) {  // keep the ticks while the region list is rebuilt in the new language
@@ -734,7 +769,7 @@ const Pins = L.Renderer.extend({
   _draw() {
     this.hits = [];
     const z = map.getZoom(), icons = z >= iconZoom();
-    if (!icons && z < dotZoom()) return;
+    if (!icons && !character && z < dotZoom()) return;
     const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
     const size = Math.round(30 * Math.min(1, Math.max(.55, 2 ** ((z - maxZoom) / 2)))), late = [];  // smaller further out, where they crowd
     const put = (m, x, y) => {
@@ -764,9 +799,10 @@ const Pins = L.Renderer.extend({
     return c;
   },
   _dot(m) {
-    return this._sprite("dot" + CAT(m) + !!m.floorId, 9, g => {
-      g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fillStyle = m.floorId ? "#07080C" : CAT(m); g.fill();
+    return this._sprite("dot" + CAT(m) + !!m.floorId + !!m.item, 11, g => {
+      g.beginPath(); g.arc(0, 0, m.item ? 4 : 3, 0, 7); g.fillStyle = m.floorId ? "#07080C" : CAT(m); g.fill();
       if (m.floorId) { g.strokeStyle = CAT(m); g.lineWidth = 1.5; g.stroke(); }  // underground: hollow ring
+      else if (m.item) { g.strokeStyle = "#07080C"; g.stroke(); }
     });
   },
   _icon(m, size, done, near) {
@@ -809,8 +845,12 @@ const Pins = L.Renderer.extend({
 function setMarkers(list, done) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   for (const m of list) m.cat = catOf(m);
-  pins.list = list.slice().sort((a, b) => a.y - b.y);  // lower on the map draws on top
-  pins.retry(); updateCount();
+  redrawPins(); updateCount();
+}
+function redrawPins() {
+  if (!pins) return;
+  pins.list = character ? spots : markers.slice().sort((a, b) => a.y - b.y);  // lower on the map draws on top; spots come in drawing order
+  pins.retry();
 }
 
 const remoteIcon = path => { const id = (path || "").match(/icons\/(\d+)\.png/); return id && (cfg.iconUrls || {})[id[1]]; };
@@ -833,6 +873,7 @@ function popup(m) {
   btn.textContent = t(claimed.has(m.id) ? "popup.unclaim" : "popup.claim");
   btn.addEventListener("click", () => { bridge.toggleClaim(m.id); map.closePopup(); });
   div.dataset.id = m.id; div.append(b);
+  if (m.item) return div;  // respawns: nothing to claim, no hint
   if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
   div.append(info, btn);
   popupFloor = m.floorId || null; drawFloors();  // its floor's map while the popup is open
@@ -1034,18 +1075,38 @@ function setNearby(list) {
 // ---------- farming routes: one item's nearest spots in walking order, the next stop highlighted ----------
 const ROUTE_GROUPS = ["Specialties", "Materials", "Ores", "Enemies"];
 let routeItems = [], routeData = null, routeLayer = null;
+let characters = [], character = "", spots = [];  // character: id, or "" for no filter; spots: only what they need
+const charName = () => { const c = characters.find(c => c.id === character); return c ? c.name[I18N.lang] || c.name.en : ""; };
+const charNeeds = () => (characters.find(c => c.id === character) || { needs: [] }).needs;
+function setCharacters(list, current) {
+  characters = list; character = list.some(c => c.id === current) ? current : ""; fillCharacters();
+}
+function fillCharacters() {
+  const names = characters.map(c => [c.name[I18N.lang] || c.name.en, c.id]).sort((a, b) => a[0].localeCompare(b[0]));
+  $("routeChar").replaceChildren(new Option(t("char.any"), ""), ...names.map(([n, id]) => new Option(n, id)));
+  $("routeChar").value = character;
+  $("charOff").hidden = !character; $("charOffText").textContent = t("char.active", { name: charName() });
+}
+function pickCharacter(id) {
+  character = id; $("routeSearch").value = ""; fillCharacters(); fillRouteItems();
+  bridge.setCharacter(id);  // the spots arrive via setSpots
+}
+function setSpots(list) { spots = list; redrawPins(); }
 function setRouteItems(items, current) {
   routeItems = items.slice().sort((a, b) => a.name.localeCompare(b.name)); fillRouteItems(current);
 }
 function fillRouteItems(keep) {
   const sel = $("routeItem"), q = $("routeSearch").value.trim().toLowerCase();
+  const needs = charNeeds(), mine = routeItems.filter(i => needs.includes(i.id));
   keep = String(keep || sel.value);
+  if (character && !mine.some(i => i.id == keep)) keep = String(needs.find(n => mine.some(i => i.id === n)) || "");  // their specialty first
   const groups = new Map(ROUTE_GROUPS.map(g => { const og = document.createElement("optgroup"); og.label = t("route.group." + g); return [g, og]; }));
-  for (const it of routeItems)  // imported names: Option() sets them as text
+  for (const it of character ? mine : routeItems)  // imported names: Option() sets them as text
     if (!q || it.name.toLowerCase().includes(q)) groups.get(it.group).append(new Option(`${it.name} · ${it.count}`, it.id));
   const filled = [...groups.values()].filter(g => g.children.length);
   sel.replaceChildren(...filled);
   if (!filled.length) sel.add(new Option(t(routeItems.length ? "route.noMatch" : "route.loading"), ""));
+  if (!routeData) $("routeInfo").textContent = character && routeItems.length && !mine.length ? t("char.none", { name: charName() }) : "";
   if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   $("routeGo").disabled = !sel.value;
 }
@@ -1077,7 +1138,7 @@ function setRoute(r, fit) {
     return el;
   });
   setRouteNext(r.next);
-  if (fit && !map.hasLayer(player)) {  // new route while not tracking: show all of it
+  if (fit === "far" || fit && !map.hasLayer(player)) {  // new route while not tracking, or nowhere near you: show all of it
     setFollow(false);
     const side = [panelW() + 32, 32], edge = [32, 32];
     map.fitBounds(L.latLngBounds(r.stops.map(s => ll(s.x, s.y))), { paddingTopLeft: rtl() ? edge : side, paddingBottomRight: rtl() ? side : edge });
@@ -1297,9 +1358,9 @@ $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = !$("about").hidden ? $("about") : !$("setup").hidden ? $("setup") : !$("cap").hidden ? $("cap") : null;
+  const dlg = ["hoyo", "about", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); dlg === $("about") ? closeAbout() : dlg === $("cap") ? closeCap() : closeSetup(); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ hoyo: closeHoyo, about: closeAbout, cap: closeCap })[dlg.id]?.() ?? closeSetup(); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -1319,6 +1380,15 @@ $("aboutBtn").addEventListener("click", openAbout);
 $("aboutX").addEventListener("click", closeAbout);
 $("aboutClose").addEventListener("click", closeAbout);
 $("about").addEventListener("click", e => { if (e.target === $("about")) closeAbout(); });
+// Import from HoYoLAB (bookmarklet, no sign-in to this app)
+let hoyoFrom = null;
+function openHoyo() { hoyoFrom = document.activeElement; $("hoyo").hidden = false; $("hoyoCopy").focus(); }
+function closeHoyo() { $("hoyo").hidden = true; if (hoyoFrom && hoyoFrom.focus) hoyoFrom.focus(); }
+$("hoyoBtn").addEventListener("click", openHoyo);
+$("hoyoX").addEventListener("click", closeHoyo);
+$("hoyo").addEventListener("click", e => { if (e.target === $("hoyo")) closeHoyo(); });
+$("hoyoCopy").addEventListener("click", () => bridge.copyBookmarklet());
+$("hoyoPick").addEventListener("click", () => { closeHoyo(); bridge.importHoyolab(); });
 for (const b of document.querySelectorAll("[data-link]")) b.addEventListener("click", () => bridge.openLink(b.dataset.link));
 $("adminRestart").addEventListener("click", () => bridge.restartAsAdmin());
 $("adminHide").addEventListener("click", () => { $("adminNotice").hidden = true; if (last.about) last.about.adminNotice = false; bridge.hideAdminNotice(); });
@@ -1351,6 +1421,8 @@ for (const el of document.querySelectorAll("[data-cat]"))
 $("undo").addEventListener("click", () => bridge.undo());
 $("regDone").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, true));
 $("regReset").addEventListener("click", () => $("region").value && bridge.markRegion($("region").value, false));
+$("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
+$("charOff").addEventListener("click", () => { pickCharacter(""); $("routeChar").focus(); });
 $("routeSearch").addEventListener("input", () => fillRouteItems());
 $("routeItem").addEventListener("change", () => { $("routeGo").disabled = !$("routeItem").value; });
 $("routeGo").addEventListener("click", () => {

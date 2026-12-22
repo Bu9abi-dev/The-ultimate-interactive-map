@@ -27,10 +27,13 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Filters**: show or hide chests, oculi and everything else, and hide what you've already claimed.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- **Import from HoYoLAB** without signing in to this app: a bookmark ([`ultimap/web/bookmarklet.js`](ultimap/web/bookmarklet.js)) runs on the HoYoLAB map page in your own browser, saves the points you marked as found there to `ultimap-hoyolab.json`, and the app adds them as claims. Importing never removes a claim.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
+- **Farming routes**: pick a local specialty, material, ore or enemy and get a walking route through its nearest spots, on the map and on the in-game minimap. None near you? The route starts at the closest ones, so you can teleport there.
+- **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
 - Overlays hide automatically when you alt-tab away from the game.
@@ -103,11 +106,13 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 - `hd.json` and `hd-<version>/`: HoYoLAB's own tiles up to full size, for display only (`ensure_hd` in `ultimap/importer.py`). Tracking and pins use `map.png`.
 - `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
 
+Which items each character needs is in `ultimap/web/characters.json`, built from [genshin-db](https://github.com/theBowja/genshin-db) (MIT). After a game update with new characters, run `python tools\make_characters.py` to rebuild it.
+
 ## How tracking works
 
 `ultimap/tracker.py`: crop the minimap (1080p rect `59,15,218,218`, scaled by window height), mask out the player arrow, then SIFT-match it:
 
-- **Local**: against a window of the map around your last position. Used every frame.
+- **Local**: against the indexed features around your last position (and the map image itself when those match poorly). Used every frame.
 - **Global**: against precomputed features of the whole map. Used for the first fix and after teleports.
 
 RANSAC fits a similarity transform; the minimap centre mapped through it is your position.
