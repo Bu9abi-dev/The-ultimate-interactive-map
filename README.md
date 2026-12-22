@@ -35,6 +35,7 @@ The app watches the game's minimap, works out where you are on the world map, zo
 - **Farming routes**: pick a local specialty, material, ore or enemy and get a walking route through its nearest spots, on the map and on the in-game minimap. None near you? The route starts at the closest ones, so you can teleport there.
 - **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
+- **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
 - Overlays hide automatically when you alt-tab away from the game.
 - **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
@@ -102,6 +103,7 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 - `map.png`: the world map image. It must be the same art style as the minimap (the in-game map art), since tracking matches the two.
 - `markers.json`: `[{"id": "...", "type": "Common Chest", "x": 1234.5, "y": 678.9, "note": "optional"}]`, with x/y in `map.png` pixels.
 - Your claims are saved on your PC in `%APPDATA%\UltimateMap\claimed.json`, so re-cloning or re-importing never loses them.
+- `hd.json` and `hd-<version>/`: HoYoLAB's own tiles up to full size, for display only (`ensure_hd` in `ultimap/importer.py`). Tracking and pins use `map.png`.
 - `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
 
 Which items each character needs is in `ultimap/web/characters.json`, built from [genshin-db](https://github.com/theBowja/genshin-db) (MIT). After a game update with new characters, run `python tools\make_characters.py` to rebuild it.
@@ -110,7 +112,7 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 `ultimap/tracker.py`: crop the minimap (1080p rect `59,15,218,218`, scaled by window height), mask out the player arrow, then SIFT-match it:
 
-- **Local**: against a window of the map around your last position. Used every frame.
+- **Local**: against the indexed features around your last position (and the map image itself when those match poorly). Used every frame.
 - **Global**: against precomputed features of the whole map. Used for the first fix and after teleports.
 
 RANSAC fits a similarity transform; the minimap centre mapped through it is your position.

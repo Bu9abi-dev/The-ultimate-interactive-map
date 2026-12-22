@@ -112,3 +112,47 @@ def test_ensure_floors_tags_markers_and_writes_floors(monkeypatch, tmp_path):
     seen.clear()
     assert importer.ensure_floors(str(tmp_path)) == 0
     assert seen == ["https://x/373.png"]
+
+
+def test_ensure_hd_downloads_every_level_once(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    x0, y0, w, h = content_box(INFO)
+    (tmp_path / "tiles").mkdir()
+    (tmp_path / "tiles" / "meta.json").write_text(json.dumps({"width": w, "height": h, "maxZoom": 2}))
+    (tmp_path / "hd-old").mkdir()
+    seen, down = [], [True]
+
+    def fake_get(url):
+        seen.append(url)
+        if "map/info" in url:
+            return json.dumps({"retcode": 0, "data": {"info": {"detail_v2": {**INFO, "map_version": "v1", "min_zoom": -2}}}}).encode()
+        if url.endswith("/5_3_P0.webp") and down[0]:
+            raise OSError("connection lost")
+        return None if url.endswith("/3_2_P0.webp") else b"tile"  # one tile of open sea doesn't exist
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    monkeypatch.setattr(importer.time, "sleep", lambda s: None)
+    try:
+        importer.ensure_hd(str(tmp_path))
+        raise AssertionError("should have failed")
+    except OSError:
+        assert not (tmp_path / "hd.json").exists()  # not finished: the app keeps the normal tiles
+
+    down[0] = False
+    seen.clear()
+    hd = importer.ensure_hd(str(tmp_path))
+    assert hd == {"dir": "hd-v1", "x0": x0, "y0": y0, "minZoom": 1, "maxZoom": 3}
+    d = tmp_path / "hd-v1"
+    # full size covers px 700..2700 x 300..1900 -> tiles 2..10 x 1..7; half size 1..5 x 0..3; quarter 0..2 x 0..1
+    assert [len(list((d / z).glob("*.webp"))) for z in ("3", "2", "1")] == [9 * 7, 5 * 4, 3 * 2]
+    assert not list(d.rglob("*.tmp")) and (d / "3" / "5_3.webp").read_bytes() == b"tile"
+    assert not any("/2_1_P0" in u for u in seen)  # resumed, not started over
+    assert not (tmp_path / "hd-old").exists()
+
+    seen.clear()
+    assert importer.ensure_hd(str(tmp_path)) == hd and not seen  # next launch: nothing to fetch
+
+    (tmp_path / "hd.json").unlink()
+    (tmp_path / "tiles" / "meta.json").write_text(json.dumps({"width": w - 1, "height": h, "maxZoom": 2}))
+    assert importer.ensure_hd(str(tmp_path)) is None  # HoYoLAB's map grew since ours was made: pins would be off
