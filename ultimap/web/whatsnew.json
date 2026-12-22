@@ -33,5 +33,30 @@
     "en": ["What's next to you, on your phone too", "Its photo and instructions open under the map on the phone, with a Claim button for each thing in reach."],
     "ar": ["ما بجانبك يظهر على هاتفك أيضًا", "تظهر صورته وتعليماته تحت الخريطة على الهاتف، مع زر «تحديد كمُجمَّع» لكل عنصر في متناولك."],
     "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."]
+  },
+  {
+    "en": ["Import from HoYoLAB, made simple", "No bookmark and no file any more: open your list, copy it, import it. You see what it adds first, and you can take it out again."],
+    "ar": ["استيراد أسهل من HoYoLAB", "لا إشارة مرجعية ولا ملفات بعد الآن: افتح قائمتك وانسخها ثم استوردها. ترى أولًا ما سيُضاف، ويمكنك إزالته لاحقًا."],
+    "de": ["Import aus HoYoLAB, jetzt einfach", "Kein Lesezeichen und keine Datei mehr: Liste öffnen, kopieren, importieren. Du siehst vorher, was dazukommt, und kannst es wieder entfernen."]
+  },
+  {
+    "en": ["Settings in one place", "Language, overlay mode, sizes, hotkeys and profiles are in the new Settings tab at the top of the panel. The language picker is next to the globe."],
+    "ar": ["الإعدادات في مكان واحد", "اللغة ووضع العرض فوق اللعبة والأحجام والاختصارات والملفات الشخصية موجودة الآن في تبويب «الإعدادات» أعلى اللوحة. ولتغيير اللغة، ابحث عن رمز الكرة الأرضية."],
+    "de": ["Einstellungen an einem Ort", "Sprache, Overlay-Modus, Größen, Tastenkürzel und Profile findest du jetzt oben im Panel unter „Einstellungen“. Die Sprachauswahl ist neben der Weltkugel."]
+  },
+  {
+    "en": ["Arabic from left to right", "With the app in Arabic, a switch in Settings keeps the panel and buttons where they are in English."],
+    "ar": ["العربية بترتيب من اليسار إلى اليمين", "عند استخدام التطبيق بالعربية، يمكنك من «الإعدادات» إبقاء اللوحة والأزرار في أماكنها كما في الواجهة الإنجليزية."],
+    "de": ["Arabisch von links nach rechts", "Ist die App auf Arabisch, lässt ein Schalter in den Einstellungen Panel und Knöpfe dort, wo sie auf Deutsch sind."]
+  },
+  {
+    "en": ["A tour of the app", "It points at each part and says how to use it. It starts by itself once; to see it again, press Show me around at the bottom of the panel."],
+    "ar": ["جولة في التطبيق", "تشير إلى كل جزء وتشرح طريقة استخدامه. تبدأ تلقائيًا مرة واحدة، ولمشاهدتها مجددًا اضغط «جولة في التطبيق» أسفل اللوحة."],
+    "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."]
+  },
+  {
+    "en": ["A better map on your phone", "Nearby, Routes and Filters are tabs now. Drag the sheet up for more list or down for more map, and tap any pin to see its photo large."],
+    "ar": ["خريطة أفضل على هاتفك", "أصبحت «بالقرب منك» و«المسارات» و«التصفية» علامات تبويب. اسحب اللوحة للأعلى لقائمة أكبر أو للأسفل لخريطة أكبر، والمس أي علامة لترى صورتها كبيرة."],
+    "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
   }
 ]

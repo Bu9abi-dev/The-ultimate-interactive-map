@@ -1,86 +1,152 @@
-/* index.html on a phone (see phone.js): map on top, panel below; side by side in landscape */
-:root { --sheet: 42dvh; }
-body.small { --sheet: 152px; }
+/* index.html on a phone (see phone.js): map on top, a sheet with tabs below it; side by side in landscape */
+:root { --sheet: 44dvh; --row: 60px; --tabs: calc(56px + env(safe-area-inset-bottom)); --solid: #0E1018; }
+body.small { --sheet: calc(var(--row) + var(--tabs)); }
 html, body { height: 100dvh; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body { font-size: 16px; -webkit-tap-highlight-color: transparent; }
 button, select, label { touch-action: manipulation; }
-#map { inset: 0 0 calc(var(--sheet) - 20px) 0; }  /* runs on under the panel's round corners */
+#map { inset: 0 0 calc(var(--sheet) - 20px) 0; }  /* runs on under the sheet's round corners */
+:is(.half, .tall) #map { transition: bottom 0s .25s; }  /* gets smaller once the sheet covers it */
 
-.panel { inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 12px; gap: 16px;
+.panel { inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 0 12px; gap: 16px; background: var(--solid); transition: height .25s var(--ease);
   border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.35); overscroll-behavior: contain; }
-.panel > :not([data-phone]), .panel-grip, .status .preview, .foot .hk, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
-.status { flex: none; padding: 6px 6px 6px 12px; }
-[dir=rtl] .status { padding: 6px 12px 6px 6px; }
-.status span { font-size: 13px; }
-.status .icon-btn { width: 44px; height: 44px; border-color: transparent; background: transparent; }
-.small .status .icon-btn svg { transform: rotate(180deg); }
-.panel .label { font-size: 12px; }
+.tall .panel { height: calc(100dvh - 72px - env(safe-area-inset-top)); }
+.small .panel { overflow: hidden; }
+.panel.drag { transition: none; }
+.panel > *, .panel .label { flex: none; }
+.panel > :not([data-phone]), .panel-grip, .status .preview, #keys, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
+.panel[data-page=near] > :is([data-phone=routes], [data-phone=show]),
+.panel[data-page=routes] > :is([data-phone=near], [data-phone=show]),
+.panel[data-page=show] > :is([data-phone=near], [data-phone=routes]) { display: none; }
+
+/* its top row: drag it, or tap it, to make the sheet bigger or smaller */
+.status, [dir=rtl] .status { position: sticky; top: 0; z-index: 2; height: var(--row); margin: 0 -12px -12px; padding: 10px 6px 0 18px; gap: 4px;
+  border: 0; border-radius: 0; background: var(--solid); touch-action: none; user-select: none; -webkit-user-select: none; }
+[dir=rtl] .status { padding: 10px 18px 0 6px; }
+.status::before { content: ""; position: absolute; top: 7px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+.status .dot { margin-inline-end: 10px; }
+.status b { font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status span { font-size: 14px; line-height: 1.25; }
+#statusSub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.status[data-s=searching] #statusSub { -webkit-line-clamp: 1; }
+.status[data-s=tracking] #statusSub { display: none; }  /* how many matches: only of use on the PC */
+.status :is(.icon-btn, .fab) { width: 44px; height: 44px; min-width: 0; padding: 0; border-color: transparent; background: transparent; }
+.status .fab { color: var(--muted); }
+.status .fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.status[data-s=searching] #findMe { width: auto; padding: 0 14px; color: var(--gold-ink); background: var(--gold); }  /* it lost you: say so in words */
+.status[data-s=searching] #findMe svg { display: none; }
+.status[data-s=searching] #findMe span { position: static; width: auto; height: auto; clip-path: none; color: inherit; font-size: 15px; }
+.small .status #capOpen svg { transform: rotate(180deg); }
+
+.ptabs { position: sticky; bottom: 0; z-index: 2; display: flex; height: var(--tabs); margin: auto -12px 0; padding: 0 8px env(safe-area-inset-bottom);
+  background: var(--solid); border-top: 1px solid var(--line); }
+.ptabs button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none;
+  color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; }
+.ptabs [aria-current] { color: var(--gold); }
 
 /* nearby: the list first, big ticks; the photo of the nearest one after it */
-#nearBox:not([hidden]) { display: flex; flex-direction: column; }
+.panel[data-page=near] #nearBox:not([hidden]) { display: flex; flex-direction: column; }
 #nearBox > .label { display: none; }
 #nearBox .spot { order: 1; margin: 12px 0 0; }
+#nearBox .spot figcaption { font-size: 15px; }
 #nearBox .link { order: 2; align-self: start; }
 .nearby { gap: 8px; }
 .nearby li { gap: 8px; }
-.nearby li .go { min-height: 52px; }
+.nearby li .go { min-height: 50px; }
 .nearby .ic { width: 36px; height: 36px; } .nearby .ic img { width: 30px; height: 30px; }
-.nearby .d { font-size: 13px; }
+.nearby .d { font-size: 14px; }
 .nearby .claim { width: 60px; color: var(--gold); background: rgba(242,196,109,.12); border-color: rgba(242,196,109,.35); }
 .nearby .claim svg { width: 22px; height: 22px; }
 .nearby .claim:active { color: var(--gold-ink); background: var(--gold); }
 
-.foot { margin-top: 0; font-size: 13px; }
-.link, .tools .link { min-height: 44px; padding: 0; font-size: 14px; }
-.chips { gap: 8px; } .chip { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 14px; }
-.switch, summary { min-height: 44px; }
+.foot { margin: 0; font-size: 14px; }
+.label { font-size: 13px; }
+.hint { font-size: 14px; }
+.link, .tools .link { min-height: 44px; padding: 0; font-size: 15px; }
+.ghost, .ghost.tall { min-height: 48px; font-size: 15px; }
+.chips { gap: 8px; } .chip { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 15px; }
+.switch, summary { min-height: 48px; } summary { font-size: 15px; }
 select, .search, .setup .txt { height: 48px; font-size: 16px; }  /* below 16px iPhones zoom in on it */
 
+.fabs, .full { z-index: 999; }  /* under the sheet when it's tall */
 .fabs { right: 12px; bottom: calc(var(--sheet) + 12px); }
 [dir=rtl] .fabs { left: 12px; }
 .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
 .leaflet-control-zoom { margin: 12px 12px 0 !important; }
-.popup button { min-height: 44px; }
+.full { position: absolute; top: 114px; right: 12px; width: 46px; border-radius: 12px; }
+[dir=rtl] .full { right: auto; left: 12px; }
 .toast, [dir=rtl] .toast { left: 50%; top: 12px; width: max-content; max-width: calc(100vw - 144px); }
 .toast button { min-height: 44px; }
-/* next to you: the card takes the panel's place, a bit higher so the photo is large. The map stays free */
-body.isnear, body.small.isnear { --sheet: 50dvh; }
-.near, body.isnear.guiding .near { inset: auto 0 0 0; height: var(--sheet); max-height: none; padding: 12px;
-  border-width: 1px 0 0; border-radius: 20px 20px 0 0; background: #0E1018; box-shadow: 0 -12px 32px rgba(0,0,0,.35); }
+
+/* next to you, or a pin you tapped: a card in the sheet's place, a bit higher so the photo is large. The map stays free */
+body.isnear { --sheet: 50dvh; } body.ispin { --sheet: 56dvh; }
+.near, body.isnear.guiding .near { inset: auto 0 0 0; height: var(--sheet); max-height: none; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  border-width: 1px 0 0; border-radius: 20px 20px 0 0; background: var(--solid); box-shadow: 0 -12px 32px rgba(0,0,0,.35); }
 .near .icon-btn { top: 12px; inset-inline-end: 12px; }
 .near .two { flex: 1; }
 .near .ask { font-size: 14px; line-height: 1.35; }
 .near header { flex: none; }
 .near .ask[hidden] ~ .two article:not(:last-child) header { padding-inline-end: 0; }  /* the close button is over the last one */
-.near .photo { min-height: 88px; }
-.near .where { flex: 0 5 auto; min-height: 3em; max-height: 6em; }  /* gives way before the photo does; scrolls */
+.near .photo, .popup .info img { flex: 0 1 auto; min-height: 88px; }
+.near .where, .popup .info p { flex: 0 5 auto; min-height: 3em; max-height: 6em; overflow-y: auto; font-size: 15px; }  /* gives way before the photo does; scrolls */
 .near article:not(:only-child) header { flex-wrap: wrap; }  /* two: name, then its button across the card */
 .near article:not(:only-child) .take { flex: 1 0 100%; justify-content: center; }
 body.isnear .toast { top: 12px; bottom: auto; }
+
+#pin { z-index: 1001; }
+#pin:empty { display: none; }
+body:not(.ispin) #pin { inset: auto 12px calc(var(--sheet) + 68px); width: auto; height: auto; padding: 12px; border-width: 1px; border-radius: 16px; }  /* only a name */
+#pin :is(.leaflet-popup, .leaflet-popup-content-wrapper, .leaflet-popup-content) { display: contents; }
+#pin .leaflet-popup-tip-container { display: none; }
+#pin .leaflet-popup-close-button { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; font: 28px/40px system-ui, sans-serif; text-align: center; text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 10px; }
+[dir=rtl] #pin .leaflet-popup-close-button { right: auto; left: 12px; }
+#pin .popup { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.popup b { flex: none; margin: 0; padding: 10px 52px 10px 0; text-align: left; }  /* sides by hand: its dir follows the text, the close button's doesn't */
+[dir=rtl] .popup b { padding: 10px 0 10px 52px; text-align: right; }
+.popup :is(.floor, .skipped) { margin: -8px 0 0; font-size: 14px; }
+.popup .acts { flex: none; display: flex; gap: 10px; }
+.popup button, .popup button.alt { flex: 1; height: auto; min-height: 48px; margin: 0; border-radius: 12px; }
+.popup .info { order: 1; min-height: 0; max-width: none; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.popup .info img { width: 100%; object-fit: contain; margin: 0; border: 0; border-radius: 14px; background: #07080C; }
+.popup .info p { color: var(--fg); }
+
 /* guided route: the directions take the top, what was there moves down */
 .gps, [dir=rtl] .gps { left: 12px; right: 12px; top: 12px; width: auto; transform: none; padding: 10px; }
-.gps .acts .ghost { min-height: 44px; }
-.guiding .leaflet-control-zoom { display: none; }  /* pinch works too */
+.gps .acts { gap: 6px; } .gps .acts .ghost { flex: 1 1 auto; min-height: 44px; padding: 0 8px; font-size: 14px; }
+.guiding :is(.leaflet-control-zoom, .full) { display: none; }  /* pinch works too */
 body.guiding .toast, .guiding .awake-hint { top: auto; bottom: calc(var(--sheet) + 68px); }
 .loader, [dir=rtl] .loader { left: 50%; bottom: calc(var(--sheet) + 12px); width: calc(100vw - 24px); }
 
 .awake { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .awake-hint { position: absolute; z-index: 1001; top: 12px; left: 12px; min-height: 44px; padding: 0 16px; border-radius: 22px;
-  font-size: 14px; font-weight: 600; background: rgba(16,18,26,.92); border: 1px solid var(--gold); color: var(--gold); }
+  font-size: 15px; font-weight: 600; background: rgba(16,18,26,.92); border: 1px solid var(--gold); color: var(--gold); }
 [dir=rtl] .awake-hint { left: auto; right: 12px; }
 .awake-hint[hidden] { display: none; }
 
-@media (orientation: landscape) {
-  :root { --sheet: 0px; --side: 340px; }
-  body.small { --sheet: 72px; --side: 0px; }
+@media (orientation: landscape) {  /* --notch: the same on both sides */
+  :root { --notch: env(safe-area-inset-right); --sheet: 0px; --side: calc(340px + var(--notch)); }
+  body.small { --sheet: var(--row); --side: 0px; }
+  body.isnear, body.ispin { --sheet: 0px; --side: calc(340px + var(--notch)); }
   #map { inset: 0 var(--side) 0 0; }
   [dir=rtl] #map { inset: 0 0 0 var(--side); }
-  .panel { inset: 0; inset-inline-start: auto; width: var(--side); height: auto; border-width: 0; border-inline-start-width: 1px; border-radius: 0; }
-  .small .panel { top: auto; width: 300px; height: var(--sheet); border-width: 1px 0 0 1px; border-start-start-radius: 20px; overflow: hidden; }
-  body.isnear, body.small.isnear { --sheet: 0px; --side: 340px; }
-  .near, body.isnear.guiding .near { inset: 0; inset-inline-start: auto; width: var(--side); height: auto; border-width: 0; border-inline-start-width: 1px; border-radius: 0; }
-  .gps { right: calc(var(--side) + 12px); }
-  [dir=rtl] .gps { left: calc(var(--side) + 12px); }
-  .fabs { right: calc(var(--side) + 12px); }
-  [dir=rtl] .fabs { left: calc(var(--side) + 12px); }
+  .panel, .tall .panel, .near, body.isnear.guiding .near { inset: 0; inset-inline-start: auto; width: var(--side); height: auto;
+    border-width: 0; border-inline-start-width: 1px; border-radius: 0; }
+  .panel { padding-inline-end: calc(12px + var(--notch)); transition: none; }
+  .near { padding-inline-end: calc(12px + var(--notch)); }
+  .near .icon-btn { inset-inline-end: calc(12px + var(--notch)); }
+  #pin .leaflet-popup-close-button { right: calc(12px + var(--notch)); }
+  [dir=rtl] #pin .leaflet-popup-close-button { left: calc(12px + var(--notch)); }
+  body:not(.ispin) #pin { right: calc(var(--side) + 12px); }
+  [dir=rtl] body:not(.ispin) #pin { right: 12px; left: calc(var(--side) + 12px); }
+  .status, [dir=rtl] .status { touch-action: manipulation; }
+  .status::before { display: none; }
+  .ptabs { margin-inline-end: calc(-12px - var(--notch)); padding-inline-end: calc(8px + var(--notch)); }
+  .small .panel { top: auto; width: calc(300px + var(--notch)); height: var(--row); border-width: 1px 0 0 1px; border-start-start-radius: 20px; }
+  .small .status { margin-bottom: 0; }
+  .small .ptabs { display: none; }
+  .gps { left: calc(12px + var(--notch)); right: calc(var(--side) + 12px); }
+  [dir=rtl] .gps { right: calc(12px + var(--notch)); left: calc(var(--side) + 12px); }
+  .fabs, .full { right: calc(var(--side) + 12px); }
+  [dir=rtl] :is(.fabs, .full) { left: calc(var(--side) + 12px); }
+  .awake-hint { left: calc(12px + var(--notch)); }
+  [dir=rtl] .awake-hint { right: calc(12px + var(--notch)); }
 }

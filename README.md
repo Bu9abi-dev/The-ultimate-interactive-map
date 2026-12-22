@@ -25,7 +25,7 @@ The app watches the game's minimap, works out where you are on the world map, zo
 
 ### Overlay modes
 
-Pick one in the panel or in setup. All three read the screen the same way; they differ in what is drawn over the game.
+Pick one in *Settings* or in setup. All three read the screen the same way; they differ in what is drawn over the game.
 
 | Mode | Over the game | For |
 |---|---|---|
@@ -40,13 +40,16 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - The phone and the PC must be on the same home network. The first time, Windows may ask whether to allow the app: allow it on *private* networks.
 - The link holds a private code, so other people on your Wi-Fi can't open the map without it. *Make a new code* locks out phones that have the old link. The connection is plain `http`, so use it on a network you trust.
 - The phone's screen stays on while the map is open (on an iPhone, after your first tap). Scan once: the open tab reconnects by itself when the app restarts.
+- Drag the sheet under the map up or down for more list or more map. Tap a pin to see its photo and instructions.
+- To get rid of the browser's bars: on Android tap the full-screen button, on an iPhone add the page to the home screen (*Share* > *Add to Home Screen*) and open it from there.
 
 ### Features
 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10, *Experimental*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Pop-out map** (*Experimental*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
-- **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in the panel has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
+- **Settings**: a tab at the top of the panel for what you choose once: language, overlay mode, sizes, hotkeys, profile and backup folder. *Map* next to it has what you use while playing.
+- **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in *Settings* has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
 - **Exploration badge** (F7, *Medium* and *Experimental*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* its photo and instructions show under it too. A claimed one blinks twice and fades.
 - **Next to you**: in every mode, the map page shows the photo and instructions of what you're next to, as large as fits with the map still visible below. Esc or ✕ hides it until you walk away.
 - **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
@@ -57,8 +60,8 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. It works on your phone too. In *Experimental* mode the path and the teleport cue are also on the in-game minimap (F10) and the pop-out map. The line is straight: it doesn't know cliffs, walls, or which waypoints you have unlocked. Rarity and difficulty filters count here too.
 - **Filters**: show or hide chests, oculi and everything else, hide what you've already claimed, and narrow it down to chest kinds (Common to Luxurious) or HoYoLAB's difficulty rating.
 - **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
-- **Import from HoYoLAB** without signing in to this app: a bookmark ([`ultimap/web/bookmarklet.js`](ultimap/web/bookmarklet.js)) runs on the HoYoLAB map page in your own browser, saves the points you marked as found there to `ultimap-hoyolab.json`, and the app adds them as claims. The app shows the steps with pictures. Importing never removes a claim.
-- **Profiles**: separate claims per account (e.g. one per Genshin UID), switched from the panel.
+- **Import from HoYoLAB** without signing in to this app: HoYoLAB shows the list of points you marked as found in your own browser, you copy it, and the app reads the clipboard. It shows what it found before it claims anything, and *Take them out again* undoes the import later without touching your own claims.
+- **Profiles**: separate claims per account (e.g. one per Genshin UID), switched in *Settings*.
 - **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental*).
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
@@ -67,7 +70,7 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
 - Overlays hide automatically when you alt-tab away from the game.
-- **Languages**: English, Arabic (right-to-left) and German, picked at the top of the panel or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
+- **Languages**: English, Arabic and German, picked next to the globe at the top of the panel, in *Settings* or in setup (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). Arabic is laid out right to left; a switch in *Settings* lays it out left to right like English. To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
 ## Support the app
 
@@ -82,7 +85,7 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
 3. Run it. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Ultimate Map`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
-4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once.
+4. Start **Ultimate Map** from the Start menu. On first launch it downloads the HoYoLAB map by itself (a few minutes, with a progress bar), then indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
 
 **Updates:** when a new version is out, the app says so at the next start. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it and opens the new version, which shows what's new. Your claims and settings stay. The portable zip can't replace itself, so it links to the Releases page instead.
 
@@ -104,13 +107,13 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 
 1. Genshin settings: **Display Mode** = borderless (windowed fullscreen), **Other > Minimap Lock** = *Lock direction*.
 2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. Click *Restart as administrator* in the panel if you want hotkeys in game; otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
-3. Tracking starts by itself once the game is open (a switch under *Game window*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
+3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
 
 Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised.
 
 ### Hotkeys
 
-They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in the panel under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
+They work in game only when the app runs as administrator (see above); each one has a button in the panel too. Change them in *Settings* under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
 | Key | Action | Button in the panel |
 |---|---|---|

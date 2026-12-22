@@ -43,6 +43,27 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
            "Referer": "https://act.hoyolab.com/", "Origin": "https://act.hoyolab.com"}
 
 
+# The points you marked as found, one list per map. Only a browser signed in to HoYoLAB gets it; the app never asks for it itself.
+FOUND_URL = API + "/v1/map/point/mark_map_point_list?app_sn=ys_obc&lang=en-us&map_id={}"
+
+
+def found_points(text: str) -> tuple[list[str], str]:
+    """(claims, "") from the page at FOUND_URL, copied or saved as text, or ([], message key) saying what's wrong.
+    Also takes ultimap-hoyolab.json, which the bookmark of earlier versions made."""
+    m = re.search(r"[\[{].*[\]}]", text, re.S)  # a browser may copy a label of its own along
+    try:
+        got = json.loads(m[0]) if m else None
+        if isinstance(got, dict):
+            if got["retcode"] in (-2004, -100):
+                return [], "hoyo.signIn"
+            got = [f"hoyolab-{int(p['point_id'])}" for p in got["data"]["list"]]
+        if isinstance(got, list) and all(isinstance(i, str) and re.fullmatch(r"hoyolab-\d+", i) for i in got):
+            return got, "" if got else "hoyo.empty"
+    except (ValueError, KeyError, TypeError):
+        pass
+    return [], "hoyo.useCopy" if "retcode" in text else "hoyo.notList"  # Firefox's Ctrl+A copies only an outline
+
+
 def get(url: str) -> bytes | None:
     req = urllib.request.Request(url, headers=HEADERS)
     try:

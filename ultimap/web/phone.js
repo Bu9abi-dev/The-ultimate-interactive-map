@@ -30,23 +30,87 @@ setInterval(() => {  // the app sends at least a ping every 10 s; a dropped Wi-F
 }, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - heard > 3000) listen(); });  // unlocked
 
-// ---------- layout: the map on top, the panel under it (beside it in landscape); the status row makes the panel smaller ----------
+// ---------- layout: the map on top, a sheet with three tabs under it (beside it in landscape) ----------
 {
-  const status = document.getElementById("status"), more = document.getElementById("capOpen");
-  more.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const $ = id => document.getElementById(id), status = $("status"), more = $("capOpen"), panel = document.querySelector(".panel"), body = document.body;
+  const icon = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  more.innerHTML = icon("M6 9l6 6 6-6");
   more.removeAttribute("aria-haspopup"); more.setAttribute("aria-expanded", "true");
   more.dataset.i18nAria = more.dataset.i18nTitle = "phone.panel";
+
+  // three sizes: only the top row and the tabs, half, almost everything
+  const SIZES = ["small", "half", "tall"], flat = matchMedia("(orientation: landscape)");
+  const setSize = name => {
+    for (const s of SIZES) body.classList.toggle(s, s === name);
+    more.setAttribute("aria-expanded", name !== "small"); if (name === "small") panel.scrollTop = 0;
+  };
+  let drag = null;  // { y, h, at, v }: where it began, the height then, the last move and its speed
+  status.addEventListener("pointerdown", e => { drag = flat.matches ? null : { y: e.clientY, h: panel.offsetHeight, at: e }; });
+  status.addEventListener("pointermove", e => {
+    if (!drag || !drag.on && Math.abs(e.clientY - drag.y) < 8) return;
+    if (!drag.on) { drag.on = true; status.setPointerCapture(e.pointerId); panel.classList.add("drag"); }
+    drag.v = (drag.at.clientY - e.clientY) / Math.max(1, e.timeStamp - drag.at.timeStamp); drag.at = e;
+    panel.style.height = Math.max(100, Math.min(innerHeight - 72, drag.h + drag.y - e.clientY)) + "px";
+  });
+  const drop = () => {
+    if (!drag || !drag.on) return;
+    const h = panel.offsetHeight + drag.v * 200, low = innerHeight * .3, high = innerHeight * .65;  // where a flick would take it
+    panel.classList.remove("drag"); panel.style.height = "";
+    setSize(h < low ? "small" : h < high ? "half" : "tall");
+  };
+  status.addEventListener("pointerup", drop); status.addEventListener("pointercancel", drop);
   status.addEventListener("click", e => {
+    if (e.target.closest(".fab")) return;
     e.stopImmediatePropagation();  // on the PC it opens the capture details
-    more.setAttribute("aria-expanded", !document.body.classList.toggle("small"));
+    if (!drag || !drag.on) setSize(body.classList.contains("small") || body.classList.contains("tall") ? "half" : "small");
   }, true);
-  const resized = new ResizeObserver(() => {
+  for (const b of [$("pickSpot"), $("findMe")]) { more.before(b); b.addEventListener("click", e => e.stopPropagation()); }  // off the map
+
+  const tabs = document.createElement("nav"); tabs.className = "ptabs"; tabs.dataset.phone = "";
+  const show = name => {
+    panel.dataset.page = name; panel.scrollTop = 0;
+    for (const b of tabs.children) b.dataset.page === name ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
+  };
+  for (const [name, key, d] of [["near", "nearby.label", "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7v5M9.5 9.5h5"], ["routes", "phone.routes", "M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"],
+    ["show", "phone.filters", "M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"]]) {
+    const b = document.createElement("button"); b.dataset.page = name; b.innerHTML = icon(d) + `<span data-i18n="${key}"></span>`;
+    b.addEventListener("click", () => { show(name); if (body.classList.contains("small")) setSize("half"); });
+    tabs.append(b);
+  }
+  panel.append(tabs); show("near"); setSize("half");
+  panel.addEventListener("click", e => {  // these show something on the map: make room for it
+    if (e.target.closest("#guideGo")) setSize("small");
+    else if (body.classList.contains("tall") && e.target.closest(".go, #routeGo")) setSize("half");
+  });
+
+  if (document.fullscreenEnabled) {  // not on iPhones: there it takes the home screen, see HEAD in phone.py
+    const b = document.createElement("button"); b.className = "fab round full"; b.dataset.i18nAria = b.dataset.i18nTitle = "phone.full";
+    b.innerHTML = icon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
+    b.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
+    body.append(b);
+  }
+
+  // a tapped pin opens as a card in the sheet's place, with a ring around the pin, instead of a bubble over the map
+  const card = document.createElement("section"); card.className = "near"; card.id = "pin"; body.append(card);
+  L.Popup.include({ getPane: () => card, _updateLayout() {}, _updatePosition() {}, _adjustPan() {}, _animateZoom() {} });
+  let ring;
+  L.Map.addInitHook(function () {
+    this.on("popupopen", e => {
+      body.classList.toggle("ispin", !!e.popup.getContent().querySelector(".acts"));  // a farming item has only its name
+      ring = L.circleMarker(e.popup.getLatLng(), { radius: 22, color: "#F2C46D", weight: 3, fill: false, interactive: false }).addTo(this);
+      setTimeout(() => { if (!follow) this.panInside(e.popup.getLatLng(), { padding: [40, 60] }); }, 320);  // once the map has got smaller
+    });
+    this.on("popupclose", () => { body.classList.remove("ispin"); ring.remove(); });
+  });
+
+  const guide = $("guide"), resized = new ResizeObserver(() => {
     if (!map) return;
     map.invalidateSize({ pan: false });
+    nearH = guide.hidden ? 0 : guide.offsetTop + guide.offsetHeight;  // a guided route's directions cover the map's top
     if (follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }  // back to the middle
   });
-  addEventListener("DOMContentLoaded", () => resized.observe(document.getElementById("map")));  // once the page's script has run
-  document.getElementById("map").addEventListener("touchstart", () => {  // following: pinch zooms around you, not the fingers
+  addEventListener("DOMContentLoaded", () => { resized.observe($("map")); resized.observe(guide); });  // once the page's script has run
+  $("map").addEventListener("touchstart", () => {  // following: pinch zooms around you, not the fingers
     if (map) map.options.touchZoom = follow ? "center" : true;
   }, { capture: true, passive: true });
 }

@@ -20,10 +20,20 @@ HOYOLAB = {"en": "en-us", "de": "de-de"}
 CURRENT = DEFAULT
 
 
+def base(lang: str) -> str:
+    """The language itself. "ar-ltr" is Arabic with the page laid out left to right like English (a switch in Settings)."""
+    return lang.removesuffix("-ltr")
+
+
+def layout(lang: str) -> str:
+    """Which way the page is laid out, "ltr" or "rtl"."""
+    return strings(lang).get("_dir", "ltr") if lang == base(lang) else "ltr"
+
+
 @lru_cache(None)
 def strings(lang: str) -> dict:
     try:
-        return json.loads((DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        return json.loads((DIR / f"{base(lang)}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -37,7 +47,7 @@ def languages() -> list[tuple[str, str]]:
 def pick(saved: str | None, system: str = "") -> str:
     """Saved choice if we have it, else the system language when we have that, else English."""
     have = {c for c, _ in languages()}
-    if saved in have:
+    if saved and base(saved) in have:
         return saved
     sys_lang = (system or "").replace("-", "_").split("_")[0].lower()
     return sys_lang if sys_lang in have else DEFAULT

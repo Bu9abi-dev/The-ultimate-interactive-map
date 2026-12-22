@@ -46,6 +46,13 @@ def test_every_call_is_a_bridge_slot():
     assert set(phone.CALLS) <= slots and set(phone.MARKER_CALLS) <= set(phone.CALLS)
 
 
+def test_panel_sections_have_a_tab():
+    panel = (ROOT / "web" / "index.html").read_text(encoding="utf-8").split('<aside class="panel"')[1].split("</aside>")[0]
+    sections = re.findall(r"\n  <section([^>]*)>", panel)
+    assert sections and all(re.search(r'data-in="(map|settings)"', s) for s in sections), "a panel section goes in the Map or the Settings tab"
+    assert not [s for s in sections if "data-phone" in s and 'data-in="map"' not in s], "the phone has no tabs and shows the Map one"
+
+
 def test_page_and_files_need_the_code(served):
     _, ask = served
     for path in ("/", "/events", "/wrongcode1/", "/index.html", "/phone.js", "/data/tiles/0_0.jpg", f"/{CODE}x/"):

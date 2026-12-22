@@ -8,7 +8,6 @@ import base64
 import hashlib
 import json
 import logging
-from urllib.parse import quote
 import os
 import re
 import shutil
@@ -19,7 +18,7 @@ import threading
 import time
 import urllib.request
 import zipfile
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from itertools import takewhile
 from pathlib import Path
 
@@ -630,13 +629,19 @@ class Bridge(QObject):
     def importClaims(self): self.w.import_claims()
 
     @Slot()
-    def copyBookmarklet(self): self.w.copy_bookmarklet()
+    def openHoyolabList(self): QDesktopServices.openUrl(QUrl(importer.FOUND_URL.format(MAP_ID)))
+
+    @Slot(bool)
+    def readHoyolab(self, from_file): self.w.read_hoyolab(from_file)
 
     @Slot()
-    def importHoyolab(self):  # start where the bookmark saved its file
-        d = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation))
-        files = sorted(d.glob("ultimap-hoyolab*.json"), key=lambda f: f.stat().st_mtime)  # a second export is "... (1).json"
-        self.w.import_claims(str(files[-1] if files else d))
+    def addHoyolab(self): self.w.add_hoyolab()
+
+    @Slot()
+    def dropHoyolab(self): self.w.drop_hoyolab()
+
+    @Slot()
+    def hoyolabState(self): self.w.send_hoyolab()
 
     @Slot(str, bool)
     def markRegion(self, key, explored): self.w.mark_region(key, explored)
@@ -688,6 +693,13 @@ class Bridge(QObject):
 
     @Slot()
     def setupDone(self): self.w.setup_done()
+
+    @Slot(bool)
+    def runTour(self, force): self.w.start_tour(force)
+
+    @Slot()
+    def tourDone(self): self.w.tour_done()
+
     @Slot(int, float, float)
     def showRoute(self, label_id, x, y): self.w.start_route(label_id, x, y)
 
@@ -1408,6 +1420,7 @@ class MainWindow(QMainWindow):
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c) for c in CATS}}
         self.scale = 0.83
+        self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
         self.undo_stack: list = []  # claimed id, [ids claimed together] or ("skip", [ids])
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
@@ -1423,7 +1436,7 @@ class MainWindow(QMainWindow):
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.auto = AutoCollect()
-        self.setup_open = False  # first-run wizard showing: global hotkeys stay quiet
+        self.setup_open = False  # first-run wizard or walkthrough showing: global hotkeys stay quiet
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
         self.profile: str = self.settings.value("profile", "Main")
         if self.profile not in self.profiles:
@@ -1499,10 +1512,10 @@ class MainWindow(QMainWindow):
 
     # ---------- language ----------
     def lang_dir(self):
-        return i18n.strings(i18n.CURRENT).get("_dir", "ltr")
+        return i18n.layout(i18n.CURRENT)
 
     def i18n_payload(self):
-        return {"lang": i18n.CURRENT, "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
+        return {"lang": i18n.base(i18n.CURRENT), "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
                 "en": i18n.strings(i18n.DEFAULT), "langs": i18n.languages()}
 
     def install_i18n(self):
@@ -1541,6 +1554,7 @@ class MainWindow(QMainWindow):
     # ---------- page setup ----------
     def on_page_ready(self):
         self.cap.pop("shown", None)  # fresh page: send the status again
+        self.setup_open = False  # and nothing is open on it
         self.asked = set()
         self.phone.state.clear()  # maybe another map: phones start over too
         self.send_phone()
@@ -1613,9 +1627,11 @@ class MainWindow(QMainWindow):
         if self.settings.value(self.setup_key()) != "true":
             return
         if new:
-            self.js("showNews", {"v": VERSION, "items": new[::-1]})
-        elif updated:
+            self.js("showNews", {"v": VERSION, "items": new[::-1]})  # closing it calls start_tour
+            return
+        if updated:
             self.js("toast", msg("update.done", v=VERSION))
+        self.start_tour()
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -1732,8 +1748,9 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
-        if (skips := Path(skip_file(str(src)))).exists():
-            os.replace(skips, skip_file(str(dst)))
+        for kind in ("skipped", "imported"):
+            if (side := Path(skip_file(str(src), kind))).exists():
+                os.replace(side, skip_file(str(dst), kind))
         if self.backup_dir:
             b = Path(self.backup_dir)
             try:
@@ -1856,6 +1873,18 @@ class MainWindow(QMainWindow):
     def setup_done(self):
         self.setup_open = False
         self.settings.setValue(self.setup_key(), "true")
+        self.start_tour()
+
+    def start_tour(self, force=False):
+        """The walkthrough of the panel: by itself once per install, or from "Show me around" (force)."""
+        if self.setup_open or not force and self.settings.value("tourSeen") == "true":
+            return
+        self.setup_open = True
+        self.js("startTour")
+
+    def tour_done(self):
+        self.setup_open = False
+        self.settings.setValue("tourSeen", "true")
 
     def send_floors(self):
         """Underground layers for the map: boxes in map px, and whether the overlay image is on disk."""
@@ -2468,12 +2497,54 @@ class MainWindow(QMainWindow):
             shutil.copyfile(self.db.claimed_path, path)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
-    def copy_bookmarklet(self):
-        """Put the HoYoLAB export bookmark (web/bookmarklet.js as a javascript: URL) on the clipboard."""
-        src = (HERE / "web" / "bookmarklet.js").read_text(encoding="utf-8")
-        code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//"))
-        QGuiApplication.clipboard().setText("javascript:" + quote(code, safe=""))
-        self.js("toast", msg("msg.bookmarkCopied"))
+    def send_hoyolab(self, note=None, add=False):
+        """The import dialog's bottom part. note: what to say, add: ask whether to add what was read."""
+        if not add:
+            self.hoyo_new = set()
+        self.js("setHoyo", {"note": note, "add": add, "imported": len(self.db.imported) if self.db else 0})
+
+    def read_hoyolab(self, from_file):
+        """Look at the copied (or saved) list and say what it would claim. Nothing changes before add_hoyolab()."""
+        if not self.db:
+            return
+        if from_file:
+            d = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation))
+            saved = sorted([*d.glob("mark_map_point_list*"), *d.glob("ultimap-hoyolab*")], key=lambda f: f.stat().st_mtime)
+            path, _ = QFileDialog.getOpenFileName(self, tr("hoyo.pick"), str(saved[-1] if saved else d), "JSON (*.json *.txt)")
+            if not path:
+                return
+            try:
+                text = Path(path).read_text(encoding="utf-8-sig")
+            except (OSError, ValueError):
+                text = ""
+        else:
+            text = QGuiApplication.clipboard().text()
+        ids, problem = importer.found_points(text)
+        new = set(ids) - self.db.claimed
+        if problem or not new:
+            return self.send_hoyolab(msg(problem) if problem else msg("hoyo.nothingNew", n=len(set(ids))))
+        areas = Counter(m.get("area") or importer.MAPS[MAP_ID] for m in self.db.markers if m["id"] in new)
+        where = [f"{a} {n}" for a, n in areas.most_common()]
+        if rest := len(new) - sum(areas.values()):  # another map's, or a kind of pin the app has no use for
+            where.append(tr("hoyo.other", n=rest))
+        self.hoyo_new = new
+        self.send_hoyolab(msg("hoyo.found", n=len(new), where=("\u200f" if tr("_dir") == "rtl" else "") + ", ".join(where)), add=True)  # \u200f: read the list right to left
+
+    def add_hoyolab(self):
+        new = self.hoyo_new - self.db.claimed if self.db else set()
+        if new:
+            self.db.add_imported(new)
+            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            self.send_markers()
+            self.update_nearby()
+        self.send_hoyolab(msg("hoyo.added", n=len(new)))
+
+    def drop_hoyolab(self):
+        if self.db:
+            n = self.db.drop_imported()
+            self.send_markers()
+            self.update_nearby()
+            self.send_hoyolab(msg("hoyo.takenOut", n=n))
 
     def import_claims(self, start=""):
         if not self.db:

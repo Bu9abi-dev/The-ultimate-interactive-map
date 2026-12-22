@@ -33,8 +33,8 @@ STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFlo
          "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby")
 EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteDoor", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
-PC_ONLY = ("setAbout", "setCapInfo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
-           "importFailed", "showNews", "showSetup")
+PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
+           "importFailed", "showNews", "showSetup", "startTour")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
          "setOption": (str, str), "setCharacter": (str,), "showRoute": (int, float, float), "startGuide": (str,),
@@ -254,11 +254,21 @@ class _Handler(SimpleHTTPRequestHandler):
 
 QT_SCRIPT = '<script src="qrc:///qtwebchannel/qwebchannel.js"></script>'
 
+# Added to the home screen, it opens without the browser's bars (the only way to get rid of them on an iPhone)
+HEAD = '''<link rel="stylesheet" href="phone.css">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<meta name="apple-mobile-web-app-title" content="Ultimate Map">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+'''
+
 
 def page(owner: PhoneServer) -> str:
     """index.html with the phone's bridge, layout and strings in place of Qt's."""
     strings = json.dumps(owner.page_i18n()).replace("</", "<\\/")
     return ((WEB / "index.html").read_text(encoding="utf-8")
             .replace("<head>", f'<head>\n<base href="/{owner.code}/">', 1)
-            .replace("</head>", '<link rel="stylesheet" href="phone.css">\n</head>', 1)
+            .replace("initial-scale=1", "initial-scale=1, viewport-fit=cover", 1)
+            .replace("</head>", HEAD + "</head>", 1)
             .replace(QT_SCRIPT, f'<script>window.I18N = {strings};</script>\n<script src="phone.js"></script>', 1))
