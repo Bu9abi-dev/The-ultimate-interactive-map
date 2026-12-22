@@ -33,5 +33,10 @@
     "en": ["What's next to you, on your phone too", "Its photo and instructions open under the map on the phone, with a Claim button for each thing in reach."],
     "ar": ["ما بجانبك يظهر على هاتفك أيضًا", "تظهر صورته وتعليماته تحت الخريطة على الهاتف، مع زر «تحديد كمُجمَّع» لكل عنصر في متناولك."],
     "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."]
+  },
+  {
+    "en": ["A tour of the app", "It points at each part and says how to use it. It starts by itself once; to see it again, press Show me around at the bottom of the panel."],
+    "ar": ["جولة في التطبيق", "تشير إلى كل جزء وتشرح طريقة استخدامه. تبدأ تلقائيًا مرة واحدة، ولمشاهدتها مجددًا اضغط «جولة في التطبيق» أسفل اللوحة."],
+    "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."]
   }
 ]

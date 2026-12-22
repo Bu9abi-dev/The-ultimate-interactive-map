@@ -8,7 +8,7 @@ button, select, label { touch-action: manipulation; }
 
 .panel { inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 12px; gap: 16px;
   border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.35); overscroll-behavior: contain; }
-.panel > :not([data-phone]), .panel-grip, .status .preview, .foot .hk, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
+.panel > :not([data-phone]), .panel-grip, .status .preview, #keys, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
 .status { flex: none; padding: 6px 6px 6px 12px; }
 [dir=rtl] .status { padding: 6px 12px 6px 6px; }
 .status span { font-size: 13px; }

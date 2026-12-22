@@ -94,6 +94,19 @@ def test_whats_new_is_in_every_language():
         assert all(len(v) == 2 and all(s.strip() for s in v) for v in item.values()), item["en"]
 
 
+def test_tour_starts_by_itself_once(tmp_path):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QSettings
+    sent = []
+    w = SimpleNamespace(setup_open=False, settings=QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat), js=sent.append)
+    start = lambda force=False: (app.MainWindow.start_tour(w, force), len(sent))[1]
+    assert start() == 1 and w.setup_open  # hotkeys, auto-collect and auto-start wait
+    assert start(True) == 1  # already open
+    app.MainWindow.tour_done(w)
+    assert start() == 1 and not w.setup_open
+    assert start(True) == 2
+
+
 def test_window_methods_are_not_overwritten():
     """A list once named self.close broke self.close(): the app stayed open next to the new version."""
     src = open(app.__file__, encoding="utf-8").read()
