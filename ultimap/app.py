@@ -45,6 +45,13 @@ KEY = {n: k.strip("<>").upper() for n, k in HOTKEYS.items()}
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/"}
+LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+
+
+def newer(tag: str, current: str) -> bool:
+    """Is release tag "v0.1.20" newer than this build's "0.1.18"? A build from source ("dev") never is."""
+    num = lambda s: tuple(int(n) for n in re.findall(r"\d+", s))
+    return current != "dev" and bool(num(tag)) and num(tag) > num(current)
 
 
 def is_admin() -> bool:
@@ -133,7 +140,7 @@ def peek_tracker(map_id: int) -> MinimapTracker | None:
 class ImportWorker(QThread):
     """First launch (or 'Update map'): download map art + pins from HoYoLAB, with progress."""
     progress = Signal(str, float)
-    failed = Signal(str)
+    failed = Signal(str, str)  # importer.error_kind, error text
 
     def __init__(self, map_id: int, lang: str = "en-us"):
         super().__init__()
@@ -147,7 +154,28 @@ class ImportWorker(QThread):
             self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
             log.exception("map download failed")
-            self.failed.emit(str(e))
+            self.failed.emit(importer.error_kind(e), f"{type(e).__name__}: {e}")
+
+
+class UpdateWorker(QThread):
+    """Asks GitHub for the latest release tag. Sends nothing about you; done(None) when it can't tell
+    (offline, or the repository is private)."""
+    done = Signal(object, bool)  # tag or None, asked from the About dialog
+
+    def __init__(self, manual: bool):
+        super().__init__()
+        self.manual = manual
+
+    def run(self):
+        import urllib.request
+        try:
+            req = urllib.request.Request(LATEST, headers={"User-Agent": "UltimateMap", "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                tag = json.load(r).get("tag_name")
+        except (OSError, ValueError) as e:
+            log.info("update check failed: %s", e)
+            tag = None
+        self.done.emit(tag if isinstance(tag, str) else None, self.manual)
 
 
 class IndexWorker(QThread):
@@ -166,31 +194,33 @@ class IndexWorker(QThread):
 class IconWorker(QThread):
     """Fetches pin icons an earlier import missed, so pins stop showing letters, and underground layers
     (floor tags, overlay images) an older import never had. Silent on failure."""
-    done = Signal(int)
+    done = Signal(int, int)  # map id, how many things were added
 
     def __init__(self, lang: str = "en-us"):
         super().__init__()
         self.lang = lang  # the language the map's pins were downloaded in, so additions match them
+        self.map_id = MAP_ID  # fixed at start: a map switch mid-run mustn't mix two maps' files
 
     def run(self):
-        n, lang = 0, self.lang
+        n, lang, m = 0, self.lang, self.map_id
+        out = str(map_dir(m))
         try:
-            n += importer.ensure_puzzles(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_puzzles(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("puzzle download failed: %s", e)
         try:
-            n += importer.ensure_icons(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_icons(out, lang=lang, map_id=m)
         except Exception as e:  # offline, host refused...: letters stay, try again next launch
             log.warning("icon refresh failed: %s", e)
         try:
-            n += importer.ensure_floors(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_floors(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("underground layers refresh failed: %s", e)
         try:
-            n += importer.ensure_regions(str(map_dir()), lang=lang, map_id=MAP_ID)
+            n += importer.ensure_regions(out, lang=lang, map_id=m)
         except Exception as e:
             log.warning("region refresh failed: %s", e)
-        self.done.emit(n)
+        self.done.emit(m, n)
 
 
 class PointInfo(QObject):
@@ -465,6 +495,9 @@ class Bridge(QObject):
 
     @Slot()
     def updateMap(self): self.w.start_import()
+
+    @Slot()
+    def checkUpdates(self): self.w.check_updates(manual=True)
 
     @Slot()
     def exportClaims(self): self.w.export_claims()
@@ -778,8 +811,10 @@ class MainWindow(QMainWindow):
             MAP_ID = 2
         self.resume_title: str | None = None  # game window to track again after an automatic map switch
         self.after_load: str | None = None  # toast to show once the reloaded page is up
+        self.import_error: dict | None = None  # failed "Update map", shown once the page is back
+        self.update_asked = False
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
-        self.opts = {"explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
+        self.opts = {"updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto", "false"),  # photo under the in-game badge (off: map panel only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
@@ -897,6 +932,25 @@ class MainWindow(QMainWindow):
             self.load_map()
         else:
             self.start_import()
+        if self.import_error:  # an "Update map" that failed: the page reloaded onto the map we still have
+            self.js("importFailed", self.import_error)
+            self.import_error = None
+        if self.opts["updates"] and not self.update_asked:
+            self.check_updates(manual=False)
+
+    def check_updates(self, manual: bool):
+        self.update_asked = True  # once per launch
+        if getattr(self, "update_worker", None) and self.update_worker.isRunning():
+            return
+        self.update_worker = UpdateWorker(manual)
+        self.update_worker.done.connect(self.on_update)
+        self.update_worker.start()
+
+    def on_update(self, tag, manual):
+        if tag and newer(tag, VERSION):
+            self.js("setUpdate", tag.lstrip("v"))
+        elif manual:
+            self.js("toast", msg("update.dev" if VERSION == "dev" else "update.latest" if tag else "update.failed"))
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -946,9 +1000,17 @@ class MainWindow(QMainWindow):
         TRACKERS.pop(MAP_ID, None)  # the art may change: re-index
         self.import_worker = ImportWorker(MAP_ID, i18n.hoyolab_lang())
         self.import_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f * 0.999))  # 100% = fully ready
-        self.import_worker.failed.connect(lambda err: self.js("importFailed", err))
+        self.import_worker.failed.connect(self.on_import_failed)
         self.import_worker.finished.connect(self.on_imported)
         self.import_worker.start()
+
+    def on_import_failed(self, kind, err):
+        """The error screen. With a map already on disk the page reloads onto it first (on_imported), so show
+        the screen once it's back; without one, show it now over the loader."""
+        self.import_error = {"kind": kind, "error": err, "hasMap": map_ready()}
+        if not self.import_error["hasMap"]:
+            self.js("importFailed", self.import_error)
+            self.import_error = None
 
     def on_imported(self):
         w = self.import_worker
@@ -1064,6 +1126,7 @@ class MainWindow(QMainWindow):
             self.js("toast", self.after_load)
             self.after_load = None
         self.start_index()
+        self.retire(getattr(self, "icon_worker", None))
         self.icon_worker = IconWorker(self.data_lang())
         self.icon_worker.done.connect(self.on_icons)
         self.icon_worker.start()
@@ -1080,7 +1143,9 @@ class MainWindow(QMainWindow):
             self.js("setArt", self.hd_art(hd))
             self.js("toast", msg("msg.hdReady"))
 
-    def on_icons(self, fetched):
+    def on_icons(self, map_id, fetched):
+        if map_id != MAP_ID:  # finished after a map switch
+            return
         try:  # icons that failed to download: the page can still load them straight from HoYoLAB
             self.js("setIconUrls", json.loads((map_dir() / "icons" / "urls.json").read_text(encoding="utf-8")))
         except (OSError, ValueError):
@@ -1128,7 +1193,15 @@ class MainWindow(QMainWindow):
         titles = list_windows()
         self.js("setWindows", titles, next((t for t in titles if t in GAME_TITLES), None))
 
+    def retire(self, worker):
+        """A page reload or map switch replaces a worker that may still be running: keep it alive until it
+        ends, because Qt aborts the whole app when a running QThread is garbage-collected."""
+        if worker is not None and worker.isRunning():
+            worker.setParent(self)
+            worker.finished.connect(worker.deleteLater)
+
     def start_index(self):
+        self.retire(getattr(self, "index_worker", None))
         self.index_worker = IndexWorker(MAP_ID)
         self.index_worker.progress.connect(lambda s, f: self.js("setProgress", i18n.stage(s), f))
         self.index_worker.done.connect(self.on_indexed)
