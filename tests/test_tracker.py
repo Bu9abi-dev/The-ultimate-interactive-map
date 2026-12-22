@@ -44,12 +44,17 @@ def test_heading_reads_player_arrow():
     import numpy as np
     from ultimap.tracker import heading
 
-    # paper-plane arrow pointing north: tip, right wing, back notch, left wing
-    plane = np.array([[0, -12], [9, 9], [0, 3], [-9, 9]], float)
-    for deg in (0, 90, 200, 315):
-        a = np.radians(deg)
-        rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
-        mm = np.full((218, 218, 3), (60, 120, 90), np.uint8)
-        cv2.fillPoly(mm, [(plane @ rot.T + 109).round().astype(np.int32)], (255, 210, 40))  # BGR cyan
-        got = heading(mm)
-        assert got is not None and abs((got - deg + 180) % 360 - 180) < 15, (deg, got)
+    # the game's arrow pointing north: tip, right wing, tail plug, left wing
+    plane = np.array([[0, -13], [11, 7], [4, 6], [2, 9], [-2, 9], [-4, 6], [-11, 7]], float)
+    for size in (218, 291):  # 1080p, 1440p
+        blank = np.full((size, size, 3), (170, 150, 60), np.uint8)  # teal water
+        assert heading(blank) is None
+        for deg in range(0, 360, 7):
+            a = np.radians(deg)
+            rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+            pts = (plane @ rot.T + (2, -1)) * size / 218 + size / 2  # not exactly centred, like in the game
+            mm = blank.copy()
+            cv2.circle(mm, (int(size * 0.44), int(size * 0.55)), size // 40, (230, 190, 40), -1)  # a cyan icon beside it
+            cv2.fillPoly(mm, [(pts * 16).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA, 4)
+            got = heading(mm)
+            assert got is not None and abs((got - deg + 180) % 360 - 180) < 5, (size, deg, got)
