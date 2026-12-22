@@ -80,7 +80,7 @@ map companion, second screen
 
 `from_store()` in `ultimap/app.py` tells them apart. The Store build:
 
-- doesn't check GitHub for updates, and hides that part of *About & safety* and the SmartScreen part;
+- doesn't check GitHub for updates, and hides the *Check for updates* button, that part of *About & safety* and the SmartScreen part;
 - can't restart as administrator: that needs the `allowElevation` capability, which Microsoft
   [approves in advance and rarely](https://learn.microsoft.com/windows/apps/package-and-deploy/app-capability-declarations).
   So its hotkeys don't work while the game has focus (Genshin runs as administrator); the panel says so and has a button

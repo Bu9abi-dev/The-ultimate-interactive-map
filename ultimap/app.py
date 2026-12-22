@@ -220,7 +220,7 @@ class ImportWorker(QThread):
 
 class UpdateWorker(QThread):
     """Asks GitHub for the latest release. Sends nothing about you; done({}) when it can't tell (offline...)."""
-    done = Signal(dict, bool)  # GitHub's release or {}, asked from the About dialog
+    done = Signal(dict, bool)  # GitHub's release or {}, asked with a button
 
     def __init__(self, manual: bool):
         super().__init__()
@@ -1637,7 +1637,13 @@ class MainWindow(QMainWindow):
 
     def check_updates(self, manual: bool):
         self.update_asked = True  # once per launch
-        if getattr(self, "update_worker", None) and self.update_worker.isRunning() or self.upd and self.upd["state"] == "loading":
+        loading = bool(self.upd) and self.upd["state"] == "loading"
+        if manual:  # a press always gets an answer: this one now, the result after it
+            self.js("toast", msg("update.loading" if loading else "update.checking"))
+        if getattr(self, "update_worker", None) and self.update_worker.isRunning():
+            self.update_worker.manual |= manual  # the check at the start is still running: answer you too
+            return
+        if loading:
             return
         self.update_worker = UpdateWorker(manual)
         self.update_worker.done.connect(self.on_update)
@@ -1648,6 +1654,8 @@ class MainWindow(QMainWindow):
         if newer(tag, VERSION):
             self.upd_file = setup_file(release) if installed() else None
             self.show_update(v=tag.lstrip("v"), mb=round(self.upd_file["size"] / 1e6) if self.upd_file else 0, state="new", pct=0)
+            if manual:
+                self.js("toast", msg("update.available", v=tag.lstrip("v")))
         elif manual:
             self.js("toast", msg("update.dev" if VERSION == "dev" else "update.latest" if tag else "update.failed"))
 

@@ -71,6 +71,10 @@
   .brand .lang:hover { border-color: var(--ink); }
   .brand .lang select { width: auto; max-width: 92px; height: 34px; padding: 0 4px; border: 0; background: none; font-size: 13px; }
   .globe { flex: none; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 2; }
+  .help { container-type: inline-size; gap: 6px; }
+  .help .ghost { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 4px; font-size: 12px; line-height: 1.25; text-align: start; }
+  .help svg { flex: none; }
+  @container (max-width: 265px) { .help svg { display: none; } .help .ghost { text-align: center; } }  /* a narrow panel: room for the words */
   /* a section shows in the tab its data-in names; the phone has pages of its own (data-page) */
   .panel:not([data-page]):not([data-tab=map]) > [data-in=map], .panel:not([data-page]):not([data-tab=routes]) > [data-in=routes],
   .panel:not([data-page]):not([data-tab=show]) > [data-in=show], .panel:not([data-tab=settings]) > [data-in=settings] { display: none; }
@@ -288,7 +292,6 @@
   summary:hover { color: var(--fg); }
   .tools { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; }
   .tools .link { padding: 0; font-size: 12px; }
-  .tools svg { vertical-align: -2px; margin-inline-end: 4px; }
   .toast { position: absolute; z-index: 1200; top: 18px; left: calc(50% + var(--panel) / 2); transform: translate(-50%, -8px); opacity: 0;
     padding: 8px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
@@ -538,6 +541,12 @@
       <select id="langTop" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></label>
   </div>
 
+  <div class="row help">
+    <button class="ghost not-store" id="updTop"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></svg><span data-i18n="tools.check">Check for updates</span></button>
+    <button class="ghost" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="14" height="14" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button>
+    <button class="ghost" id="reportBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h13l-2.5 4.5L18 13H5"/></svg><span data-i18n="tools.report">Report a problem</span></button>
+  </div>
+
   <div class="seg tabs" role="radiogroup" aria-label="Controls" data-i18n-aria="panel.aria">
     <label><input type="radio" name="tab" value="map" checked><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-i18n="mapSel.label">Map</span></label>
     <label><input type="radio" name="tab" value="routes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg><span data-i18n="phone.routes">Routes</span></label>
@@ -774,7 +783,7 @@
   <div class="foot" data-phone="show">
     <div class="row" id="keys" style="flex-wrap:wrap"><span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span></div>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" id="reportBtn" data-i18n="tools.report">Report a problem</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
 <div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the panel's width" data-i18n-title="size.drag"></div>
@@ -1126,7 +1135,7 @@
           <li data-i18n="about.clip">The clipboard: only when you press Import what I copied.</li>
           <li data-i18n="about.never">It never reads or writes game memory, injects anything into the game, or sends key presses or clicks to it.</li>
           <li data-i18n="about.network">Network: HoYoLAB's public map data and the image servers it links to. No account, no sign-in, no analytics. If you turn on the phone map, your PC also shows this map to devices on your home network that have its private code.</li>
-          <li class="not-store" data-i18n="about.github">It also asks GitHub once per start if a new version is out, unless you switch that off below, and downloads it when you press Update now.</li>
+          <li class="not-store" data-i18n="about.github">It also asks GitHub if a new version is out: once per start, unless you switch that off below, and when you press Check for updates. It downloads it only when you press Update now.</li>
           <li data-i18n="about.claims">Your claims stay on this PC, plus the backup folder you pick.</li>
         </ul>
       </section>
@@ -2198,7 +2207,7 @@ function closeNews() { $("news").hidden = true; if (newsFrom && newsFrom.focus) 
 $("newsX").addEventListener("click", closeNews);
 $("newsOk").addEventListener("click", closeNews);
 $("news").addEventListener("click", e => { if (e.target === $("news")) closeNews(); });
-$("updCheck").addEventListener("click", () => bridge.checkUpdates());
+for (const id of ["updTop", "updCheck"]) $(id).addEventListener("click", () => bridge.checkUpdates());
 let toastTimer;
 function toast(text) {
   const el = $("toast"); el.textContent = msg(text); el.classList.remove("act"); el.classList.add("show");

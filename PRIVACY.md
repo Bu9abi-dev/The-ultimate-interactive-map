@@ -23,8 +23,8 @@ problems. If you choose a backup folder, it copies your marked pins there. If th
 such as OneDrive, that service's own privacy policy covers the copy.
 
 **What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. The version
-from GitHub (not the one from the Microsoft Store) also asks GitHub once per start for the number of the newest version;
-you can switch that off under *About & safety*. When you press *Update now*, it downloads that version from GitHub. Like
+from GitHub (not the one from the Microsoft Store) also asks GitHub for the number of the newest version once per start,
+which you can switch off under *About & safety*, and when you press *Check for updates*. When you press *Update now*, it downloads that version from GitHub. Like
 any website, those servers see your IP address. The app adds nothing about you to these requests.
 
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
