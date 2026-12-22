@@ -128,5 +128,10 @@
     "en": ["Choose what shows over the game", "The new Custom overlay mode in Settings has a switch for each part: badge, photo, minimap icons, route path and pop-out map. So you can have the route path without the icons."],
     "ar": ["اختر ما يظهر فوق اللعبة", "وضع «مخصّص» الجديد في «الإعدادات» فيه مفتاح لكل جزء: الشارة والصورة وأيقونات الخريطة المصغّرة ومسار الطريق والخريطة المنبثقة. فيمكنك إظهار مسار الطريق من دون الأيقونات."],
     "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]
+  },
+  {
+    "en": ["A calmer panel and map", "The panel no longer jumps when the nearest thing changes or you open a menu, and the map no longer goes dark for a moment when the game's screen does."],
+    "ar": ["لوحة وخريطة أكثر ثباتًا", "لم تعد اللوحة تقفز عندما يتغير أقرب شيء إليك أو تفتح قائمة، ولم تعد الخريطة تُظلم للحظة عندما تُظلم شاشة اللعبة."],
+    "de": ["Ruhigere Leiste und Karte", "Die Leiste springt nicht mehr, wenn sich das Nächstgelegene ändert oder du ein Menü öffnest, und die Karte wird nicht mehr kurz dunkel, wenn der Bildschirm im Spiel es wird."]
   }
 ]

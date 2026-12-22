@@ -87,6 +87,10 @@
   .status .icon-btn { width: 32px; height: 32px; border-radius: 9px; }
   .status b { display: block; font-weight: 600; }
   .status span { color: var(--muted); font-size: 12px; }
+  /* always as high as the preview, however long the text: it changes as you walk, and moved the whole panel each time */
+  .panel:not([data-page]) .status:not([data-s=error]) .say { height: 56px; display: flex; flex-direction: column; justify-content: center; }
+  .panel:not([data-page]) .status:not([data-s=error]) span { flex: none; max-height: 36px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .panel:not([data-page]) .status b { line-height: 20px; }
 
   .label { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 6px; }
   .row { display: flex; gap: 8px; align-items: center; }
@@ -223,6 +227,13 @@
   .spot img[hidden] { display: none; }
   .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .spot figcaption:empty { display: none; }
+  /* room for the photo, three lines of hint and four things, whatever there is right now: what's below stays where it is */
+  .panel:not([data-page]) .spot img[hidden] { display: block; visibility: hidden; }
+  .panel:not([data-page]) .spot figcaption { display: block; height: calc(3 * 1.5em + 16px); overflow-y: auto; }
+  .panel:not([data-page]) .nearby { min-height: 172px; }
+  .panel:not([data-page]) #skipNear[hidden] { display: block; visibility: hidden; }
+  #nearBox.old :is(.spot, .nearby, #skipNear) { opacity: .45; }  /* paused or lost: where you were */
+  #nearBox.old .d { visibility: hidden; }
   .link.warn { color: var(--accent); }
   .ghost { flex: 1; min-height: 36px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line-hi); background: var(--raised); color: inherit;
     font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s; }
@@ -320,8 +331,10 @@
     display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--on-ink); }
   .near .take kbd { background: color-mix(in srgb, currentColor 16%, transparent); border-color: color-mix(in srgb, currentColor 45%, transparent); color: inherit; font-size: 13px; line-height: 22px; }
   .near .take:disabled { background: var(--green); cursor: default; }
-  .near .photo { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; border-radius: 14px; background: var(--fill); }
+  .near .photo { flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 14px; background: var(--fill); }
   .near .where { flex: none; margin: 0; max-height: 7.5em; overflow-y: auto; font-size: 15px; white-space: pre-line; }
+  .near.old article { opacity: .45; }  /* paused or lost: where you were, nothing to claim */
+  .near.old :is(.ask, .take) { visibility: hidden; }
   .near .got, .claimpop { animation: got var(--blink) linear forwards; }
   .claimpop { --blink: 1.8s; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(7,8,12,.75); border: 2.5px solid var(--green); }
@@ -329,7 +342,6 @@
   @keyframes got { 15%, 45% { opacity: .2; } 0%, 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
   body.isnear .gps[data-s=here] { display: none; }  /* the card says the same, bigger */
   body.isnear.guiding .near { top: calc(16px + var(--guideH, 0px)); max-height: calc(68vh - var(--guideH, 0px)); }  /* below the directions */
-  body.isnear #spotCard { display: none; }  /* the same photo, small */
   body.isnear .toast { top: auto; bottom: 28px; }
 
   /* first-run setup */
@@ -550,7 +562,7 @@
 
   <div class="status" id="status" data-phone data-s="idle" role="status" aria-live="polite">
     <div class="dot" aria-hidden="true"></div>
-    <div style="flex:1;min-width:0"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Pick the game window to start</span></div>
+    <div class="say" style="flex:1;min-width:0"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Pick the game window to start</span></div>
     <div class="preview" id="preview" aria-label="Minimap the app sees" title="Minimap the app sees" data-i18n-aria="preview.label" data-i18n-title="preview.label"></div>
     <button class="icon-btn" id="capOpen" aria-haspopup="dialog" aria-label="Capture details" title="Capture details" data-i18n-aria="cap.open" data-i18n-title="cap.open">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
@@ -1265,6 +1277,7 @@ function init(c) {
   map.on("dragstart", () => setFollow(false));
   map.on("moveend zoomend", drawFloors);
   map.createPane("floorDim").style.zIndex = 380;  // under the canvas dots (overlayPane 400) and pins
+  floorSvg = L.svg({ pane: "floorDim" });
   map.createPane("floorImg").style.zIndex = 390;
   Object.assign(map.createPane("pins").style, { zIndex: 590, pointerEvents: "none" });  // under the player and route stops
   pins = new Pins().addTo(map);
@@ -1479,10 +1492,13 @@ function popup(m) {
 
 const infos = new Map();  // marker id -> {img, content}, as they arrive
 function drawSpot() {  // panel card: where the nearest thing is
-  const info = infos.get(target) || {}, img = $("spotImg"); img.hidden = !info.img;
+  const info = infos.get(target), img = $("spotImg");
+  if (!target) $("spotCard").hidden = true;
+  if (!target || !info) return;  // still on its way: the last one stays until then, or the card would blink
+  img.hidden = !info.img;
   if (info.img) { img.src = info.img; img.onerror = () => { img.hidden = true; }; }
   $("spotHint").textContent = info.content || "";
-  $("spotCard").hidden = !info.img && !info.content;
+  $("spotCard").hidden = !!window.PHONE && !info.img && !info.content;
 }
 // Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
 function setPointInfo(id, info) {
@@ -1505,7 +1521,7 @@ function setPointInfo(id, info) {
 }
 
 // ---------- underground / other floors: overlay image + dimmed surface, for the one you're on, the popup's or nearest marker's, or all in view ----------
-let floors = new Map(), floorLayers = new Map(), popupFloor = null, deep = 0;  // deep: the floor you're on, 0: the surface
+let floors = new Map(), floorLayers = new Map(), floorSvg, popupFloor = null, deep = 0;  // deep: the floor you're on, 0: the surface
 function setDeep(id) {
   if (id === deep) return;
   deep = id; document.body.classList.toggle("deep", !!deep);
@@ -1520,8 +1536,9 @@ function setFloors(list) {
 function floorLayer(f) {
   const b = L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1));
   const g = L.layerGroup();
-  g.rect = L.rectangle(b, { pane: "floorDim", renderer: L.svg({ pane: "floorDim" }), interactive: false,
-    stroke: !f.has, color: "#F2C46D", weight: 1, dashArray: "4 6", fillColor: "#07080C", fillOpacity: .2 }).addTo(g);
+  // one drawing for all of them: with one each, 22 floors in view were 22 more window-sized layers for the graphics card
+  L.rectangle(b, { pane: "floorDim", renderer: floorSvg, interactive: false,
+    stroke: !f.has, color: "#F2C46D", weight: 1, dashArray: "4 6", fillColor: "#07080C", fillOpacity: 1 }).addTo(g);
   if (f.has) g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
   const label = document.createElement("div"); label.className = "floor-label";
   label.textContent = "▼ " + f.name;  // imported data: textContent only
@@ -1538,10 +1555,10 @@ function drawFloors() {
   }
   for (const [id, g] of floorLayers) if (!want.has(id)) { map.removeLayer(g); floorLayers.delete(id); }
   for (const id of want) if (!floorLayers.has(id)) floorLayers.set(id, floorLayer(floors.get(id)).addTo(map));
-  for (const [id, g] of floorLayers) {  // the floor you're looking at: darker surface, its map on top of overlapping floors
-    g.rect.setStyle({ fillOpacity: deep ? 0 : focus.has(id) ? .55 : .2 });
-    if (focus.has(id) && g.img) g.img.bringToFront();
-  }
+  // The surface behind their maps is darker, more so for a pin you opened. All of it alike: boxes dimmed one by one showed as
+  // squares where they overlap, and blinked as the nearest thing changed
+  map.getPane("floorDim").style.opacity = deep ? 0 : popupFloor ? .55 : .2;
+  for (const id of focus) { const g = floorLayers.get(id); if (g.img) g.img.bringToFront(); }  // on top of overlapping floors
 }
 
 function setClaimed(id, isClaimed) {
@@ -1598,10 +1615,15 @@ function fillNear(id) {
   if (info.content) { const p = document.createElement("p"); p.className = "where"; p.dir = "auto"; p.textContent = info.content; el.append(p); }
 }
 function hideNear() { nearHidden = new Set(closeIds); drawNear(); }
-new ResizeObserver(() => {  // you glide to the middle of what's left of the map
-  const n = $("near"); if (!window.PHONE) nearH = n.hidden ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
+let nearWait = 0;
+function fitNear(now) {  // you glide to the middle of what's left of the map
+  const n = $("near"), h = window.PHONE || n.hidden ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
+  clearTimeout(nearWait);
+  if (h < nearH && now !== true) { nearWait = setTimeout(fitNear, 2500, true); return; }  // the next one may show right away: don't slide there and back
+  nearH = h;
   if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
-}).observe($("near"));
+}
+new ResizeObserver(() => fitNear()).observe($("near"));
 new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));
 $("nearHide").addEventListener("click", hideNear);
 
@@ -1733,16 +1755,22 @@ let stale = false;  // paused or lost: you may be elsewhere by now
 function setNearby(list, close, old = false) {
   last.nearby = [list, close, old];
   if (old !== stale) { stale = old; updateGuide(); }
+  // paused or lost: the list and the card stay, grayed out, until you're found. Emptying them whenever you opened a menu made it all jump
+  const box = $("nearBox"), label = box.querySelector(".label");
+  box.classList.toggle("old", old); box.inert = old;
+  label.dataset.i18n = old ? "nearby.stale" : "nearby.label"; label.textContent = t(label.dataset.i18n);
+  $("near").classList.toggle("old", old);
+  if (old) return;
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
-  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, old, onRoute(), list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, onRoute(), list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
-  if (first !== target) { target = first; drawSpot(); drawFloors(); }  // no photo yet: the card hides until it comes
+  if (first !== target) { target = first; drawSpot(); drawFloors(); }
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
-  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(old ? "nearby.stale" : onRoute() ? "nearby.route" : "nearby.none"); ul.append(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(onRoute() ? "nearby.route" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
     b.className = "go"; c.className = "claim";
@@ -1964,11 +1992,13 @@ const routeBusy = id => { for (const b of ["guideGo", "routeGo"]) b === id ? $(b
 function guideNone() { routeBusy(); toast(t("guide.none")); }
 const DIRS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 let guideKey = "";
+let guideAt = -1, guideWas = "";
 function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
   if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale ? "next" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
+  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
+  guideAt = r.next; guideWas = what;  // paused or lost: it keeps saying the same
   const way = door && t(!deep ? "door.in" : s.ug ? "door.level" : "door.out");
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
   const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", claim = keysReach() ? cfg.keys.claim : "“" + t("guide.got") + "”";
@@ -2023,7 +2053,7 @@ function setStatus(state, sub) {
 }
 function setStatusSub() {  // while underground also which floor: imported data, textContent only
   const [state, sub] = last.status || [], f = state === "tracking" && floors.get(deep);
-  $("statusSub").textContent = msg(sub) + (f ? " · ▼ " + f.name : "");
+  $("statusSub").textContent = (f ? "▼ " + f.name + " · " : "") + msg(sub);  // the floor first: two lines is all there is
 }
 function setPreview(url) {
   last.preview = url;

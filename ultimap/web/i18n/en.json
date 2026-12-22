@@ -129,7 +129,7 @@
   "nearby.start": "What's around you shows up here.",
   "nearby.none": "Nothing unclaimed nearby.",
   "nearby.route": "While a route runs, only its stops are offered here.",
-  "nearby.stale": "Shows again as soon as you're found.",
+  "nearby.stale": "Where you were last seen",
   "nearby.here": "Right here",
   "nearby.close": "Close",
   "nearby.near": "Nearby",

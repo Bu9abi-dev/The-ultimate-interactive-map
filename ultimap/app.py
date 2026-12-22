@@ -381,6 +381,7 @@ class PointInfo(QObject):
             self.ready.emit(marker_id, out)
         except Exception as e:  # nice-to-have: never break tracking over it
             log.warning("point info %s failed: %s", pid, e)
+            self.ready.emit(marker_id, {"content": "", "img": ""})  # the panel waits with the last pin's photo until this one's is here
         finally:
             self.busy.discard(key)
 
@@ -1505,7 +1506,7 @@ class MainWindow(QMainWindow):
         self.floors: dict[int, dict] = {}  # see read_floors
         self.heading: float | None = None  # degrees clockwise from north, from the last fix
         # capture screen: mode (window / screen / file / None), last error, when we last matched
-        self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle"}
+        self.cap = {"mode": None, "error": "", "fixAt": None, "stats": {}, "state": "idle", "shownAt": 0.0}
         self.snap = (None, None)  # last minimap crop and whole frame of a stopped worker, for diagnostics
         self.nearby: list[tuple[dict, float]] = []
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
@@ -2113,13 +2114,16 @@ class MainWindow(QMainWindow):
 
     # ---------- capture status ----------
     def set_state(self, state, sub):
-        """Status card, sent only when it changes (fix/lost/paused arrive ~10 times a second)."""
-        key = (state, json.dumps(sub, sort_keys=True))
-        if key != self.cap.get("shown"):
-            self.cap["shown"], self.cap["state"] = key, state
+        """Status card, sent only when it changes (fix/lost/paused arrive ~10 times a second), the number of matches once
+        a second: it's different in every frame."""
+        key, now = (state, json.dumps(sub, sort_keys=True)), time.monotonic()
+        if key != self.cap.get("shown") and not (state == self.cap["state"] == "tracking" and now - self.cap["shownAt"] < 1):
+            self.cap["shown"], self.cap["shownAt"], self.cap["state"] = key, now, state
             self.js("setStatus", state, sub)
 
     def on_lost(self, checking):
+        if self.cap["state"] == "tracking" and time.monotonic() - self.cap["fixAt"] < 1:
+            return  # a frame or two without a match is normal: no "Searching" that is gone before you can read it
         self.set_state("searching", msg("status.checking" if checking else "status.looking"))
         if self.cap["fixAt"] and time.monotonic() - self.cap["fixAt"] > 2:  # not for a frame or two
             self.set_stale()
@@ -2277,6 +2281,11 @@ class MainWindow(QMainWindow):
             return
         offer = self.offered()
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **offer)
+        # the nearest one keeps its place until another is clearly closer: halfway between two, its photo went back and forth
+        first = next((n for n in around[:4] if self.nearby and n[0]["id"] == self.nearby[0][0]["id"] and n[1] < around[0][1] + 5), None)
+        if first:
+            around.remove(first)
+            around.insert(0, first)
         stop = None if self.stale else self.route_pin()
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]

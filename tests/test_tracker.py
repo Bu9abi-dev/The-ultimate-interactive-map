@@ -77,6 +77,9 @@ def test_underground_floor_is_found_and_told_apart(tmp_path):
             assert fix and abs(fix.x - x) < 3 and abs(fix.y - y) < 3 and fix.floor == floor, (floor, i, fix)
     seen = [t.locate(fake_minimap(game, 700 + i, 640, 0.83)).floor for i in range(6)]
     assert seen == [0, 0, 0, 3, 3, 3]  # a floor that shows for a moment only is the game fading a menu out
+    t.reset()  # and on the surface the game fading to black is not a cave: the map went dark and back each time
+    fade = [1, .7, .4, .2, .1, .1, .1, .2, .4, .7, 1, 1]
+    assert {t.locate((fake_minimap(m, 700 + i, 640, 0.83) * b).astype(np.uint8)).floor for i, b in enumerate(fade)} == {0}
     assert MinimapTracker(m, str(tmp_path / "map_features.npz")).locate(fake_minimap(game, 850, 700, 0.83)) is None  # what it was like without
     again = MinimapTracker(lambda: m, str(tmp_path / "map_features.npz"), m.shape[:2], floors=floors)  # from the cache
     assert again.locate(fake_minimap(game, 850, 700, 0.83)).floor == 3
