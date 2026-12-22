@@ -4,7 +4,7 @@
 
 ![The map following a short run past chests in Starfell Valley, with auto-collect ticking them off](docs/demo.gif)
 
-<sub>The app itself, driven along a recorded path (chests only, auto-collect on). Not game footage.</sub>
+<sub>The app itself, fed positions along a planned path past five chests (chests only, auto-collect on). Not game footage.</sub>
 
 ## What this app touches
 
