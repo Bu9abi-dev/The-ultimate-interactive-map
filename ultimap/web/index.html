@@ -332,6 +332,14 @@
   .steps i.on { width: 22px; background: var(--gold); }
   .steps i.past { background: rgba(242,196,109,.5); }
   @keyframes fade { from { opacity: 0; } }
+  /* walkthrough: a hole in the shade over the part it's about, and a card beside it */
+  .tour { background: none; }
+  .tour .hole { position: absolute; border-radius: 16px; box-shadow: 0 0 0 2px var(--gold), 0 0 0 200vmax rgba(4, 5, 8, .72);
+    transition: left .25s var(--ease), top .25s var(--ease), width .25s var(--ease), height .25s var(--ease); }
+  .tour .dlg { position: absolute; width: min(360px, 100vw - 32px); transition: left .25s var(--ease), top .25s var(--ease); }
+  .tour .body h2 { margin: 0 0 6px; font: 600 18px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .tour footer { justify-content: flex-end; }
+  .tour footer .link { margin-inline-end: auto; }
   /* capture status */
   .cap .dlg { width: min(560px, 100%); max-height: min(760px, calc(100vh - 48px)); }
   .cap .body { display: flex; flex-direction: column; gap: 14px; }
@@ -689,9 +697,9 @@
   </section>
 
   <div class="foot" data-phone="show">
-    <span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span>
+    <div class="row" id="keys" style="flex-wrap:wrap"><span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span></div>
     <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
+    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button><button class="link" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button></div>
   </div>
 </aside>
 <div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the panel's width" data-i18n-title="size.drag"></div>
@@ -799,6 +807,22 @@
   <button class="fab" id="follow" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span data-i18n="follow">Follow me</span>
   </button>
+</div>
+
+<div class="setup tour" id="tour" hidden>
+  <div class="hole" id="tourHole"></div>
+  <div class="dlg" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourText">
+    <div class="body" aria-live="polite">
+      <p class="label" id="tourStep"></p>
+      <h2 id="tourTitle"></h2>
+      <p id="tourText"></p>
+    </div>
+    <footer>
+      <button class="link" id="tourSkip" data-i18n="setup.skip">Skip</button>
+      <button class="ghost" id="tourBack" data-i18n="setup.back">Back</button>
+      <button class="primary" id="tourNext">Next</button>
+    </footer>
+  </div>
 </div>
 
 <div class="setup cap" id="cap" hidden>
@@ -1957,7 +1981,7 @@ function fillNews() {
   }));
 }
 function showNews(n) { last.news = n; fillNews(); newsFrom = document.activeElement; $("news").hidden = false; $("newsOk").focus(); }
-function closeNews() { $("news").hidden = true; if (newsFrom && newsFrom.focus) newsFrom.focus(); }
+function closeNews() { $("news").hidden = true; if (newsFrom && newsFrom.focus) newsFrom.focus(); bridge.runTour(false); }
 $("newsX").addEventListener("click", closeNews);
 $("newsOk").addEventListener("click", closeNews);
 $("news").addEventListener("click", e => { if (e.target === $("news")) closeNews(); });
@@ -2048,11 +2072,48 @@ $("setupClose").addEventListener("click", closeSetup);
 $("setupBackup").addEventListener("click", () => bridge.chooseBackup());
 $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
+// ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its tab] ----------
+const TOUR = [["intro"], ["start", "section:has(#go)"], ["status", "#status"], ["route", "section:has(#guideGo)"],
+  ["show", "section:has([data-cat])"], ["claim", "#keys"], ["mode", "section:has(#modeLabel)", "settings"], ["more", ".tools"]];
+let tourAt = 0, tourFrom = null;
+function startTour() { tourFrom = document.activeElement; $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
+function tourGo(i) {
+  const [name, part, tab] = TOUR[tourAt = i], end = i === TOUR.length - 1;
+  if (window.showTab) showTab(tab || "map");
+  $("tourStep").textContent = t("setup.step", { i: i + 1, n: TOUR.length });
+  $("tourTitle").textContent = t(`tour.${name}.title`); $("tourText").textContent = t(`tour.${name}.text`, cfg.keys);
+  $("tourBack").hidden = !i; $("tourSkip").hidden = end; $("tourNext").textContent = t(end ? "setup.finish" : "setup.next");
+  if (part) document.querySelector(part).scrollIntoView({ block: "center" });
+  placeTour();
+}
+function placeTour() {
+  if ($("tour").hidden) return;
+  const part = TOUR[tourAt][1], card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, pad = part ? 8 : 0;
+  const r = part ? document.querySelector(part).getBoundingClientRect() : new DOMRect(innerWidth / 2, innerHeight / 2);
+  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const top = Math.max(r.top - pad, 8), bottom = Math.min(r.bottom + pad, innerHeight - 8);
+  Object.assign($("tourHole").style, { left: r.left - pad + "px", top: top + "px", width: r.width + 2 * pad + "px", height: bottom - top + "px" });
+  const x = !part ? (innerWidth - w) / 2 : panel.left < innerWidth - panel.right ? panel.right + 16 : panel.left - 16 - w;  // beside the panel
+  card.style.left = Math.max(16, Math.min(x, innerWidth - w - 16)) + "px";
+  card.style.top = Math.max(16, Math.min((top + bottom - h) / 2, innerHeight - h - 16)) + "px";
+}
+function closeTour() {
+  $("tour").hidden = true; bridge.tourDone();
+  if (window.showTab) showTab("map");
+  document.querySelector(".panel").scrollTop = 0;
+  if (tourFrom && tourFrom.focus) tourFrom.focus();
+}
+$("tourNext").addEventListener("click", () => tourAt < TOUR.length - 1 ? tourGo(tourAt + 1) : closeTour());
+$("tourBack").addEventListener("click", () => { tourGo(tourAt - 1); if (!tourAt) $("tourNext").focus(); });
+$("tourSkip").addEventListener("click", closeTour);
+$("runTour").addEventListener("click", () => bridge.runTour(true));
+const tourWatch = new ResizeObserver(placeTour);  // the window, or something in the panel that pushes the rest down
+for (const el of [document.body, ...document.querySelector(".panel").children]) tourWatch.observe(el);
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "news", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "about", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, setup: closeSetup, cap: closeCap })[dlg.id](); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, about: closeAbout, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -2202,7 +2263,7 @@ for (const el of document.querySelectorAll("[data-size]")) {
   el.addEventListener("input", () => showSize(el));
   el.addEventListener("change", () => bridge.setOption(el.id, el.value));
 }
-for (const dlg of document.querySelectorAll(".dlg")) {  // dialogs: drag the lower corner, kept until the app closes
+for (const dlg of document.querySelectorAll(".setup:not(.tour) .dlg")) {  // dialogs: drag the lower corner, kept until the app closes
   const g = dlg.appendChild(document.createElement("div")); g.className = "dlg-grip"; g.ariaHidden = "true";
   g.addEventListener("pointerdown", e => g.setPointerCapture(e.pointerId));
   g.addEventListener("pointermove", e => {

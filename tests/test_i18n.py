@@ -35,6 +35,7 @@ def test_every_key_the_code_uses_exists():
     from ultimap.app import BADGE_SPOTS
     used |= {"spot." + re.sub(r"\W+", "_", s.lower()) for s in BADGE_SPOTS}
     used |= {f"dir.{d}" for d in re.search(r"DIRS = \[([^\]]+)\]", html).group(1).replace('"', "").split(", ")}
+    used |= {f"tour.{s}.{k}" for s in re.findall(r'\["(\w+)"', re.search(r"const TOUR = (.+?);", html, re.S).group(1)) for k in ("title", "text")}
     used |= {f"guide.{s}" for s in re.findall(r"\.gps\[data-s=(\w+)\]", html)}
     used |= {f"datalang.{c}" for c in set(i18n.HOYOLAB.values())}
     used = {k for k in used if not k.endswith(".")}  # t("status." + state): covered above

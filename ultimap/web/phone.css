@@ -13,7 +13,7 @@ button, select, label { touch-action: manipulation; }
 .small .panel { overflow: hidden; }
 .panel.drag { transition: none; }
 .panel > *, .panel .label { flex: none; }
-.panel > :not([data-phone]), .panel-grip, .status .preview, .foot .hk, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
+.panel > :not([data-phone]), .panel-grip, .status .preview, #keys, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
 .panel[data-page=near] > :is([data-phone=routes], [data-phone=show]),
 .panel[data-page=routes] > :is([data-phone=near], [data-phone=show]),
 .panel[data-page=show] > :is([data-phone=near], [data-phone=routes]) { display: none; }
