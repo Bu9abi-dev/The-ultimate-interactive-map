@@ -148,3 +148,40 @@ def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_telepor
     W.skip_stop(w)
     assert w.route["next"] == len(stops) and all(s.get("done") for s in stops if "id" in s)
     W.skip_stop(w)  # nothing left: nothing happens
+
+
+def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
+    import json
+    from unittest.mock import MagicMock
+    from ultimap.app import CATS, MainWindow as W
+    from ultimap.markers import MarkerDB
+    pins = [{"id": i, "type": t, "cat": c, "x": x, "y": 0} for i, t, c, x in (
+        ("ice", "Prime Ice Construct", "puzzles", 1), ("o1", "Cryoculus", "oculi", 20), ("chest", "Common Chest", "chests", 25), ("o2", "Cryoculus", "oculi", 300))]
+    (tmp_path / "m.json").write_text(json.dumps(pins))
+    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=1, heading=None, route=None,
+                  opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "spot": "", "iconSize": 100, "autoCollect": True, "mode": "full"},
+                  setup_open=False, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")))
+    w.routes.doors, w.shows, w.spots_around = {}, lambda key: True, lambda: [{"id": "farm-0", "type": "Hilichurl", "x": 5, "y": 5}]
+    for name in ("only", "offered", "here", "to_get", "route_pin", "advance_route", "update_nearby"):
+        setattr(w, name, getattr(W, name).__get__(w))
+
+    def seen():
+        w.update_nearby()
+        ids = lambda view, k: [i[0]["id"] for i in view.update_view.call_args.args[k]]
+        return [m["id"] for m in w.closest], [m["id"] for m, _ in w.nearby], ids(w.overlay, 0), ids(w.popout, 2)
+    everything = ["ice", "o1", "chest", "o2", "farm-0"]
+    assert seen() == (["ice", "o1"], everything[:4], everything, everything)
+    stop = lambda i, x: {"id": i, "x": x, "y": 0, "ug": False}
+    w.route = {"name": "Snezhnaya", "icon": None, "farm": False, "next": 0, "stops": [stop("o1", 20), stop("o2", 300)]}
+    big = ["o1", "o2", "ice", "chest", "farm-0"]
+    assert seen() == (["o1"], ["o1", "o2"], ["o1", "o2"], big)  # not the puzzle you're standing on
+    w.opts["oculi"] = False  # hidden on the map: still what the route is for
+    assert seen()[:3] == (["o1"], ["o1", "o2"], ["o1", "o2"])
+    w.opts["oculi"] = True
+    w.auto.update.return_value = [pins[0], pins[1]]
+    W.on_fix(w, 0, 0, 1, 9, False, None)
+    assert w.db.claimed == {"o1"}  # auto-collect too
+    w.db.set_claimed("o2")
+    assert seen()[0] == ["ice", "chest"]  # finished: back to everything
+    w.route = {"name": "Crystal Core", "icon": None, "farm": True, "next": 0, "stops": [stop("stop-0", 60)]}
+    assert seen() == ([], [], ["stop-0"], ["stop-0", "ice", "chest", "farm-0"])  # farming: nothing to claim

@@ -600,7 +600,7 @@
       <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
     </div>
     <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button></div>
-    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls.</p>
+    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls. Until the route ends, only its stops are offered to claim.</p>
   </section>
 
   <section data-in="routes" data-phone="routes">
@@ -1661,11 +1661,11 @@ function centerOn(latlng, zoom, opts) {
 function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
 
+const onRoute = () => !!routeData && routeData.next < routeData.stops.length;  // it says where to go, and only its stops are offered
 // dashed line from you to the nearest unclaimed thing
 function drawRoute() {
   const m = target && markers[byId.get(target)];
-  const busy = routeData && routeData.next < routeData.stops.length;  // the route says where to go
-  if (!m || busy || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
+  if (!m || onRoute() || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
   const pts = [player.getLatLng(), ll(m.x, m.y)];
   if (route) route.setLatLngs(pts);
   else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
@@ -1677,7 +1677,7 @@ function setNearby(list, close, old = false) {
   last.nearby = [list, close, old];
   if (old !== stale) { stale = old; updateGuide(); }
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
-  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, old, list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
+  const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, old, onRoute(), list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
   nearKey = key;
   const first = list.length ? list[0].id : null;
@@ -1685,7 +1685,7 @@ function setNearby(list, close, old = false) {
   drawRoute();
   nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
-  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(old ? "nearby.stale" : "nearby.none"); ul.append(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(old ? "nearby.stale" : onRoute() ? "nearby.route" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
     const li = document.createElement("li"), b = document.createElement("button"), c = document.createElement("button");
     b.className = "go"; c.className = "claim";
