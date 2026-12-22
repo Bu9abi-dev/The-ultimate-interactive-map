@@ -108,5 +108,10 @@
     "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
     "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
     "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
+  },
+  {
+    "en": ["Choose what shows over the game", "The new Custom overlay mode in Settings has a switch for each part: badge, photo, minimap icons, route path and pop-out map. So you can have the route path without the icons."],
+    "ar": ["اختر ما يظهر فوق اللعبة", "وضع «مخصّص» الجديد في «الإعدادات» فيه مفتاح لكل جزء: الشارة والصورة وأيقونات الخريطة المصغّرة ومسار الطريق والخريطة المنبثقة. فيمكنك إظهار مسار الطريق من دون الأيقونات."],
+    "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]
   }
 ]
