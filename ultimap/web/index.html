@@ -13,6 +13,7 @@
     --fg: #EEF1F7; --muted: #9AA3B5; --dim: #6B7385;
     --gold: #F2C46D; --gold-ink: #1A1408; --teal: #4FD1C5; --amber: #F59E0B; --red: #F87171; --green: #34D399;
     --ease: cubic-bezier(.2, .8, .2, 1);
+    --panel: min(var(--panelW, 316px), 100vw - 64px);  /* panel width: drag its edge, or Widget sizes */
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
@@ -26,10 +27,15 @@
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
   /* floating glass panel */
-  .panel { position: absolute; z-index: 1000; top: 16px; inset-inline-start: 16px; bottom: 16px; width: 316px;
+  .panel { position: absolute; z-index: 1000; top: 16px; inset-inline-start: 16px; bottom: 16px; width: var(--panel);
     display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
     background: rgba(14, 16, 24, .94); transform: translateZ(0);  /* no live blur: it flickered while the map follows you */
     border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .panel-grip { position: absolute; z-index: 1000; top: 38px; bottom: 38px; inset-inline-start: calc(16px + var(--panel)); width: 12px;
+    display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
+  .panel-grip::after { content: ""; width: 4px; height: 48px; border-radius: 2px; background: #fff; opacity: .55;
+    box-shadow: 0 0 0 1px rgba(7,8,12,.6); transition: height .2s var(--ease), opacity .15s; }
+  .panel-grip:hover::after, .panel-grip:active::after { height: 80px; opacity: 1; background: var(--gold); }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand svg { flex: none; }
   .brand h1 { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
@@ -108,10 +114,10 @@
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width .4s var(--ease); }
 
   /* indexing progress */
-  .loader { position: absolute; z-index: 1100; left: calc(50% + 166px); bottom: 28px; transform: translateX(-50%); width: min(440px, 50vw);
+  .loader { position: absolute; z-index: 1100; left: calc(50% + var(--panel) / 2 + 8px); bottom: 28px; transform: translateX(-50%); width: min(440px, 50vw);
     padding: 16px 18px; border-radius: 16px; background: rgba(16, 18, 26, .94);
     border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.4); transition: opacity .4s, transform .4s var(--ease); }
-  [dir=rtl] .loader, [dir=rtl] .toast { left: calc(50% - 166px); }  /* panel on the right */
+  [dir=rtl] .loader, [dir=rtl] .toast { left: calc(50% - var(--panel) / 2 - 8px); }  /* panel on the right */
   .loader.done { opacity: 0; transform: translateX(-50%) translateY(16px); pointer-events: none; }
   .loader .top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
   .loader .top b { font-weight: 600; }
@@ -201,7 +207,7 @@
   .switch + .switch { margin-top: 6px; }
   [data-modes][hidden] { display: none; }
   .seg { display: grid; grid-template-columns: auto auto auto; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
-  .seg label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 6px; border-radius: 9px; cursor: pointer;
+  .seg label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 2px; border-radius: 9px; cursor: pointer;
     color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; transition: background .15s, color .15s; }
   .seg label:hover { color: var(--fg); }
   .seg label:has(:checked) { background: var(--gold); color: var(--gold-ink); }
@@ -219,7 +225,7 @@
   summary:hover { color: var(--fg); }
   .tools { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; }
   .tools .link { padding: 0; font-size: 12px; }
-  .toast { position: absolute; z-index: 1200; top: 18px; left: calc(50% + 166px); transform: translate(-50%, -8px); opacity: 0;
+  .toast { position: absolute; z-index: 1200; top: 18px; left: calc(50% + var(--panel) / 2 + 8px); transform: translate(-50%, -8px); opacity: 0;
     padding: 8px 14px; border-radius: 12px; background: rgba(16, 18, 26, .94); border: 1px solid var(--line-hi);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -234,6 +240,12 @@
   .setup[hidden] { display: none; }
   .setup .dlg { width: min(520px, 100%); max-height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; gap: 14px; padding: 22px;
     background: rgba(14, 16, 24, .97); border: 1px solid var(--line-hi); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .setup .dlg { position: relative; max-width: 100%; }
+  .setup .dlg[style*=height] { min-width: min(400px, 100%); min-height: min(360px, 100vh - 48px); max-height: calc(100vh - 48px); }  /* resized: up to the window, not the usual height */
+  .dlg-grip { position: absolute; bottom: 0; inset-inline-end: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; opacity: .5;
+    background: linear-gradient(135deg, transparent 55%, var(--fg) 55% 61%, transparent 61% 70%, var(--fg) 70% 76%, transparent 76%) 0 0 / 16px 16px no-repeat; }
+  .dlg-grip:hover, .dlg-grip:active { opacity: 1; }
+  [dir=rtl] .dlg-grip { transform: scaleX(-1); cursor: nesw-resize; }
   .setup header { display: flex; align-items: center; gap: 12px; }
   .setup header h2 { flex: 1; margin: 0; font: 600 18px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
   .setup .icon-btn { width: 44px; height: 44px; }
@@ -333,9 +345,9 @@
   .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
   .rstop.done { opacity: .35; filter: grayscale(1); }
   /* guided route: directions over the map, in the route's teal */
-  .guide { position: absolute; z-index: 1050; top: 16px; left: calc(50% + 166px); transform: translateX(-50%); width: min(460px, calc(100vw - 468px)); min-width: 300px;
+  .guide { position: absolute; z-index: 1050; top: 16px; left: calc(50% + var(--panel) / 2 + 8px); transform: translateX(-50%); width: min(460px, 100vw - var(--panel) - 152px); min-width: 260px;
     padding: 12px; border-radius: 18px; background: rgba(14, 16, 24, .94); border: 1px solid rgba(45,212,191,.45); box-shadow: 0 16px 40px rgba(0,0,0,.4); }
-  [dir=rtl] .guide { left: calc(50% - 166px); }
+  [dir=rtl] .guide { left: calc(50% - var(--panel) / 2 - 8px); }
   .guide[hidden], .guide [hidden] { display: none; }
   .guide .now { display: flex; align-items: center; gap: 12px; }
   .guide .sign { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: rgba(45,212,191,.14); color: #2DD4BF; }
@@ -497,6 +509,27 @@
       </div>
     </details>
     <details>
+      <summary data-i18n="size.title">Widget sizes</summary>
+      <div class="field">
+        <label for="panelW"><span data-i18n="size.panel">This panel</span><span id="panelWVal"></span></label>
+        <input type="range" id="panelW" data-size min="288" max="720" step="4">
+      </div>
+      <div class="field" data-modes="nearby full">
+        <label for="badgeSize"><span data-i18n="opt.explore">Exploration badge</span><span id="badgeSizeVal"></span></label>
+        <input type="range" id="badgeSize" data-size min="50" max="300" step="10">
+      </div>
+      <div class="field" data-modes="full">
+        <label for="photoSize"><span data-i18n="opt.gamePhoto">Location photo in game</span><span id="photoSizeVal"></span></label>
+        <input type="range" id="photoSize" data-size min="50" max="300" step="10">
+      </div>
+      <div class="field" data-modes="full">
+        <label for="iconSize"><span data-i18n="opt.overlay">Icons on in-game minimap</span><span id="iconSizeVal"></span></label>
+        <input type="range" id="iconSize" data-size min="50" max="200" step="10">
+      </div>
+      <p class="hint" data-modes="full" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
+      <button class="link" id="sizesReset" data-i18n="size.reset">Back to the original sizes</button>
+    </details>
+    <details>
       <summary data-i18n="key.title">Change hotkeys</summary>
       <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
       <div class="field key"><span id="hk-claim" data-i18n="key.claim">Claim what's next to you</span><button id="hkb-claim" data-hotkey="claim" aria-labelledby="hk-claim hkb-claim"></button></div>
@@ -558,6 +591,7 @@
     <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
   </div>
 </aside>
+<div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the panel's width" data-i18n-title="size.drag"></div>
 
 <div class="loader" id="loader" role="progressbar" aria-label="Preparing map" data-i18n-aria="loader.aria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="top"><b id="loadStage" data-i18n="loader.starting">Starting…</b><span id="loadPct">0%</span></div>
@@ -1543,6 +1577,8 @@ function setOpts(o) {
   const refloor = cfg.opts && cfg.opts.floors !== o.floors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
+  for (const el of document.querySelectorAll("[data-size]")) { el.value = o[el.id]; showSize(el); }
+  sizePanel();
   for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
   for (const el of document.querySelectorAll("[data-mode]")) el.checked = el.value === o.mode;
   for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
@@ -1557,6 +1593,10 @@ function setOpts(o) {
   if (refilter) pins.redraw();
   if (refloor) drawFloors();
 }
+function showSize(el) {
+  $(el.id + "Val").textContent = el.id === "panelW" ? t("unit.px", { n: +el.value }) : (el.value / 100).toLocaleString(numLocale(), { style: "percent" });
+}
+const sizePanel = () => document.documentElement.style.setProperty("--panelW", $("panelW").value + "px");
 function setProfiles(p) {
   last.profiles = p;
   const sp = $("setupPath"); sp.textContent = p.backup || t("setup.noBackup"); sp.classList.toggle("off", !p.backup);
@@ -1831,6 +1871,31 @@ $("backup").addEventListener("click", () => bridge.chooseBackup());
 $("import").addEventListener("click", () => bridge.importClaims());
 $("radius").addEventListener("input", e => { $("radiusVal").textContent = t("unit.px", { n: +e.target.value }); });
 $("radius").addEventListener("change", e => { cfg.opts.radius = +e.target.value; bridge.setOption("radius", e.target.value); });
+for (const el of document.querySelectorAll("[data-size]")) {
+  el.addEventListener("input", () => showSize(el));
+  el.addEventListener("change", () => bridge.setOption(el.id, el.value));
+}
+for (const dlg of document.querySelectorAll(".dlg")) {  // dialogs: drag the lower corner, kept until the app closes
+  const g = dlg.appendChild(document.createElement("div")); g.className = "dlg-grip"; g.ariaHidden = "true";
+  g.addEventListener("pointerdown", e => g.setPointerCapture(e.pointerId));
+  g.addEventListener("pointermove", e => {
+    if (!g.hasPointerCapture(e.pointerId)) return;
+    const r = dlg.getBoundingClientRect();  // stays centred, so both sides move: twice the distance from its middle
+    dlg.style.width = Math.abs(2 * e.clientX - r.left - r.right) + "px";
+    dlg.style.height = Math.abs(2 * e.clientY - r.top - r.bottom) + "px";
+  });
+}
+$("sizesReset").addEventListener("click", () => {
+  for (const dlg of document.querySelectorAll(".dlg")) dlg.removeAttribute("style");
+  bridge.resetSizes();
+});
+$("panelGrip").addEventListener("pointerdown", e => e.target.setPointerCapture(e.pointerId));
+$("panelGrip").addEventListener("pointermove", e => {
+  if (!e.target.hasPointerCapture(e.pointerId)) return;
+  $("panelW").value = (rtl() ? innerWidth - e.clientX : e.clientX) - 22;  // 16 px margin and half the grip; the slider keeps it in range
+  showSize($("panelW")); sizePanel();
+});
+$("panelGrip").addEventListener("lostpointercapture", () => bridge.setOption("panelW", $("panelW").value));
 $("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; bridge.setOption("spot", e.target.value); });
 
 for (const el of document.querySelectorAll("[data-lang]")) el.addEventListener("change", e => bridge.setLang(e.target.value));
