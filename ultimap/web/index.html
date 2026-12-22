@@ -586,7 +586,7 @@
       <button class="ghost tall" id="routeGo" disabled data-i18n="guide.start">Start route</button>
     </div>
     <p class="route-info" id="routeInfo" role="status" aria-live="polite"></p>
-    <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off when you reach it.</p>
+    <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on.</p>
   </section>
 
   <section class="card" data-in="settings">
@@ -1767,7 +1767,9 @@ function updateGuide() {  // with every fix; the text only when it changes
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
     : iso([s.waypoint && s.place, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
-  $("guideGot").hidden = !s || s.waypoint || r.farm; $("guideSkip").hidden = !s || s.waypoint && !r.farm; $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
+  $("guideGot").hidden = !s || s.waypoint || r.farm; $("guideSkip").hidden = !s || s.waypoint && !r.farm;
+  $("guideSkip").textContent = t(s && s.waypoint ? "guide.skipPlace" : "skip.one");  // farming: a waypoint you don't have
+  $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
 }
 function fillSteps() {  // every walk still to come, the current one with its stops
   const r = routeData, box = $("guideSteps");

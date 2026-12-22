@@ -2261,7 +2261,7 @@ class MainWindow(QMainWindow):
         self.send_route(fit=not stops[0].get("waypoint"))  # a waypoint: the page goes there by itself
         self.update_nearby()
 
-    def send_route(self, fit: bool | str = False):
+    def send_route(self, fit: bool = False):
         self.js("setRoute", self.route, fit)
 
     def to_get(self, stop) -> bool:
@@ -2278,16 +2278,20 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     def advance_route(self):
-        """Next stop claimed or skipped (farming: reached): move on to the one after."""
+        """Next stop claimed or skipped (farming: been there): move on to the one after."""
         r = self.route
         if not r:
             return
         stops, got = r["stops"], []
-        if r["farm"] and self.pos:  # it grows back, so there's nothing to claim: a spot is done once you've stood at it
-            near = max(10, self.opts["radius"] / 2)  # as close as auto-collect wants
-            got = [k for k, s in enumerate(stops) if not s.get("waypoint") and not s.get("done") and math.dist((s["x"], s["y"]), self.pos) <= near]
-            for k in got:
-                stops[k]["done"] = True
+        if r["farm"] and self.pos:  # it grows back, so there's nothing to claim: a spot is done once you've been at it and walk on
+            for k, s in enumerate(stops):
+                if s.get("waypoint") or s.get("done"):
+                    continue
+                if math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
+                    s["been"] = True
+                elif s.get("been"):
+                    s["done"] = True
+                    got.append(k)
         i, hop = next_stop(stops, self.to_get, self.pos and {"x": self.pos[0], "y": self.pos[1]}, r["next"])
         if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
             stops.insert(i, teleport_to(stops[i]))

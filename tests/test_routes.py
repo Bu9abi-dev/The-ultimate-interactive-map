@@ -101,7 +101,7 @@ def test_next_stop_follows_what_is_left_and_where_you_are():
     assert at(3, 100) == (4, False)
 
 
-def test_farming_ticks_off_what_you_reach_and_skips_a_walk_you_cant_teleport_to():
+def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_teleport_to():
     from types import SimpleNamespace
     from ultimap.app import MainWindow as W
     ways = [{"x": 0, "y": 0}, {"x": 5000, "y": 0}]
@@ -111,8 +111,8 @@ def test_farming_ticks_off_what_you_reach_and_skips_a_walk_you_cant_teleport_to(
     w.to_get, w.update_nearby = lambda s: W.to_get(w, s), lambda: W.advance_route(w)
     go = lambda x: (setattr(w, "pos", (x, 0)), W.advance_route(w), w.route["next"])[-1]
     assert go(2000) == 0 and go(5) == 1  # teleport, then the first spot
-    assert go(100) == 1 and calls[-1] == ("setRouteNext", 1, [2])  # the second one first: it counts too
-    assert go(50) == 3
+    assert go(100) == 1 and go(75) == 1 and calls[-1] == ("setRouteNext", 1, [2])  # the second one first: it counts too
+    assert go(50) == 1 and go(75) == 3  # still there, then walking on
     W.skip_stop(w)
     assert stops[w.route["next"]].get("waypoint")  # the third skipped: on to the next walk
     W.skip_stop(w)
