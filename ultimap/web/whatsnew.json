@@ -83,5 +83,10 @@
     "en": ["It finds you in cities and under pins", "The game zooms the minimap in when you walk into a city like Mondstadt, and the app lost you there. Now it follows you in, and it looks past the shop icons and pins that cover your minimap, so you can keep your pins."],
     "ar": ["يجدك في المدن وتحت العلامات", "تُقرّب اللعبة الخريطة المصغرة عند دخولك مدينة مثل موندشتات، وكان التطبيق يفقدك هناك. الآن يتتبعك داخلها، ويتجاهل أيقونات المتاجر والعلامات التي تغطي خريطتك المصغرة، فيمكنك الاحتفاظ بعلاماتك."],
     "de": ["Findet dich in Städten und unter Markierungen", "In Städten wie Mondstadt zoomt das Spiel die Minikarte heran, und die App hat dich dort verloren. Jetzt folgt sie dir hinein und blickt durch Ladensymbole und Markierungen auf deiner Minikarte hindurch. Du kannst deine Markierungen also behalten."]
+  },
+  {
+    "en": ["A lighter, calmer look", "The app has a new look: a plain light sidebar like in any other app, text that is easy to read and clear buttons. The phone map has it too."],
+    "ar": ["مظهر أفتح وأهدأ", "للتطبيق مظهر جديد: شريط جانبي فاتح وبسيط كأي تطبيق آخر، ونص سهل القراءة وأزرار واضحة. وخريطة الهاتف كذلك."],
+    "de": ["Ein helleres, ruhigeres Aussehen", "Die App sieht neu aus: eine schlichte, helle Seitenleiste wie in anderen Apps, gut lesbarer Text und klare Schaltflächen. Auch die Karte auf dem Handy."]
   }
 ]

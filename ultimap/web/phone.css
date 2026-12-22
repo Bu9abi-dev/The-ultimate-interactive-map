@@ -1,5 +1,5 @@
 /* index.html on a phone (see phone.js): map on top, a sheet with tabs below it; side by side in landscape */
-:root { --sheet: 44dvh; --row: 60px; --tabs: calc(56px + env(safe-area-inset-bottom)); --solid: #0E1018; }
+:root { --sheet: 44dvh; --row: 60px; --tabs: calc(56px + env(safe-area-inset-bottom)); --solid: var(--surface); }
 body.small { --sheet: calc(var(--row) + var(--tabs)); }
 html, body { height: 100dvh; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body { font-size: 16px; -webkit-tap-highlight-color: transparent; }
@@ -8,7 +8,7 @@ button, select, label { touch-action: manipulation; }
 :is(.half, .tall) #map { transition: bottom 0s .25s; }  /* gets smaller once the sheet covers it */
 
 .panel { inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 0 12px; gap: 16px; background: var(--solid); transition: height .25s var(--ease);
-  border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.35); overscroll-behavior: contain; }
+  border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 24px rgba(22, 27, 39, .18); overscroll-behavior: contain; }
 .tall .panel { height: calc(100dvh - 72px - env(safe-area-inset-top)); }
 .small .panel { overflow: hidden; }
 .panel.drag { transition: none; }
@@ -22,7 +22,7 @@ button, select, label { touch-action: manipulation; }
 .status, [dir=rtl] .status { position: sticky; top: 0; z-index: 2; height: var(--row); margin: 0 -12px -12px; padding: 10px 6px 0 18px; gap: 4px;
   border: 0; border-radius: 0; background: var(--solid); touch-action: none; user-select: none; -webkit-user-select: none; }
 [dir=rtl] .status { padding: 10px 18px 0 6px; }
-.status::before { content: ""; position: absolute; top: 7px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+.status::before { content: ""; position: absolute; top: 7px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: var(--line-hi); }
 .status .dot { margin-inline-end: 10px; }
 .status b { font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status span { font-size: 14px; line-height: 1.25; }
@@ -41,7 +41,7 @@ button, select, label { touch-action: manipulation; }
   background: var(--solid); border-top: 1px solid var(--line); }
 .ptabs button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none;
   color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; }
-.ptabs [aria-current] { color: var(--gold); }
+.ptabs [aria-current] { color: var(--ink); }
 
 /* nearby: the list first, big ticks; the photo of the nearest one after it */
 .panel[data-page=near] #nearBox:not([hidden]) { display: flex; flex-direction: column; }
@@ -54,9 +54,9 @@ button, select, label { touch-action: manipulation; }
 .nearby li .go { min-height: 50px; }
 .nearby .ic { width: 36px; height: 36px; } .nearby .ic img { width: 30px; height: 30px; }
 .nearby .d { font-size: 14px; }
-.nearby .claim { width: 60px; color: var(--gold); background: rgba(242,196,109,.12); border-color: rgba(242,196,109,.35); }
+.nearby .claim { width: 60px; color: var(--ink); border-color: var(--line-hi); }
 .nearby .claim svg { width: 22px; height: 22px; }
-.nearby .claim:active { color: var(--gold-ink); background: var(--gold); }
+.nearby .claim:active { color: var(--on-ink); background: var(--ink); }
 
 .foot { margin: 0; font-size: 14px; }
 .label { font-size: 13px; }
@@ -80,7 +80,7 @@ select, .search, .setup .txt { height: 48px; font-size: 16px; }  /* below 16px i
 /* next to you, or a pin you tapped: a card in the sheet's place, a bit higher so the photo is large. The map stays free */
 body.isnear { --sheet: 50dvh; } body.ispin { --sheet: 56dvh; }
 .near, body.isnear.guiding .near { inset: auto 0 0 0; height: var(--sheet); max-height: none; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-  border-width: 1px 0 0; border-radius: 20px 20px 0 0; background: var(--solid); box-shadow: 0 -12px 32px rgba(0,0,0,.35); }
+  border-width: 1px 0 0; border-radius: 20px 20px 0 0; background: var(--solid); box-shadow: 0 -8px 24px rgba(22, 27, 39, .18); }
 .near .icon-btn { top: 12px; inset-inline-end: 12px; }
 .near .two { flex: 1; }
 .near .ask { font-size: 14px; line-height: 1.35; }
@@ -106,7 +106,7 @@ body:not(.ispin) #pin { inset: auto 12px calc(var(--sheet) + 68px); width: auto;
 .popup .acts { flex: none; display: flex; gap: 10px; }
 .popup button, .popup button.alt { flex: 1; height: auto; min-height: 48px; margin: 0; border-radius: 12px; }
 .popup .info { order: 1; min-height: 0; max-width: none; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.popup .info img { width: 100%; object-fit: contain; margin: 0; border: 0; border-radius: 14px; background: #07080C; }
+.popup .info img { width: 100%; object-fit: contain; margin: 0; border: 0; border-radius: 14px; background: var(--fill); }
 .popup .info p { color: var(--fg); }
 
 /* guided route: the directions take the top, what was there moves down */
@@ -118,7 +118,7 @@ body.guiding .toast, .guiding .awake-hint { top: auto; bottom: calc(var(--sheet)
 
 .awake { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .awake-hint { position: absolute; z-index: 1001; top: 12px; left: 12px; min-height: 44px; padding: 0 16px; border-radius: 22px;
-  font-size: 15px; font-weight: 600; background: rgba(16,18,26,.92); border: 1px solid var(--gold); color: var(--gold); }
+  font-size: 15px; font-weight: 600; background: var(--surface); border: 1px solid var(--gold); color: var(--accent); }
 [dir=rtl] .awake-hint { left: auto; right: 12px; }
 .awake-hint[hidden] { display: none; }
 
