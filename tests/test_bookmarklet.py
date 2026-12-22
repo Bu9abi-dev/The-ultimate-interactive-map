@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -27,7 +28,8 @@ def run(replies):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_bookmarklet_collects_point_ids():
-    data = {"list": [{"point_id": 12, "map_id": 2}, {"id": 99, "x_pos": 1.5, "y_pos": 2}, {"id": 5, "label_id": 3}],
+    data = {"list": [{"point_id": 12, "map_id": 2, "id": 501, "label_id": 13, "fresh_end_time": 0},  # HoYoLAB's real shape
+                     {"id": 99, "x_pos": 1.5, "y_pos": 2}, {"id": 5, "label_id": 3}],
             "point_ids": [7, "8"], "label_ids": [3, 4]}
     out = run({"static": {"retcode": 0, "data": data}})
     assert out["file"] == ["hoyolab-12", "hoyolab-7", "hoyolab-8", "hoyolab-99"]
@@ -43,3 +45,8 @@ def test_bookmarklet_takes_plain_id_list():
 def test_bookmarklet_says_sign_in():
     out = run({"static": {"retcode": -2004, "data": None}, "api": {"retcode": -100, "data": None}})
     assert out["file"] is None and "sign in" in out["alerts"][0]
+
+
+def test_guide_pictures_ship():
+    pics = re.findall(r'src="(img/[^"]+)"', (SRC.parent / "index.html").read_text(encoding="utf-8"))
+    assert pics and all((SRC.parent / p).is_file() for p in pics)

@@ -181,6 +181,25 @@ def test_regions_and_difficulty_are_tagged_once(monkeypatch, tmp_path):
     assert importer.ensure_regions(str(tmp_path)) == 0
 
 
+def test_regions_get_their_patch_order(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    box = {"l_x": -10, "l_y": -10, "r_x": 10, "r_y": 10}
+    replies = {"/v3/map/info": {"info": {"detail_v2": INFO}},
+               "/v1/map/get_area_pageLabel": {"list": [{"id": 8, "name": "Fontaine"}, {"id": 1, "name": "Mondstadt"}]},
+               "/v1/map/map_anchor/list": {"list": [{"id": "217", "name": "Court", "area_id": 8, **box},
+                                                    {"id": "69", "name": "Dragonspine", "area_id": 1, **box}]},
+               "/v3/map/point/list": {"point_list": [{"id": 1, "area_id": 8}, {"id": 2, "area_id": 8}, {"id": 3, "area_id": 1}]}}
+    monkeypatch.setattr(importer, "api", lambda path, **q: replies[path])
+    x, y = importer.to_map_px(INFO, 0, 0)
+    f = tmp_path / "markers.json"  # tagged by a version before "ord"; pin 1 is outside every region
+    f.write_text(json.dumps([{"id": f"hoyolab-{i}", "x": x + (9999 if i == 1 else 0), "y": y, "area": "", "diff": 0} for i in (1, 2, 3)]))
+    (tmp_path / "regions.json").write_text("[]")
+    assert importer.ensure_regions(str(tmp_path)) == 3
+    ms = sorted(json.loads(f.read_text()), key=lambda m: m["ord"])
+    assert [(m["area"], m["region"]) for m in ms] == [("Mondstadt", "Dragonspine"), ("Fontaine", "Court"), ("Fontaine", "")]
+
+
 def test_waypoints_are_what_you_can_teleport_to(monkeypatch, tmp_path):
     from ultimap import importer
     pts = [{"label_id": lid, "x_pos": 0, "y_pos": 0} for lid in (2, 3, 154, 99)]

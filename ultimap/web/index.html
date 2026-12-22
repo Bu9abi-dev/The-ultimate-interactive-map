@@ -59,7 +59,18 @@
   .row { display: flex; gap: 8px; align-items: center; }
   select { flex: 1; min-width: 0; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer;
     background: rgba(255,255,255,.04); border: 1px solid var(--line); }
-  select option { background: #151824; }
+  select option { background: #151824; color: var(--fg); }
+  /* group names: in the nation's colour, else gold (unset, the popup paints them white on white) */
+  select optgroup { background: var(--nation, #151824); color: var(--nation-ink, var(--gold)); }
+  /* keys are HoYoLAB area ids: the nation, then its own maps (Enkanomiya, the mines...). Text on each is 4.5:1 or better */
+  [data-nation="1"] { --nation: #A7E3B5; --nation-ink: #0B0D14; }  /* Mondstadt */
+  [data-nation="2"], [data-nation="6"] { --nation: #E0AC3F; --nation-ink: #0B0D14; }  /* Liyue */
+  [data-nation="3"], [data-nation="5"] { --nation: #7C4DCC; --nation-ink: #FFF; }  /* Inazuma */
+  [data-nation="4"] { --nation: #3F7D2C; --nation-ink: #FFF; }  /* Sumeru */
+  [data-nation="8"], [data-nation="9"] { --nation: #1FA8AD; --nation-ink: #0B0D14; }  /* Fontaine */
+  [data-nation="11"], [data-nation="12"] { --nation: #E2622F; --nation-ink: #0B0D14; }  /* Natlan */
+  [data-nation="13"], [data-nation="15"] { --nation: #C3CCE0; --nation-ink: #0B0D14; }  /* Nod-Krai */
+  [data-nation="16"] { --nation: #2448A8; --nation-ink: #FFF; }  /* Snezhnaya */
   .icon-btn { width: 40px; height: 40px; flex: none; display: grid; place-items: center; cursor: pointer;
     border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
   .icon-btn:hover, select:hover { background: rgba(255,255,255,.08); border-color: var(--line-hi); }
@@ -269,6 +280,7 @@
   .check span { flex: 1; min-width: 0; }
   .check small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
   legend .check { font-weight: 600; }
+  legend .check span { flex: none; padding: 2px 10px; border-radius: 8px; background: var(--nation, none); color: var(--nation-ink, inherit); }
   .nations .regs { clear: both; padding-inline-start: 28px; border-top: 1px solid var(--line); }
   .nations .regs .check { min-height: 40px; }
   .setup footer { display: flex; align-items: center; gap: 8px; }
@@ -294,6 +306,12 @@
   .fixes { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .fixes b { display: block; font-weight: 600; }
   .fixes span { color: var(--muted); }
+  /* HoYoLAB import: steps with pictures, each step's button inside it */
+  .guide { gap: 20px; }
+  .guide b { font-size: 14px; }
+  .guide li::marker { font-weight: 600; color: var(--gold); }
+  .guide img { display: block; max-width: 100%; height: auto; margin: 10px 0; border-radius: 10px; border: 1px solid var(--line-hi); }
+  .guide .ghost, .guide .primary { display: block; width: auto; margin: 10px 0 0; padding: 0 20px; height: 44px; }
   .cap details { margin: 0; }
   .cap summary { min-height: 36px; }
   .cap footer { flex-wrap: wrap; }
@@ -738,22 +756,26 @@
       </button>
     </header>
     <div class="body">
-      <p data-i18n="hoyo.pitch">Bring in the points you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file.</p>
+      <p data-i18n="hoyo.pitch">Bring in everything you marked as found on the HoYoLAB map. You never sign in to this app: a bookmark runs on HoYoLAB's own page, in your browser, and saves your marks to a file. You add the bookmark once; next time, start at step 3.</p>
       <section>
-        <ol class="fixes">
-          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Make a new bookmark in your browser and paste it as the URL. Name it "Ultimate Map export".</span></li>
-          <li><b data-i18n="hoyo.s2">Open the HoYoLAB map</b><span data-i18n="hoyo.s2t">Sign in there, as you normally do.</span></li>
-          <li><b data-i18n="hoyo.s3">Click the bookmark</b><span data-i18n="hoyo.s3t">It downloads ultimap-hoyolab.json.</span></li>
-          <li><b data-i18n="hoyo.s4">Pick that file here</b><span data-i18n="hoyo.s4t">Imports only add claims, they never remove any.</span></li>
+        <ol class="fixes guide">
+          <li><b data-i18n="hoyo.s1">Copy the bookmark</b><span data-i18n="hoyo.s1t">Click the button. It copies the bookmark, ready to paste in step 2.</span>
+            <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button></li>
+          <li><b data-i18n="hoyo.s2">Add it to your browser</b><span data-i18n="hoyo.s2t">In Chrome, press Ctrl+Shift+B until the bookmarks bar shows. Right-click an empty part of the bar and choose "Add page…". Edge and Firefox work the same way, with slightly different names.</span>
+            <img src="img/hoyo-add.webp" width="380" height="353" alt="">
+            <span data-i18n="hoyo.s2u">Name it Ultimate Map. Clear the URL box, press Ctrl+V to paste into it, then click Save.</span>
+            <img src="img/hoyo-paste.webp" width="520" height="214" alt=""></li>
+          <li><b data-i18n="hoyo.s3">Open the HoYoLAB map and sign in</b><span data-i18n="hoyo.s3t">Use the browser you added the bookmark to. If the round picture at the top right isn't your profile picture, click it and sign in.</span>
+            <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
+            <img src="img/hoyo-signin.webp" width="380" height="202" alt=""></li>
+          <li><b data-i18n="hoyo.s4">Click the bookmark</b><span data-i18n="hoyo.s4t">Stay on the HoYoLAB map and click Ultimate Map in the bookmarks bar. After a few seconds, a message says how many found points it saved. Click OK.</span>
+            <img src="img/hoyo-click.webp" width="520" height="186" alt=""></li>
+          <li><b data-i18n="hoyo.s5">Pick the file</b><span data-i18n="hoyo.s5t">Your Downloads folder opens. Choose ultimap-hoyolab.json and your marks appear on the map. Importing only adds claims, it never removes any.</span>
+            <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button></li>
         </ol>
       </section>
       <p class="credit" data-i18n="hoyo.safe">The bookmark only reads your found points and saves them on your PC. You can read its code in bookmarklet.js in the source.</p>
     </div>
-    <footer>
-      <button class="ghost" id="hoyoCopy" data-i18n="hoyo.copy">Copy bookmark</button>
-      <button class="ghost" data-link="hoyolab" data-i18n="hoyo.open">Open HoYoLAB map</button>
-      <button class="primary" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button>
-    </footer>
   </div>
 </div>
 
@@ -1188,19 +1210,25 @@ function updateCount() {
   updateRegions(); fillGuide();
 }
 
-// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
-function updateRegions() {
-  const sel = $("region"), keep = sel.value, by = new Map();
+// "area|region" -> its claimed/total, in patch order (by name until the pins carry "ord", see ensure_regions)
+function regionCounts() {
+  const by = new Map();
   for (const m of markers) {
     if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
+    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) };
     r.n++; r.c += claimed.has(m.id); by.set(k, r);
   }
+  return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
+}
+
+// region picker: nation groups, each region with its claimed/total, for "mark 100% explored"
+function updateRegions() {
+  const sel = $("region"), keep = sel.value, by = regionCounts();
   if (!by.size) return;
   const groups = new Map();
-  for (const [k, r] of [...by].sort()) {
+  for (const [k, r] of by) {
     const [area, region] = k.split("|");
-    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || t("regions.other"); groups.set(area, g); }
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area || t("regions.other"); g.dataset.nation = r.nation; groups.set(area, g); }
     const pct = Math.floor(100 * r.c / r.n);
     groups.get(area).append(new Option(t("regions.option", { region: region || t("regions.elsewhere"), pct, c: r.c, n: r.n }), k));
   }
@@ -1706,12 +1734,7 @@ function setupStep(i) {
   f.focus();
 }
 function buildRegionList() {
-  const by = new Map();  // same grouping as updateRegions
-  for (const m of markers) {
-    if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0 };
-    r.n++; r.c += claimed.has(m.id); by.set(k, r);
-  }
+  const by = regionCounts();
   const box = $("setupRegions"), groups = new Map();
   if (!by.size) { const p = document.createElement("p"); p.textContent = t("setup.noRegions"); box.replaceChildren(p); return; }
   const check = (text, count) => {
@@ -1720,12 +1743,12 @@ function buildRegionList() {
     if (count) { const sm = document.createElement("small"); sm.textContent = count; l.append(sm); }
     return [l, c];
   };
-  for (const [k, r] of [...by].sort()) {
+  for (const [k, r] of by) {
     const [area, region] = k.split("|");
     if (!groups.has(area)) {
       const fs = document.createElement("fieldset"), lg = document.createElement("legend"), regs = document.createElement("div");
       const [l, all] = check(area ? t("setup.allOf", { area }) : t("regions.other"), ""); all.dataset.all = "1";
-      regs.className = "regs"; lg.append(l); fs.append(lg, regs);
+      regs.className = "regs"; fs.dataset.nation = r.nation; lg.append(l); fs.append(lg, regs);
       all.addEventListener("change", () => { for (const c of regs.querySelectorAll("input")) c.checked = all.checked; all.indeterminate = false; });
       groups.set(area, fs);
     }
