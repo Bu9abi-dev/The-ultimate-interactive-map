@@ -92,6 +92,8 @@
   "regions.doneHint": "Alles in dieser Region abhaken (lässt sich rückgängig machen)",
   "regions.reset": "Zurücksetzen",
   "regions.resetHint": "Haken bei allem in dieser Region entfernen",
+  "regions.askDone": "Alles abhaken, was in {name} noch offen ist ({n} Pins)? Deine bisherigen Haken bleiben. Du kannst das rückgängig machen, bis du die App schließt oder die Karte wechselst.",
+  "regions.askReset": "Alle Haken in {name} entfernen ({n} Pins)? Auch die, die du einzeln gesetzt hast. Du kannst das rückgängig machen, bis du die App schließt oder die Karte wechselst.",
   "regions.option": "{region} · {pct} % ({c}/{n})",
   "regions.elsewhere": "Anderswo",
   "regions.other": "Sonstige",
