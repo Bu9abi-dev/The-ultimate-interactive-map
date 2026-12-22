@@ -223,4 +223,14 @@ def test_waypoints_are_what_you_can_teleport_to(monkeypatch, tmp_path):
     from ultimap import importer
     pts = [{"label_id": lid, "x_pos": 0, "y_pos": 0} for lid in (2, 3, 154, 99)]
     monkeypatch.setattr(importer, "api", lambda path, **q: {"info": {"detail_v2": INFO}} if "info" in path else {"point_list": pts})
-    assert importer.waypoints(str(tmp_path)) == [{"x": 650, "y": 600, "ug": False}] * 3
+    assert importer.waypoints(str(tmp_path)) == [{"x": 650, "y": 600, "ug": False, "floor": 0, "group": 0}] * 3
+
+
+def test_doors_are_the_ways_underground(monkeypatch, tmp_path):
+    from ultimap import importer
+    pts = [{"label_id": lid, "x_pos": 0, "y_pos": 0, "point_group": g} for lid, g in
+           ((410, {"group_id": 9, "floor_id": 1}), (490, {"group_id": 9, "floor_id": 2}), (158, None), (410, None))]
+    monkeypatch.setattr(importer, "api", lambda path, **q: {"info": {"detail_v2": INFO}} if "info" in path else {"point_list": pts})
+    (tmp_path / "routes").mkdir()
+    (tmp_path / "routes" / "426.json").write_text('{"time": 9e9, "points": [[410, 1, 1, 1]]}')  # from before floors were kept: fetched again
+    assert [(d["floor"], d["group"], d["out"]) for d in importer.doors(str(tmp_path))] == [(1, 9, True), (2, 9, False)]

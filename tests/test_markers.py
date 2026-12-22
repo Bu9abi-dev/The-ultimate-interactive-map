@@ -53,9 +53,17 @@ def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
     assert ac.update([(b, 3)], 20, 1.0) == []
     assert ac.update([(b, 3)], 20, 2.0) == []
     assert ac.update([(b, 3)], 20, 3.1) == [b]       # stood there 2 s: claimed without leaving
-    for t in range(10):                              # underground: never, however long
-        assert ac.update([(ug, 1)], 20, 10.0 + t) == []
-    assert ac.update([], 20, 30.0) == []
+    assert ac.update([(ug, 1)], 20, 9.0) == [] and ac.update([(ug, 1)], 20, 9.5) == []
+    ac.reset()                                       # changed floors: that's not walking away from it
+    assert ac.update([], 20, 9.6) == []
+
+
+def test_underground_only_what_is_down_there_is_nearby(tmp_path):
+    ms = [{"id": "hill", "type": "Common Chest", "x": 0, "y": 0}, {"id": "cave", "type": "Common Chest", "x": 9, "y": 0, "floorId": 3}]
+    (tmp_path / "m.json").write_text(json.dumps(ms))
+    db = MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json"))
+    near = lambda **k: [m["id"] for m, _ in db.nearby_unclaimed(0, 0, 50, **k)]
+    assert near() == ["hill", "cave"] and near(deep=True) == ["cave"]
 
 
 def test_auto_collect_leaves_overlapping_ones_to_you():

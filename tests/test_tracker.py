@@ -58,3 +58,22 @@ def test_heading_reads_player_arrow():
             cv2.fillPoly(mm, [(pts * 16).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA, 4)
             got = heading(mm)
             assert got is not None and abs((got - deg + 180) % 360 - 180) < 5, (size, deg, got)
+
+
+def test_underground_floor_is_found_and_told_apart(tmp_path):
+    """The game draws the floor you're on over a dimmed surface, and nothing but the surface when you're above it."""
+    m, cave = fake_map(1600, 1400), fake_map(500, 400, seed=5)
+    alpha = np.zeros((400, 500), np.uint8)
+    cv2.ellipse(alpha, (250, 200), (230, 180), 0, 0, 360, 255, -1)
+    cv2.imwrite(str(tmp_path / "3.png"), cv2.resize(np.dstack([cave, alpha]), None, fx=2, fy=2))  # HoYoLAB's images are twice the map's size
+    floors = [{"id": 3, "x0": 600, "y0": 500, "x1": 1100, "y1": 900, "path": str(tmp_path / "3.png")}]
+    t = MinimapTracker(m, str(tmp_path / "map_features.npz"), floors=floors)
+    game = cv2.convertScaleAbs(m, alpha=0.23, beta=16)
+    game[500:900, 600:1100][alpha > 0] = cave[alpha > 0]
+    for img, floor in ((game, 3), (m, 0)):
+        t.reset()
+        for i, (x, y) in enumerate([(850, 700), (853, 702), (700, 640)]):
+            fix = t.locate(fake_minimap(img, x, y, 0.83))
+            assert fix and abs(fix.x - x) < 3 and abs(fix.y - y) < 3 and fix.floor == floor, (floor, i, fix)
+    assert MinimapTracker(m, str(tmp_path / "map_features.npz")).locate(fake_minimap(game, 850, 700, 0.83)) is None  # what it was like without
+    assert len(MinimapTracker(m, str(tmp_path / "map_features.npz"), floors=floors)._desc) == len(t._desc)  # from the cache

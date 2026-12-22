@@ -1,6 +1,6 @@
 import random
 
-from ultimap.routes import TELEPORT, nearest_neighbour, next_stop, path_length, plan_route, region_route
+from ultimap.routes import TELEPORT, door, nearest_neighbour, next_stop, path_length, plan_route, region_route
 
 
 def pts(n, seed=1, size=1000):
@@ -92,3 +92,32 @@ def test_next_stop_follows_what_is_left_and_where_you_are():
     assert at(3, 100) == (1, False)
     done |= {"a", "c"}
     assert at(3, 100) == (4, False)
+
+
+MOUTH = {"x": 300, "y": 0, "floor": 1, "group": 9, "out": True}
+DOWN = {"x": 320, "y": 40, "floor": 2, "group": 9, "out": False}
+
+
+def test_door_leads_in_down_and_out():
+    doors = [MOUTH, DOWN, {"x": 5, "y": 5, "floor": 7, "group": 8, "out": True}]
+    at = lambda floor, x=0: {"x": x, "y": 0, "floor": floor}
+    assert door(at(0), at(1), doors) is MOUTH
+    assert door(at(0), at(2), doors) is MOUTH  # a deep floor: in through the cave's own mouth...
+    assert door(at(1), at(2), doors) is DOWN  # ...then down
+    assert door(at(2), at(0), doors) is MOUTH and door(at(1), at(7), doors) is MOUTH  # out first
+    assert door(at(1), at(1), doors) is None and door(at(0), at(0), doors) is None and door(at(0), at(4), doors) is None
+
+
+def test_a_waypoint_above_the_cave_is_not_the_closest():
+    above, by_mouth = {"x": 0, "y": 5}, {"x": 310, "y": 0}
+    pin = {"id": "a", "x": 0, "y": 0, "ug": True, "floor": 1}
+    r = region_route([pin], [above, by_mouth], None, [MOUTH])
+    assert r[0]["x"] == 310
+    assert next_stop(r, lambda s: True, {**above, "floor": 0}, 0, [MOUTH]) == (1, True)  # standing on top of it is far away
+    assert next_stop(r, lambda s: True, {**by_mouth, "floor": 0}, 0, [MOUTH]) == (1, False)
+
+
+def test_a_route_finishes_the_cave_before_it_leaves():
+    left = [{"id": f"{f}-{x}", "x": x, "y": 0, "ug": bool(f), "floor": f} for x in range(0, 200, 20) for f in (0, 1)]
+    floors = [s["floor"] for s in region_route(left, [{"x": -10, "y": 0}], {"x": -10, "y": 0}) if "id" in s]
+    assert "0" not in "".join(map(str, floors)).strip("0")  # in once, out once

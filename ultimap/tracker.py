@@ -5,6 +5,10 @@ Two stages:
   position (fast, used every frame once we have a fix).
 - global: match against precomputed features of the whole map (slow, used to get
   the first fix or after teleporting).
+
+Underground the game draws that floor's own art over a dimmed surface, so the index holds the art of every
+floor too. Which floor you are on is read by drawing the minimap as each floor there would show it, and
+taking the one that looks most like the real one.
 """
 from __future__ import annotations
 
@@ -25,6 +29,8 @@ class Fix:
     scale: float  # map px per minimap px
     inliers: int
     is_global: bool
+    floor: int = 0  # id of the underground / other floor you are on, 0: the surface
+    turn: float = 0.0  # radians the minimap is turned by: 0 unless it's set to turn with the camera
 
 
 _CLAHE = cv2.createCLAHE(2.0, (8, 8))
@@ -44,16 +50,57 @@ def minimap_mask(size: int) -> np.ndarray:
     return m
 
 
+VIEW = 109  # the minimap is laid over the map at this size
+VIEW_MASK = np.zeros((VIEW, VIEW), np.float32)  # without the arrow, and the rim, where the scene behind shows through
+cv2.circle(VIEW_MASK, (VIEW // 2, VIEW // 2), int(VIEW * 0.40), 1, -1)
+cv2.circle(VIEW_MASK, (VIEW // 2, VIEW // 2), int(VIEW * 0.12), 0, -1)
+NEAR = 20  # map px: further than you get between two frames
+DARK = 0.52  # brightness next to the map's own (see _by_light): 0.25 to 0.45 around a cave, 0.6 to 1.2 on the surface
+
+
+def even(img: np.ndarray, s: float = 6) -> np.ndarray:
+    """Local contrast brought to the same level everywhere: tint, dimming and the view cone no longer matter."""
+    d = img.astype(np.float32)
+    d -= cv2.GaussianBlur(d, (0, 0), s)
+    return d / (np.sqrt(cv2.GaussianBlur(d * d, (0, 0), s)) + 3)
+
+
+def _peak(v) -> float:
+    """Where between three samples their top is, -0.5 to 0.5."""
+    if len(v) != 3:
+        return 0.0
+    a, b, c = (float(t) for t in v)
+    return 0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c < 0 else 0.0
+
+
+def dimmed(surface: np.ndarray) -> np.ndarray:
+    """The surface around an underground floor, as dark as the game draws it (measured on a game screenshot)."""
+    return cv2.convertScaleAbs(surface, alpha=0.23, beta=16)
+
+
+def blend(floor: np.ndarray, alpha: np.ndarray, under: np.ndarray) -> np.ndarray:
+    a = alpha.astype(np.float32) / 255
+    return (floor * a + under * (1 - a)).astype(np.uint8)
+
+
 class MinimapTracker:
-    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0, progress=None):
-        """progress(stage: str, fraction: float) is called while building, for a UI progress bar."""
+    def __init__(self, map_bgr: np.ndarray, cache_path: str | None = None, global_scale: float = 1.0, progress=None, floors=()):
+        """progress(stage: str, fraction: float) is called while building, for a UI progress bar.
+        floors: underground layers [{id, x0, y0, x1, y1 (map px), path (image with alpha)}]."""
         self._progress = progress or (lambda stage, frac: None)
         # global_scale 1.0: at 0.5 the real map lost too many features (2/8 real screenshots found vs 8/8)
         self.map_gray = prep(map_bgr)
         self.sift = cv2.SIFT_create()
         self.global_scale = global_scale
         self.last: Fix | None = None
+        self._missed = 0  # frames in a row without a match
+        self.floors = {f["id"]: f for f in floors}
+        self._art = {}  # floor id -> (gray, alpha) in map px, only for floors you've been near
         self._kp_xy, self._desc = self._load_or_build_global(cache_path)
+        self._n_surface = len(self._kp_xy)  # features past these are the floors'
+        if self.floors:
+            xy, desc = self._floor_features(cache_path and cache_path.replace("map_", "floor_"))
+            self._kp_xy, self._desc = np.concatenate([self._kp_xy, xy]), np.concatenate([self._desc, desc])
         self._progress("Building search index", 0.97)
         self._flann = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=64))
         self._flann.add([self._desc])
@@ -87,18 +134,136 @@ class MinimapTracker:
             os.replace(tmp, cache_path)
         return xy, desc
 
+    def floor_art(self, fid: int):
+        """(gray, alpha) of a floor's image, scaled to map pixels. None if the file is missing or broken."""
+        if fid not in self._art:
+            f = self.floors[fid]
+            img = cv2.imread(f["path"], cv2.IMREAD_UNCHANGED)
+            if img is not None and img.ndim == 3 and img.shape[2] == 4:
+                img = cv2.resize(img, (max(1, round(f["x1"] - f["x0"])), max(1, round(f["y1"] - f["y0"]))), interpolation=cv2.INTER_AREA)
+                img = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2GRAY), img[..., 3]
+            else:
+                img = None
+            self._art[fid] = img
+        return self._art[fid]
+
+    def _floor_features(self, cache_path):
+        """Features of every floor's art, over the dimmed surface like the game draws it."""
+        ids = np.array(sorted(self.floors))
+        if cache_path and os.path.exists(cache_path):
+            d = np.load(cache_path)
+            if d["ids"].tolist() == ids.tolist():
+                return d["xy"], d["desc"]
+        xy_all, desc_all = [np.empty((0, 2), np.float32)], [np.empty((0, 128), np.float32)]
+        for i, fid in enumerate(ids.tolist()):
+            self._progress(f"Indexing underground layers · {i + 1} of {len(ids)}", 0.95 + 0.02 * i / len(ids))
+            art, f = self.floor_art(fid), self.floors[fid]
+            self._art.clear()
+            if art is None:
+                continue
+            gray, alpha = art
+            x0, y0 = round(f["x0"]), round(f["y0"])
+            under = cv2.getRectSubPix(self.map_gray, gray.shape[::-1], (x0 + (gray.shape[1] - 1) / 2, y0 + (gray.shape[0] - 1) / 2))
+            kp, desc = self.sift.detectAndCompute(prep(blend(gray, alpha, dimmed(under))), cv2.dilate(alpha, np.ones((5, 5), np.uint8)))
+            if kp:
+                xy_all.append(np.float32([k.pt for k in kp]) + np.float32([f["x0"], f["y0"]]))
+                desc_all.append(desc)
+        xy, desc = np.concatenate(xy_all), np.concatenate(desc_all)
+        if cache_path:
+            tmp = cache_path + ".tmp.npz"
+            np.savez_compressed(tmp, xy=xy, desc=desc, ids=ids)
+            os.replace(tmp, cache_path)
+        return xy, desc
+
+    def _near(self, x: float, y: float, r: float) -> list[int]:
+        return [i for i, f in self.floors.items() if f["x0"] < x + r and f["x1"] > x - r and f["y0"] < y + r and f["y1"] > y - r]
+
+    def _see(self, mm_bgr: np.ndarray, at: Fix, reach: float) -> tuple[Fix, float, float] | None:
+        """Lays the minimap over the map around `at`, up to `reach` map px each way, once for the surface and once for
+        each floor there. Returns the best place as a Fix, how alike it looks there (1: the same) and how alike the
+        best other place looks. Compares all the art, so it also works where there is little to recognise."""
+        n = mm_bgr.shape[0]
+        k = at.scale * n / VIEW  # map px per px here
+        m = max(1, int(np.ceil(reach / k)))
+        w, mid = VIEW + 2 * m, (n / 2 + 0.5) * VIEW / n - 0.5
+        turn = np.array([[np.cos(at.turn), -np.sin(at.turn)], [np.sin(at.turn), np.cos(at.turn)]]) * k
+        corner = np.array([at.x, at.y]) - turn @ (mid + m, mid + m)
+
+        def cut(img, x0=0.0, y0=0.0):  # that part of a map-px image, as the minimap would show it
+            return cv2.warpAffine(img, np.column_stack([turn, corner - (x0, y0)]), (w, w), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+
+        small = cv2.resize(cv2.cvtColor(mm_bgr, cv2.COLOR_BGR2GRAY), (VIEW, VIEW), interpolation=cv2.INTER_AREA)
+        seen, surface = even(small), cut(self.map_gray)
+        views = {0: (surface, None)}
+        for i in self._near(at.x, at.y, n / 2 * at.scale + reach):
+            art, f = self.floor_art(i), self.floors[i]
+            if art is not None:
+                alpha = cut(art[1], f["x0"], f["y0"])
+                views[i] = blend(cut(art[0], f["x0"], f["y0"]), alpha, dimmed(surface)), alpha
+        best = None
+        for i, (view, alpha) in views.items():
+            r = np.nan_to_num(cv2.matchTemplate(even(view), seen, cv2.TM_CCOEFF_NORMED, mask=VIEW_MASK), nan=-1, posinf=-1, neginf=-1)
+            _, top, _, (px, py) = cv2.minMaxLoc(r)
+            score = top + 0.03 * (i == at.floor)  # don't flicker between two that look alike
+            c = py + VIEW // 2, px + VIEW // 2
+            if i and not alpha[c[0] - 6:c[0] + 7, c[1] - 6:c[1] + 7].any():  # a floor next to you, not the one under your feet
+                score -= 0.1
+            if best is None or score > best[0]:
+                best = score, top, i, px, py, r
+        _, top, floor, px, py, r = best
+        d = np.array([px - m + _peak(r[py, max(px - 1, 0):px + 2]), py - m + _peak(r[max(py - 1, 0):py + 2, px])])
+        x, y = turn @ d + (at.x, at.y)
+        cv2.circle(r, (px, py), 5, -1, -1)
+        if self.floors:
+            floor = self._by_light(small, views, floor, at.floor, px, py)
+        return Fix(float(x), float(y), at.scale, int(top * 50), False, floor, at.turn), top, float(r.max())
+
+    def _by_light(self, small, views, floor, last, px, py) -> int:
+        """Some floors are a small room, hidden under the player arrow. But the surface around it is dark all the same."""
+        here = lambda img: img[py:py + VIEW, px:px + VIEW]
+        ring = VIEW_MASK > 0
+        shown = {i: here(a) > 127 for i, (_, a) in views.items() if i}
+        if not shown or (floor and (shown[floor] & ring).mean() > 0.01):
+            return floor
+        surface = here(views[0][0])
+        use = ring & (surface > 50)
+        if use.sum() < 200:  # the map itself is dark here: nothing to tell by
+            return last if last in views else floor
+        if np.median(small[use] / surface[use]) > DARK:
+            return 0
+        if last in shown:
+            return last
+        yy, xx = np.mgrid[:VIEW, :VIEW] - VIEW / 2
+        return min(shown, key=lambda i: np.where(shown[i], np.hypot(xx, yy), 1e9).min())
+
     # ---------- matching ----------
     def locate(self, minimap_bgr: np.ndarray) -> Fix | None:
-        mm = prep(minimap_bgr)
-        if self.last is not None:
-            fix = self._local(mm, self.last)
-            if fix:
-                self.last = fix
-                return fix
-        fix = self._global(mm)
+        """Where you were a moment ago first, then further and further away."""
+        last, fix = self.last, None
+        if last is not None:
+            fix = self._look(minimap_bgr, last, NEAR, 0.5)
+        if not fix:
+            mm = prep(minimap_bgr)
+            fix = last is not None and self._sure(minimap_bgr, self._local(mm, last)) \
+                or last is not None and self._look(minimap_bgr, last, min(NEAR + 8 * self._missed, 100), 0.3) \
+                or self._sure(minimap_bgr, self._global(mm)) or None
+        self._missed = 0 if fix else self._missed + 1
         if fix:
             self.last = fix
         return fix
+
+    def _look(self, mm_bgr, at: Fix, reach: float, least: float) -> Fix | None:
+        fix, score, other = self._see(mm_bgr, at, reach)
+        return fix if score >= least and score - other >= 0.1 else None
+
+    def _sure(self, mm_bgr, fix: Fix | None) -> Fix | None:
+        """A match of a few points can be chance: it must look like the place too. Also tells the floor."""
+        if fix is None:
+            return None
+        fix.floor = self.last.floor if self.last else 0
+        seen, score, _ = self._see(mm_bgr, fix, 2)
+        fix.floor = seen.floor
+        return fix if score >= 0.2 else None
 
     def reset(self):
         self.last = None
@@ -109,15 +274,18 @@ class MinimapTracker:
         s = scale or (self.last.scale if self.last else 0.83)  # 0.83: usual map px per 1080p minimap px
         self.last = Fix(float(x), float(y), s, 0, False)
 
-    def _solve(self, src_pts, dst_pts, mm_size) -> tuple[float, float, float, int] | None:
+    def _solve(self, src_pts, dst_pts, mm_size) -> tuple[float, float, float, int, float] | None:
         if len(src_pts) < MIN_INLIERS:
             return None
         M, inl = cv2.estimateAffinePartial2D(src_pts, dst_pts, method=cv2.RANSAC, ransacReprojThreshold=4.0)
         if M is None or int(inl.sum()) < MIN_INLIERS:
             return None
+        scale = float(np.hypot(M[0, 0], M[1, 0]))
+        if not 0.2 < scale < 4:  # 4K to 540p is 0.4 to 1.7: a chance match, and the next search window would be the whole map
+            return None
         c = mm_size / 2
         x, y = M @ np.array([c, c, 1.0])
-        return float(x), float(y), float(np.hypot(M[0, 0], M[1, 0])), int(inl.sum())
+        return float(x), float(y), scale, int(inl.sum()), float(np.arctan2(M[1, 0], M[0, 0]))
 
     def _local(self, mm, last: Fix) -> Fix | None:
         r = int(mm.shape[0] * last.scale * 1.5)
@@ -135,28 +303,36 @@ class MinimapTracker:
         if not res or res[3] < SURE_INLIERS:  # the index has gaps along its tile seams
             kp2, d2 = self.sift.detectAndCompute(self.map_gray[y0:y1, x0:x1], None)
             xy = np.float32([(k.pt[0] + x0, k.pt[1] + y0) for k in kp2]).reshape(-1, 2)
+            deep = near[near >= self._n_surface]
+            xy, d2 = np.concatenate([xy, self._kp_xy[deep]]), self._desc[deep] if d2 is None else np.concatenate([d2, self._desc[deep]])
             res = max(res, self._match(kp1, d1, xy, d2, mm.shape[0]), key=lambda m: m[3] if m else 0)
-        return Fix(*res, False) if res else None
+        return Fix(*res[:4], False, turn=res[4]) if res else None
 
     def _match(self, kp1, d1, xy2, d2, mm_size):
         if d2 is None or len(d2) < 2:
             return None
-        good = _ratio_matches(cv2.BFMatcher().knnMatch(d1, d2, k=2))
+        good = _ratio_matches(cv2.BFMatcher().knnMatch(d1, d2, k=4), xy2)
         return self._solve(np.float32([kp1[m.queryIdx].pt for m in good]), xy2[[m.trainIdx for m in good]] if good else xy2[:0], mm_size)
 
     def _global(self, mm) -> Fix | None:
         kp1, d1 = self.sift.detectAndCompute(mm, minimap_mask(mm.shape[0]))
         if d1 is None or len(kp1) < MIN_INLIERS:
             return None
-        good = _ratio_matches(self._flann.knnMatch(d1, k=2))
+        good = _ratio_matches(self._flann.knnMatch(d1, k=4), self._kp_xy)
         src = np.float32([kp1[m.queryIdx].pt for m in good])
         dst = self._kp_xy[[m.trainIdx for m in good]] if good else np.empty((0, 2), np.float32)
         res = self._solve(src, dst, mm.shape[0])
-        return Fix(res[0], res[1], res[2], res[3], True) if res else None
+        return Fix(*res[:4], True, turn=res[4]) if res else None
 
 
-def _ratio_matches(knn, ratio=0.75):
-    return [p[0] for p in knn if len(p) == 2 and p[0].distance < ratio * p[1].distance]
+def _ratio_matches(knn, xy, ratio=0.75):
+    """Best matches clearly better than the runner-up somewhere else. The same spot drawn on two floors is no rival."""
+    out = []
+    for p in knn:
+        rival = next((m for m in p[1:] if np.abs(xy[m.trainIdx] - xy[p[0].trainIdx]).max() > 6), None)
+        if len(p) > 1 and (rival is None or p[0].distance < ratio * rival.distance):
+            out.append(p[0])
+    return out
 
 
 # The player arrow at 1080p, pointing north, around its centre: tip, right wing, tail plug, left wing. Measured on game footage.
