@@ -108,5 +108,10 @@
     "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
     "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
     "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
+  },
+  {
+    "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
+    "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
+    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
   }
 ]
