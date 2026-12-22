@@ -57,6 +57,7 @@ class MarkerDB:
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back
+        self.imported = self._load(self._side("imported"), None)[0]  # claims that came from HoYoLAB, so they can be taken out again
         if self.restored:
             self.save()
 
@@ -76,7 +77,23 @@ class MarkerDB:
 
     def _skips(self) -> tuple[str, str | None]:
         """Skipped pins live next to the claims, in the backup folder too."""
-        return skip_file(self.claimed_path), self.backup_path and skip_file(self.backup_path)
+        return self._side("skipped"), self.backup_path and skip_file(self.backup_path)
+
+    def _side(self, kind: str) -> str:
+        return skip_file(self.claimed_path, kind)
+
+    def add_imported(self, ids):
+        """Claims from HoYoLAB. Only the ones you didn't have count as imported."""
+        self.imported |= set(ids) - self.claimed
+        self.claimed |= set(ids)
+        self.save()
+
+    def drop_imported(self) -> int:
+        """Take every imported claim back out; your own stay."""
+        n = len(self.imported)
+        self.claimed -= self.imported
+        self.save()
+        return n
 
     def left(self, marker: dict) -> bool:
         """Still to get: not claimed, not skipped for now."""
@@ -106,6 +123,9 @@ class MarkerDB:
 
     def save(self):
         _write(self.claimed_path, sorted(self.claimed))
+        self.imported &= self.claimed  # one you unclaim and claim again is your own
+        if self.imported or os.path.exists(self._side("imported")):
+            _write(self._side("imported"), sorted(self.imported))
         local, backup = self._skips()
         if self.skipped or os.path.exists(local):
             _write(local, sorted(self.skipped))
@@ -119,10 +139,10 @@ class MarkerDB:
                 log.warning("backup skipped: %s", e)
 
 
-def skip_file(claimed_path: str) -> str:
+def skip_file(claimed_path: str, kind: str = "skipped") -> str:
     """claimed.json -> skipped.json, claimed-alt.json -> skipped-alt.json, in the same folder."""
     folder, name = os.path.split(claimed_path)
-    return os.path.join(folder, "skipped" + name.removeprefix("claimed"))
+    return os.path.join(folder, kind + name.removeprefix("claimed"))
 
 
 def _write(path: str, data):
