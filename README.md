@@ -22,6 +22,7 @@ The app watches the game's minimap, works out where you are on the world map, zo
 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
+- **Pop-out map**: a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
 - **Exploration badge** (F7): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it.
 - **Undo** (F9): unclaim the last thing you claimed.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
