@@ -2,7 +2,8 @@
 
 Last updated: 23 December 2026
 
-Catlas has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
+Catlas, in the Microsoft Store *Catlas Interactive Map*, has no account, no sign-in, no ads and no analytics. The
+developer (Bu9abi-dev) receives no data from it.
 
 **What it reads.**
 

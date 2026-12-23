@@ -14,7 +14,8 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
    If a form asks for a phone number or address "shown to customers", an individual account shouldn't need one; don't
    enter your home address before checking with Store support.
 2. **Name.** In [Partner Center](https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA
-   app*, *Check availability* for `Catlas`, *Reserve product name*. If it's taken, try `Catlas Map`.
+   app*, *Check availability*, *Reserve product name*. Reserved on 23 December 2026: `Catlas Interactive Map`, because
+   another app already has `Catlas`. The app itself stays Catlas; the package and the listing use the reserved name.
    No "Genshin" in the name: it's a trademark, and the Store wants a name that can't be taken for the game.
 3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
    *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
@@ -45,7 +46,7 @@ Copy each block as it is. No other product's name is allowed in the search terms
 ```text
 Needs Genshin Impact for Windows, which is not included.
 
-A map that follows you while you explore. Catlas looks at the minimap on your screen, works out where you are and shows the chests, oculi and puzzles around you. Tick them off as you go and see what's left in each region.
+A map that follows you while you explore. Catlas Interactive Map looks at the minimap on your screen, works out where you are and shows the chests, oculi and puzzles around you. Tick them off as you go and see what's left in each region.
 
 - Follows you above and below ground, on a second screen or beside the game
 - Shows what you're next to, with a photo and a hint
@@ -72,7 +73,7 @@ This is an unofficial fan-made tool. It is not made, endorsed or supported by Ho
 ```text
 يحتاج إلى لعبة Genshin Impact على Windows، وهي غير مضمّنة.
 
-خريطة تتبعك أثناء الاستكشاف. ينظر Catlas إلى الخريطة المصغّرة على شاشتك، فيعرف مكانك ويعرض الصناديق و Oculi والألغاز من حولك. حدّد ما جمعته أولًا بأول، وشاهد ما تبقّى في كل منطقة.
+خريطة تتبعك أثناء الاستكشاف. ينظر Catlas Interactive Map إلى الخريطة المصغّرة على شاشتك، فيعرف مكانك ويعرض الصناديق و Oculi والألغاز من حولك. حدّد ما جمعته أولًا بأول، وشاهد ما تبقّى في كل منطقة.
 
 - يتتبعك فوق الأرض وتحتها، على شاشة ثانية أو بجانب اللعبة
 - يعرض ما أنت بجانبه مع صورة وتلميح
@@ -101,7 +102,7 @@ This is an unofficial fan-made tool. It is not made, endorsed or supported by Ho
 ```text
 Benötigt Genshin Impact für Windows, das nicht enthalten ist.
 
-Eine Karte, die dir beim Erkunden folgt. Catlas schaut auf die Minikarte auf deinem Bildschirm, erkennt, wo du bist, und zeigt die Truhen, Oculi und Rätsel um dich herum. Hake sie unterwegs ab und sieh, was in jeder Region noch fehlt.
+Eine Karte, die dir beim Erkunden folgt. Catlas Interactive Map schaut auf die Minikarte auf deinem Bildschirm, erkennt, wo du bist, und zeigt die Truhen, Oculi und Rätsel um dich herum. Hake sie unterwegs ab und sieh, was in jeder Region noch fehlt.
 
 - Folgt dir über und unter der Erde, auf einem zweiten Bildschirm oder neben dem Spiel
 - Zeigt, was direkt neben dir ist, mit Foto und Hinweis

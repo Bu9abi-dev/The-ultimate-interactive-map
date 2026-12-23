@@ -8,7 +8,7 @@
          IgnorableNamespaces="uap11 rescap">
   <Identity Name="Bu9abi-dev.UltimateMap" Publisher="CN=Bu9abi-dev" Version="1.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Catlas</DisplayName>
+    <DisplayName>Catlas Interactive Map</DisplayName>
     <PublisherDisplayName>Bu9abi-dev</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -22,7 +22,7 @@
   </Resources>
   <Applications>
     <Application Id="UltimateMap" Executable="UltimateMap.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Catlas" Description="A map that follows you while you explore"
+      <uap:VisualElements DisplayName="Catlas Interactive Map" Description="A map that follows you while you explore"
                           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png"
                           Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
