@@ -1,6 +1,6 @@
 # Privacy policy: Catlas
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 Catlas has no account, no sign-in, no ads and no analytics. The developer (Bu9abi-dev) receives no data from it.
 
@@ -16,16 +16,18 @@ Catlas has no account, no sign-in, no ads and no analytics. The developer (Bu9ab
   doesn't listen; it checks that four times a second. You can switch hotkeys off in *Settings*, and then it never
   listens to the keyboard.
 - *The clipboard*, only when you press *Import what I copied* in *Import from HoYoLAB*. It keeps the pin numbers it
-  finds there and nothing else.
+  finds there and nothing else. If you pick a saved file instead, it does the same with that file. You sign in to HoYoLAB
+  in your own browser, never in the app.
 
 **What it keeps on your PC.** The pins you marked, your settings, the downloaded map, and a log file for finding
 problems. If you choose a backup folder, it copies your marked pins there. If that folder belongs to a cloud service
 such as OneDrive, that service's own privacy policy covers the copy.
 
-**What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. The version
-from GitHub (not the one from the Microsoft Store) also asks GitHub for the number of the newest version once per start,
-which you can switch off under *About & safety*, and when you press *Check for updates*. When you press *Update now*, it downloads that version from GitHub. Like
-any website, those servers see your IP address. The app adds nothing about you to these requests.
+**What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. It asks for
+a pin's hint and photo when you open that pin or come near it in the game. The version from GitHub (not the one from the
+Microsoft Store) also asks GitHub for the number of the newest version once per start, which you can switch off under
+*About & safety*, and when you press *Check for updates*. When you press *Update now*, it downloads that version from
+GitHub. Like any website, those servers see your IP address. The app adds nothing about you to these requests.
 
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
 on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never
@@ -43,9 +45,10 @@ paths in it. It is not sent anywhere. You decide who gets it.
 Windows version filled in; the app shows you both first. You write the rest, and nothing is posted until you send it.
 Reports on GitHub are public, and GitHub's own privacy policy covers them.
 
-**Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. If you use or used the
-version from GitHub, also delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`. Copies in your
-backup folder stay until you delete them.
+**Deleting your data.** Uninstalling the Microsoft Store version deletes what it saved on your PC. If you use or used
+the version from GitHub, also delete the folders `%APPDATA%\UltimateMap` and `%LOCALAPPDATA%\UltimateMap`, and the
+settings in the registry under `HKEY_CURRENT_USER\Software\ultimap`. Copies in your backup folder stay until you delete
+them.
 
 **Contact.** Use the support contact on the app's Microsoft Store page, or open an issue on
 [GitHub](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues).
