@@ -6,10 +6,11 @@
          xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap11 rescap">
-  <Identity Name="Bu9abi-dev.UltimateMap" Publisher="CN=Bu9abi-dev" Version="1.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="Bu9dabiDev.CatlasInteractiveMap" Publisher="CN=667D9F6D-B0C8-4591-931C-370A1BBF0EE3"
+            Version="1.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Catlas</DisplayName>
-    <PublisherDisplayName>Bu9abi-dev</PublisherDisplayName>
+    <DisplayName>Catlas Interactive Map</DisplayName>
+    <PublisherDisplayName>Bu9'dabi Dev</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -22,7 +23,7 @@
   </Resources>
   <Applications>
     <Application Id="UltimateMap" Executable="UltimateMap.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Catlas" Description="A map that follows you while you explore"
+      <uap:VisualElements DisplayName="Catlas Interactive Map" Description="A map that follows you while you explore"
                           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png"
                           Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>

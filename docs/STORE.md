@@ -10,22 +10,27 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
 ## First time
 
 1. **Account.** Start at <https://storedeveloper.microsoft.com> (only this entrance is free) and choose *Individual*. It
-   asks for a Microsoft account, a government ID and a selfie. Pick the publisher name `Bu9abi-dev`: customers see it.
+   asks for a Microsoft account, a government ID and a selfie. Publisher name: `Bu9'dabi Dev`, which customers see.
    If a form asks for a phone number or address "shown to customers", an individual account shouldn't need one; don't
    enter your home address before checking with Store support.
 2. **Name.** In [Partner Center](https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA
-   app*, *Check availability* for `Catlas`, *Reserve product name*. If it's taken, try `Catlas Map`.
+   app*, *Check availability*, *Reserve product name*. Reserved on 23 December 2026: `Catlas Interactive Map`, because
+   another app already has `Catlas`. The app itself stays Catlas; the package and the listing use the reserved name.
    No "Genshin" in the name: it's a trademark, and the Store wants a name that can't be taken for the game.
-3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
-   *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
-   aren't secret. Merge, and take the package from that run: Partner Center refuses one with any other identity.
+3. **Identity.** `installer/store/AppxManifest.xml` has the values from *Product identity* in Partner Center:
+   *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and *PublisherDisplayName*, and the reserved name as
+   `DisplayName` (twice). They aren't secret. Partner Center refuses a package with any other identity.
 4. **Privacy policy.** The Store wants a public link:
    `https://github.com/Bu9abi-dev/The-ultimate-interactive-map/blob/main/PRIVACY.md`
-5. **Submission.** Upload the package and fill in the texts below. Price: free. Category: *Utilities & tools*. Answer the
-   age rating questions as asked. At least one PNG screenshot of the app's own window, 1366 x 768 or
-   larger (Microsoft suggests four). *App tile icon*, 300 x 300: `installer/store/listing-logo.png`. Where it asks about
-   purchases, say the app uses a secure third-party purchase API: that's the *Support the app* link to Ko-fi. Policy
-   10.8.2 allows voluntary tips that way as long as they unlock nothing, so never give anything in return for one.
+5. **Submission.** Upload the package. Price: free. Category: *Utilities & tools*. Website:
+   `https://github.com/Bu9abi-dev/The-ultimate-interactive-map`. Support contact: the same address with `/issues` at the
+   end, not your own email address, because customers see it. Answer the age rating questions as asked. Add a Store
+   listing for English, Arabic and German with the texts below: the app is in all three, and policy 10.7 wants a
+   description in each. *App tile icon*, 300 x 300: `installer/store/listing-logo.png`. Screenshots: at least one PNG of
+   the app's own window in each listing, 1366 x 768 or larger (Microsoft suggests four); no photos with a player's UID
+   or the game's logo in them. Where it asks about purchases, say the app uses a secure third-party purchase API: that's
+   the *Support the app* link to Ko-fi. Policy 10.8.2 allows voluntary tips that way as long as they unlock nothing, so
+   never give anything in return for one.
 6. Submit. Certification takes up to three business days.
 
 ## Later versions
@@ -34,44 +39,108 @@ New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, su
 
 ## Texts
 
-**Description**
+Copy each block as it is. No other product's name is allowed in the search terms, and seven is the limit.
 
-> Needs Genshin Impact for Windows, which is not included.
->
-> A map that follows you while you explore. Catlas looks at the minimap on your screen, works out where you are and
-> shows the chests, oculi and puzzles around you. Tick them off as you go and see what's left in each region.
->
-> - Follows your position on the full map, on a second screen or beside the game
-> - Lists the closest things you haven't found yet, with a photo and a hint
-> - Plans a walk through everything left in a region
-> - Farming routes for materials, filtered by character
-> - No second screen? Open the map on your phone over your home Wi-Fi
-> - Your progress stays on your PC, with an optional backup folder
-> - English, Arabic and German
->
-> Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
->
-> It looks at the screen and doesn't touch the game: it never reads or changes the game's memory and never sends key
-> presses or clicks to it.
->
-> This is an unofficial fan-made tool. It is not made, endorsed or supported by HoYoverse. Map art, pins, hints and photos
-> belong to HoYoverse and are downloaded from the public HoYoLAB map. Third-party tools are used at your own risk under
-> the game's terms.
+**English: description**
 
-**Search terms** (no other product's name allowed): interactive map, minimap, exploration, collectibles, route planner,
-map companion, second screen
+```text
+Needs Genshin Impact for Windows, which is not included.
+
+A map that follows you while you explore. Catlas Interactive Map looks at the minimap on your screen, works out where you are and shows the chests, oculi and puzzles around you. Tick them off as you go and see what's left in each region.
+
+- Follows you above and below ground, on a second screen or beside the game
+- Shows what you're next to, with a photo and a hint
+- Guided routes: where to teleport, then which way to walk, until a region is done
+- Farming routes for materials, ores, flowers and enemies
+- Filter by character to see only what they need
+- No second screen? Open the map on your phone over your home Wi-Fi
+- Draws nothing over the game unless you switch that on
+- Brings in what you already marked as found on the HoYoLAB map
+- Your progress stays on your PC, with an optional backup folder
+- English, Arabic and German, light and dark
+
+Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
+
+It looks at the screen and doesn't touch the game: it never reads or changes the game's memory and never sends key presses or clicks to it.
+
+This is an unofficial fan-made tool. It is not made, endorsed or supported by HoYoverse. Map art, pins, hints and photos belong to HoYoverse and are downloaded from the public HoYoLAB map. Third-party tools are used at your own risk under the game's terms.
+```
+
+**English: search terms:** interactive map, minimap, exploration, collectibles, route planner, map companion, second screen
+
+**Arabic: description**
+
+```text
+يحتاج إلى لعبة Genshin Impact على Windows، وهي غير مضمّنة.
+
+خريطة تتبعك أثناء الاستكشاف. ينظر Catlas Interactive Map إلى الخريطة المصغّرة على شاشتك، فيعرف مكانك ويعرض الصناديق و Oculi والألغاز من حولك. حدّد ما جمعته أولًا بأول، وشاهد ما تبقّى في كل منطقة.
+
+- يتتبعك فوق الأرض وتحتها، على شاشة ثانية أو بجانب اللعبة
+- يعرض ما أنت بجانبه مع صورة وتلميح
+- مسارات موجَّهة: إلى أين تنتقل، ثم في أي اتجاه تمشي، حتى تنهي المنطقة
+- مسارات لتجميع المواد والخامات والأزهار والأعداء
+- تصفية حسب الشخصية لترى ما تحتاجه فقط
+- ليست لديك شاشة ثانية؟ افتح الخريطة على هاتفك عبر شبكة Wi-Fi المنزلية
+- لا يرسم شيئًا فوق اللعبة إلا إذا شغّلت ذلك بنفسك
+- ينقل ما علّمته كمُكتشَف على خريطة HoYoLAB
+- يبقى تقدّمك على حاسوبك، مع مجلد نسخ احتياطي اختياري
+- بالعربية والإنجليزية والألمانية، وبمظهر فاتح أو داكن
+
+واجهة التطبيق بالعربية، أما أسماء العلامات وتلميحاتها فبالإنجليزية لأن خريطة HoYoLAB لا تتوفر بالعربية.
+
+لكل إجراء زر في التطبيق. ولا تصل إليه اختصارات لوحة المفاتيح ما دامت اللعبة في المقدمة.
+
+ينظر إلى الشاشة ولا يمسّ اللعبة: لا يقرأ ذاكرتها ولا يغيّرها أبدًا، ولا يرسل إليها ضغطات مفاتيح أو نقرات.
+
+هذه أداة غير رسمية من صنع أحد المعجبين، لم تصنعها HoYoverse ولم تعتمدها ولا تدعمها. رسوم الخريطة والعلامات والتلميحات والصور ملك لـ HoYoverse، وتُنزَّل من خريطة HoYoLAB العامة. استخدام أدوات الطرف الثالث على مسؤوليتك وفق شروط اللعبة.
+```
+
+**Arabic: search terms:** خريطة تفاعلية، خريطة مصغّرة، استكشاف، صناديق، تخطيط المسارات، رفيق الخريطة، شاشة ثانية
+
+**German: description**
+
+```text
+Benötigt Genshin Impact für Windows, das nicht enthalten ist.
+
+Eine Karte, die dir beim Erkunden folgt. Catlas Interactive Map schaut auf die Minikarte auf deinem Bildschirm, erkennt, wo du bist, und zeigt die Truhen, Oculi und Rätsel um dich herum. Hake sie unterwegs ab und sieh, was in jeder Region noch fehlt.
+
+- Folgt dir über und unter der Erde, auf einem zweiten Bildschirm oder neben dem Spiel
+- Zeigt, was direkt neben dir ist, mit Foto und Hinweis
+- Geführte Routen: wohin du dich teleportierst und dann, wohin du läufst, bis eine Region fertig ist
+- Farm-Routen für Materialien, Erze, Blumen und Gegner
+- Nach Figur filtern und nur sehen, was sie braucht
+- Kein zweiter Bildschirm? Öffne die Karte über dein WLAN auf dem Handy
+- Zeichnet nichts über das Spiel, solange du es nicht einschaltest
+- Übernimmt, was du auf der HoYoLAB-Karte schon als gefunden markiert hast
+- Dein Fortschritt bleibt auf deinem PC, auf Wunsch mit Sicherungsordner
+- Deutsch, Englisch und Arabisch, hell und dunkel
+
+Für jede Aktion gibt es eine Schaltfläche in der App. Tastenkürzel erreichen sie nicht, solange das Spiel im Vordergrund ist.
+
+Sie schaut auf den Bildschirm und greift nicht ins Spiel ein: Sie liest oder ändert nie den Speicher des Spiels und sendet ihm keine Tastendrücke oder Klicks.
+
+Dies ist ein inoffizielles Fan-Tool. Es ist nicht von HoYoverse erstellt, unterstützt oder empfohlen. Kartenbilder, Pins, Hinweise und Fotos gehören HoYoverse und werden von der öffentlichen HoYoLAB-Karte geladen. Drittanbieter-Tools nutzt du auf eigene Gefahr und nach den Bedingungen des Spiels.
+```
+
+**German: search terms:** interaktive Karte, Minikarte, Erkundung, Sammelobjekte, Routenplaner, Kartenbegleiter, zweiter Bildschirm
+
+The next two are for Microsoft only, in English.
 
 **Why it needs `runFullTrust`**
 
 > This is a desktop (Win32) app written in Python with Qt, packaged as MSIX. It finds the game's window, reads that
 > window's picture with Windows Graphics Capture, and shows a map in its own window. It needs full trust because it is a
-> desktop app. It installs no driver or service, does not elevate, and does not read or change other processes.
+> desktop app. It listens for its own keyboard shortcuts only while the app or the game is the active window. It
+> installs no driver or service, does not elevate, and does not read or change other processes.
 
 **Notes for certification**
 
 > No account is needed. The first start downloads the map from HoYoLAB, which takes a few minutes. Without the game
 > installed you can still open the map, search and filter, tick pins off and plan routes. Position tracking needs Genshin
 > Impact running in a window or borderless.
+>
+> "Use my phone as the second screen" is off until you turn it on. It then serves the map to devices on the same home
+> network that have its private link, on port 47830, so Windows Firewall may ask for permission.
 >
 > "Support the app" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
 > provider handle the payment. It gives nothing in return: no features, no digital goods.
@@ -89,10 +158,11 @@ map companion, second screen
 - keeps its files in a private copy of AppData, which Windows deletes when the app is uninstalled, so a backup folder
   matters more here. After the installer version, it goes on using that version's claims, where they are.
 
-Tested on 22 December 2026 on GitHub's Windows Server 2025 machine: installs, starts, downloads the map, finds old claims
-and captures a window without the yellow frame. Microsoft's Windows App Certification Kit passes every required test,
-with one warning (no DPI entry in the exe's manifest; Qt sets that when it starts) and one optional failure ("Blocked
-executables": Python and Qt can start other programs, which only matters for Windows in S mode).
+Tested on 23 December 2026 with version 0.1.170 on GitHub's Windows Server 2025 machine: installs, starts, downloads the
+map, finds old claims, captures a window without the yellow frame, serves the phone map and closes completely.
+Uninstalling leaves nothing but the installer version's claims. Microsoft's Windows App Certification Kit passes every
+required test, with one warning (no DPI entry in the exe's manifest; Qt sets that when it starts) and one optional failure
+("Blocked executables": Python and Qt can start other programs, which only matters for Windows in S mode).
 
 ## What could still stop it
 
