@@ -497,6 +497,7 @@
   #routeChar, #routeArea { height: 44px; margin-top: 8px; }
   #routeItems { max-height: 240px; }
   .ghost.tall { min-height: 44px; }
+  .ghost.stop { color: var(--red); }
   .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
   .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
   .route-info:empty { display: none; }
@@ -652,7 +653,7 @@
       <button class="chip pick" data-guide="puzzles" data-i18n="cat.puzzles">Puzzles</button>
       <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
     </div>
-    <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button></div>
+    <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button><button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button></div>
     <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls. Until the route ends, only its stops are offered to claim.</p>
   </section>
 
@@ -665,6 +666,7 @@
     <select id="routeArea" aria-label="Where to farm" data-i18n-aria="route.area"></select>
     <div class="row" style="margin-top:8px">
       <button class="ghost tall" id="routeGo" disabled data-i18n="guide.start">Start route</button>
+      <button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button>
     </div>
     <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on.</p>
   </section>
@@ -826,7 +828,7 @@
       <svg class="s-ok" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
     </div>
     <div class="txt" role="status" aria-live="polite"><b id="guideTitle"></b><span id="guideSub"></span></div>
-    <button class="icon-btn" id="guideEnd" aria-label="End route" title="End route" data-i18n-aria="guide.end" data-i18n-title="guide.end"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="icon-btn" id="guideEnd" aria-label="Stop route" title="Stop route" data-i18n-aria="guide.end" data-i18n-title="guide.end"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="acts">
     <button class="ghost got" id="guideGot" data-i18n="guide.got">Got it</button>
@@ -2034,6 +2036,7 @@ let guideKey = "";
 let guideAt = -1, guideWas = "";
 function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
+  for (const b of document.querySelectorAll(".ghost.stop")) b.hidden = !s;
   if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
@@ -2550,6 +2553,7 @@ $("guideGo").addEventListener("click", () => {
 });
 const guideStop = () => routeData.stops[routeData.next];
 $("guideEnd").addEventListener("click", () => bridge.clearRoute());
+for (const b of document.querySelectorAll(".ghost.stop")) b.addEventListener("click", () => { bridge.clearRoute(); b.previousElementSibling.focus(); });  // it hides now: keep the keyboard's place
 $("guideGot").addEventListener("click", () => bridge.claim(guideStop().id));
 $("guideSkip").addEventListener("click", () => routeData.farm ? bridge.skipStop() : bridge.setSkipped(guideStop().id, true));
 $("guideShow").addEventListener("click", () => showStop(guideStop()));

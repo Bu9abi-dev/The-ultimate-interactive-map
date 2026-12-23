@@ -148,5 +148,10 @@
     "en": ["New name and logo: Catlas", "The app is now called Catlas, also in the Start menu, and its logo is a cat folded out of a paper map; your claims and settings are all still here."],
     "ar": ["اسم وشعار جديدان: Catlas", "صار اسم التطبيق Catlas، وفي قائمة «ابدأ» أيضًا، وشعاره قطة مطوية من خريطة ورقية؛ وكل ما جمعته وإعداداتك باقية كما هي."],
     "de": ["Neuer Name, neues Logo: Catlas", "Die App heißt jetzt Catlas, auch im Startmenü, und ihr Logo ist eine Katze, gefaltet aus einer Landkarte; alles, was du abgehakt hast, und deine Einstellungen sind noch da."]
+  },
+  {
+    "en": ["Stop a route from the Routes tab", "While a route runs, a Stop route button sits next to Start route, for guided routes and for farming an item."],
+    "ar": ["أوقف المسار من تبويب المسارات", "ما دام المسار يعمل، يظهر زر «إيقاف المسار» بجانب «ابدأ المسار»، للمسار الموجَّه ولجمع الأغراض أيضًا."],
+    "de": ["Route im Tab „Routen“ beenden", "Solange eine Route läuft, steht neben „Route starten“ die Schaltfläche „Route beenden“, bei geführten Routen und beim Farmen."]
   }
 ]
