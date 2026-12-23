@@ -10,16 +10,16 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
 ## First time
 
 1. **Account.** Start at <https://storedeveloper.microsoft.com> (only this entrance is free) and choose *Individual*. It
-   asks for a Microsoft account, a government ID and a selfie. Pick the publisher name `Bu9abi-dev`: customers see it.
+   asks for a Microsoft account, a government ID and a selfie. Publisher name: `Bu9'dabi Dev`, which customers see.
    If a form asks for a phone number or address "shown to customers", an individual account shouldn't need one; don't
    enter your home address before checking with Store support.
 2. **Name.** In [Partner Center](https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA
    app*, *Check availability*, *Reserve product name*. Reserved on 23 December 2026: `Catlas Interactive Map`, because
    another app already has `Catlas`. The app itself stays Catlas; the package and the listing use the reserved name.
    No "Genshin" in the name: it's a trademark, and the Store wants a name that can't be taken for the game.
-3. **Identity.** Open *Product identity* and copy *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and
-   *PublisherDisplayName* into `installer/store/AppxManifest.xml`; if the name changed, `DisplayName` (twice) too. They
-   aren't secret. Merge, and take the package from that run: Partner Center refuses one with any other identity.
+3. **Identity.** `installer/store/AppxManifest.xml` has the values from *Product identity* in Partner Center:
+   *Package/Identity/Name*, *Package/Identity/Publisher* (`CN=...`) and *PublisherDisplayName*, and the reserved name as
+   `DisplayName` (twice). They aren't secret. Partner Center refuses a package with any other identity.
 4. **Privacy policy.** The Store wants a public link:
    `https://github.com/Bu9abi-dev/The-ultimate-interactive-map/blob/main/PRIVACY.md`
 5. **Submission.** Upload the package. Price: free. Category: *Utilities & tools*. Website:

@@ -6,10 +6,11 @@
          xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap11 rescap">
-  <Identity Name="Bu9abi-dev.UltimateMap" Publisher="CN=Bu9abi-dev" Version="1.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="Bu9dabiDev.CatlasInteractiveMap" Publisher="CN=667D9F6D-B0C8-4591-931C-370A1BBF0EE3"
+            Version="1.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Catlas Interactive Map</DisplayName>
-    <PublisherDisplayName>Bu9abi-dev</PublisherDisplayName>
+    <PublisherDisplayName>Bu9'dabi Dev</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
