@@ -1481,7 +1481,7 @@ class MainWindow(QMainWindow):
         self.opts = {"mode": mode if mode in MODES else "safe", "theme": theme if theme in THEMES else "system",
                      "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "path": flag("path"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
-                     "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
+                     "allFloors": flag("allFloors", "false"),  # every underground map in view, zoomed in; was "floors", renamed so it starts off again for everyone
                      "autoCollect": flag("autoCollect"),  # claim what you walk up to (Undo toast)
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open

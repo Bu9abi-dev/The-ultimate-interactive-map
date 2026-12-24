@@ -55,7 +55,7 @@
   "opt.autoCollect": "Beim Tracking automatisch abhaken",
   "opt.autoCollectHint": "Hakt eine Truhe, ein Oculus oder ein Rätsel ab, sobald du darauf gestanden hast oder hin- und wieder weggegangen bist – mit Rückgängig-Hinweis. Nur auf deiner Ebene, also nicht die Truhe über deiner Höhle. Liegen zwei nah beieinander, wählst du aus, welches.",
   "opt.hideClaimed": "Abgehakte auf der Karte ausblenden",
-  "opt.floors": "Unterirdische Ebenen anzeigen",
+  "opt.floors": "Beim Zoomen alle unterirdischen Karten zeigen",
   "opt.popout": "Schwebende Karte",
   "opt.popoutHint": "Eine kleine Karte um dich herum, die über dem Spiel bleibt – für den Fenstermodus oder einen zweiten Bildschirm. Ziehen zum Verschieben, an der Ecke ziehen für die Größe, Mausrad zum Zoomen.",
   "popout.hint": "Starte das Tracking, um hier die Karte zu sehen",

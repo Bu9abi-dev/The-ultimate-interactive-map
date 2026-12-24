@@ -55,7 +55,7 @@
   "opt.autoCollect": "Auto-collect while tracking",
   "opt.autoCollectHint": "Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which.",
   "opt.hideClaimed": "Hide claimed on map",
-  "opt.floors": "Show underground layers",
+  "opt.floors": "Show all underground maps when zoomed in",
   "opt.popout": "Pop-out map",
   "opt.popoutHint": "A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom.",
   "popout.hint": "Start tracking to see the map here",
