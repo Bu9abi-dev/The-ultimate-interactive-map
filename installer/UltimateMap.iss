@@ -29,8 +29,19 @@ WizardSmallImageFile=wizard-small.png
 WizardImageFile=wizard-side.png
 UninstallDisplayIcon={app}\UltimateMap.exe
 
+; More than one: the installer asks for the language first. Not on a silent update.
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+
+; The app opens in that language too (its own setting, see QSettings in app.py), unless one was picked in the app before.
+; Not on a silent update: nobody was asked, and the installer's guess can differ from the app's.
+[Registry]
+Root: HKCU; Subkey: "Software\ultimap\ultimap"; ValueType: string; ValueName: "lang"; ValueData: "{language}"; Flags: createvalueifdoesntexist; Check: not WizardSilent
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\dist\UltimateMap\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -48,6 +59,6 @@ Name: "{group}\Uninstall Catlas"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Catlas"; Filename: "{app}\UltimateMap.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\UltimateMap.exe"; Description: "Launch Catlas"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\UltimateMap.exe"; Description: "{cm:LaunchProgram,Catlas}"; Flags: nowait postinstall skipifsilent shellexec
 ; "Update now" in the app runs this installer with /SILENT: open the new version, as the user (or administrator) who ran the old one.
 Filename: "{app}\UltimateMap.exe"; Flags: nowait skipifnotsilent runasoriginaluser
