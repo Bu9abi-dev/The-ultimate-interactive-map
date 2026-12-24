@@ -613,6 +613,7 @@
     <div class="row"><svg class="globe" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select data-lang aria-labelledby="langLabel"></select></div>
     <label class="switch" id="ltrRow" style="margin-top:8px" hidden><span data-i18n="opt.ltr">Left-to-right layout</span><input type="checkbox" id="ltr" role="switch"></label>
     <label class="switch" style="margin-top:8px"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
+    <label class="switch not-store" title="Hotkeys need it while you play. Windows asks for your OK each time the app starts." data-i18n-title="opt.asAdminHint"><span data-i18n="opt.asAdmin">Start as administrator</span><input type="checkbox" id="asAdmin" role="switch" data-opt="asAdmin"></label>
   </section>
 
   <section data-in="settings">
@@ -1175,6 +1176,7 @@
       <section class="not-store">
         <h3 data-i18n="about.adminTitle">Why administrator?</h3>
         <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. Reading the game's picture doesn't need it, and every hotkey has a button in the panel.</p>
+        <p class="not-store" data-i18n="about.adminStart">So the app asks Windows for it each time it starts. Say No, or switch it off in Settings, and everything except hotkeys in the game still works.</p>
       </section>
       <section class="not-store">
         <h3 data-i18n="about.warnTitle">Why does Windows warn about it?</h3>

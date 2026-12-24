@@ -163,5 +163,10 @@
     "en": ["A calmer map to start with", "The map starts with oculi, chests and the main puzzles. Robots, barriers and other things only one region has are now under Other, and Remarkable Chests wait under Rarity and difficulty."],
     "ar": ["خريطة أهدأ في البداية", "تبدأ الخريطة بالـ Oculi والصناديق والألغاز الرئيسية. الروبوتات والحواجز وغيرها مما يخص منطقة واحدة صارت ضمن «أخرى»، والصناديق المميزة (Remarkable) ضمن «الندرة والصعوبة»."],
     "de": ["Eine ruhigere Karte zum Start", "Die Karte startet mit Oculi, Truhen und den wichtigsten Rätseln. Roboter, Barrieren und anderes, das es nur in einer Region gibt, stehen jetzt unter „Sonstiges“, besondere Truhen (Remarkable) unter „Seltenheit und Schwierigkeit“."]
+  },
+  {
+    "en": ["Hotkeys ready from the start", "The app now starts as administrator, so hotkeys work in the game right away. Windows asks for your OK each time; you can switch it off in Settings. The window also always fits your screen now."],
+    "ar": ["الاختصارات جاهزة من البداية", "يبدأ التطبيق الآن كمسؤول، فتعمل الاختصارات داخل اللعبة مباشرة. يطلب Windows موافقتك في كل مرة، ويمكنك إيقاف ذلك من «الإعدادات». كما أصبحت النافذة تناسب شاشتك دائمًا."],
+    "de": ["Hotkeys von Anfang an bereit", "Die App startet jetzt als Administrator, damit Hotkeys im Spiel sofort funktionieren. Windows fragt jedes Mal nach deinem OK; in den Einstellungen kannst du es ausschalten. Außerdem passt das Fenster jetzt immer auf deinen Bildschirm."]
   }
 ]

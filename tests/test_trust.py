@@ -85,3 +85,19 @@ def test_first_page_comes_once_and_setup_waits_for_it(monkeypatch, saved, shown)
     if shown:
         MainWindow.hello_done(win)
         assert not win.setup_open and saved["helloSeen"] == "true" and calls[-1] == ("setup", False)
+
+
+@pytest.mark.parametrize("frozen, store, saved, limited, accepted, hands_over", [
+    (True, False, None, True, True, True),  # default
+    (True, False, None, True, False, False),  # said No to Windows
+    (True, False, None, False, True, False),  # already administrator, or not an administrator's account
+    (True, False, "false", True, True, False),  # switched off
+    (True, True, None, True, True, False),  # Microsoft Store
+    (False, False, None, True, True, False),  # from source
+])
+def test_starts_as_administrator_by_default(monkeypatch, frozen, store, saved, limited, accepted, hands_over):
+    monkeypatch.setattr(app.sys, "frozen", frozen, raising=False)
+    monkeypatch.setattr(app, "from_store", lambda: store)
+    monkeypatch.setattr(app, "can_elevate", lambda: limited)
+    monkeypatch.setattr(app, "relaunch_as_admin", lambda: accepted)
+    assert app.start_as_admin(SimpleNamespace(value=lambda k, d: saved or d)) is hands_over

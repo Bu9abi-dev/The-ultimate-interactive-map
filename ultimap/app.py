@@ -26,7 +26,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import cv2
-from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -143,6 +143,34 @@ def relaunch_as_admin() -> bool:
         args = (["-m", "ultimap.app"] if Path(script) == Path(__file__).resolve() else [script]) + sys.argv[1:]
     rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, subprocess.list2cmdline(args), os.getcwd(), 1)
     return rc > 32  # <= 32: an error, e.g. the UAC prompt was declined
+
+
+def can_elevate() -> bool:
+    """True when Windows can make this process administrator as the same user: an administrator's account, running with
+    its limited token. From any other account the prompt wants someone else's password, and the app would then run as
+    that person, without your claims."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    k, a = ctypes.WinDLL("kernel32"), ctypes.WinDLL("advapi32")
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    a.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    a.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    token, kind, n = wintypes.HANDLE(), wintypes.DWORD(), wintypes.DWORD()
+    if not a.OpenProcessToken(k.GetCurrentProcess(), 8, ctypes.byref(token)):  # TOKEN_QUERY
+        return False
+    ok = a.GetTokenInformation(token, 18, ctypes.byref(kind), 4, ctypes.byref(n))  # TokenElevationType
+    k.CloseHandle(token)
+    return bool(ok) and kind.value == 3  # TokenElevationTypeLimited
+
+
+def start_as_admin(settings: QSettings) -> bool:
+    """At the start of the installed app, unless switched off in Settings: hand over to a copy that runs as administrator,
+    so hotkeys reach it in game. False: carry on here, also when you said No to Windows' prompt."""
+    return (getattr(sys, "frozen", False) and not from_store() and settings.value("asAdmin", "true") == "true"
+            and can_elevate() and relaunch_as_admin())
 
 
 def claims_dir() -> Path:
@@ -1460,7 +1488,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Catlas")
-        self.resize(1440, 900)
+        # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
+        self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
         self.settings = QSettings("ultimap", "ultimap")
         i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
         self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)  # Qt dialogs
@@ -1485,6 +1514,7 @@ class MainWindow(QMainWindow):
                      "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
+                     "asAdmin": flag("asAdmin"),  # see start_as_admin
                      "hotkeys": flag("hotkeys"),  # off: never listens to the keyboard, see keys_on
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", "17 44 45 46"),  # all but Remarkable Chests
@@ -2840,6 +2870,8 @@ def selftest(w, app):
 
 def main():
     global DATA
+    if start_as_admin(QSettings("ultimap", "ultimap")):
+        return
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
     app.setWindowIcon(QIcon(str(HERE / "web" / "icon.ico")))

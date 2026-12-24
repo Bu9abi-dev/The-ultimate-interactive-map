@@ -32,8 +32,8 @@ jobs:
         run: |
           Set-Content ultimap\version.py 'VERSION = "0.1.${{ github.run_number }}"'
           (Get-Content installer\version_info.txt -Raw).Replace("'0.1.0'", "'0.1.${{ github.run_number }}'").Replace('(0, 1, 0, 0)', '(0, 1, ${{ github.run_number }}, 0)') | Set-Content installer\version_info.txt
-      # No --uac-admin: the app runs as a normal user. It offers "Restart as administrator" itself, only
-      # needed for hotkeys while the (elevated) game has focus.
+      # No --uac-admin: the app asks for it itself when it starts (start_as_admin), so it still opens if you say No, and
+      # the Store package, built from the same exe, may not ask at all.
       - name: Build exe
         shell: pwsh
         run: |
