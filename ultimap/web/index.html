@@ -2420,10 +2420,11 @@ function tourGo(i) {
   const [name, part, tab] = TOUR[tourAt = i], end = i === TOUR.length - 1;
   showTab(tab || "map");
   $("tourStep").textContent = t("setup.step", { i: i + 1, n: TOUR.length });
-  $("tourTitle").textContent = t(`tour.${name}.title`); $("tourText").textContent = t(`tour.${name}.text`);
-  for (const el of document.querySelectorAll("[data-try]")) el.hidden = el.dataset.try !== name;
-  const a = last.about;  // the game's window hides keys from an app that isn't administrator, see keysReach
-  $("tourAdmin").textContent = a.admin ? "" : t(a.store ? "admin.storeText" : "tour.keys.admin");
+  const a = last.about, noKeys = name === "keys" && a.store && !a.admin;  // the game's window hides keys from an app that isn't administrator, and the Store build can't become one
+  $("tourTitle").textContent = t(noKeys ? "admin.storeNotice" : `tour.${name}.title`);
+  $("tourText").textContent = t(noKeys ? "admin.storeText" : `tour.${name}.text`);
+  for (const el of document.querySelectorAll("[data-try]")) el.hidden = noKeys || el.dataset.try !== name;
+  $("tourAdmin").textContent = a.admin ? "" : t("tour.keys.admin");
   $("tourRestart").hidden = !end || a.admin || a.store || !cfg.opts.hotkeys;
   $("tourBack").hidden = !i; $("tourSkip").hidden = end; $("tourNext").textContent = t(end ? "setup.finish" : "setup.next");
   document.querySelector(part).scrollIntoView({ block: "center" });
