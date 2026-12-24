@@ -79,6 +79,7 @@
   "backup.off": "Backup: off · pick a folder (OneDrive recommended)",
   "backup.hint": "Claims are copied there on every change, and recovered from it on a new PC",
   "show.label": "Show",
+  "show.hint": "Other: puzzles and devices only one region has, one-time enemies and special items. Remarkable Chests are under “Rarity and difficulty”.",
   "cat.chests": "Chests",
   "cat.oculi": "Oculi",
   "cat.puzzles": "Puzzles",
