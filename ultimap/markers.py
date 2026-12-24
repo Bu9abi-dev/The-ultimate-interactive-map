@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 
 import numpy as np
 
@@ -73,6 +74,11 @@ class MarkerDB:
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back
         self.imported = self._load(self._side("imported"), None)[0]  # claims that came from HoYoLAB, so they can be taken out again
+        try:  # farmed spots that are still growing back: {"map/item/x/y": when they're back}
+            with open(self._side("farmed"), encoding="utf-8") as f:
+                self.farmed = {k: t for k, t in json.load(f).items() if t > time.time()}
+        except (OSError, ValueError, AttributeError, TypeError):  # none yet, or unreadable
+            self.farmed = {}
         if self.restored:
             self.save()
 
@@ -136,6 +142,10 @@ class MarkerDB:
     def set_skipped(self, ids, skipped: bool = True):
         self.skipped = self.skipped | set(ids) if skipped else self.skipped - set(ids)
         self.save()
+
+    def set_farmed(self, spots: dict[str, float]):
+        self.farmed = spots
+        _write(self._side("farmed"), spots)
 
     def save(self):
         _write(self.claimed_path, sorted(self.claimed))

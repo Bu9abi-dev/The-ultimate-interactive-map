@@ -48,6 +48,7 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_
                       open_game, window_dpi, window_rect)
 from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
+from .respawn import back_at
 from .routes import door, located, next_stop, region_route, teleport_to
 from .tiles import TILE, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
@@ -440,6 +441,11 @@ class PointInfo(QObject):
             self.busy.discard(key)
 
 
+def farm_key(map_id: int, item: int, spot: dict | None = None) -> str:
+    """A farm spot's name in MarkerDB.farmed; without spot, what those of the item start with."""
+    return f"{map_id}/{item}/" + (f"{spot['x']}/{spot['y']}" if spot else "")
+
+
 class RouteData(QObject):
     """Farming-route items and spots from HoYoLAB, fetched off the UI thread (cached in <map dir>/routes)."""
     items = Signal(int, list)  # map id, [{id, name, group, count, icon}]
@@ -477,15 +483,17 @@ class RouteData(QObject):
     def plan_guide(self, map_id, name, left, start):
         threading.Thread(target=self._guide, args=(map_id, name, left, start, i18n.hoyolab_lang()), daemon=True).start()
 
-    def plan_farm(self, map_id, item, area, pins, start):
-        """A route through every spot of an item, in one nation or ("") on the whole map. pins: the map's, they know the nations."""
-        threading.Thread(target=self._farm, args=(map_id, item, area, pins, start, i18n.hoyolab_lang()), daemon=True).start()
+    def plan_farm(self, map_id, item, area, pins, start, farmed=()):
+        """A route through every spot of an item, in one nation or ("") on the whole map. pins: the map's, they know the nations.
+        farmed: keys (see farm_key) of the spots to leave out, because they're still growing back."""
+        threading.Thread(target=self._farm, args=(map_id, item, area, pins, start, i18n.hoyolab_lang(), farmed), daemon=True).start()
 
-    def _farm(self, map_id, item, area, pins, start, lang):
+    def _farm(self, map_id, item, area, pins, start, lang, farmed=()):
         spots = self._run(None, map_id, importer.route_points, (item["id"],), lang)
         if spots is not None:
             spots = [{**s, "id": f"stop-{k}"} for k, s in enumerate(located(spots, pins))]
             spots = [s for s in spots if area in ("", s["area"])] or spots  # it doesn't grow there: go where it does
+            spots = [s for s in spots if farm_key(map_id, item["id"], s) not in farmed]
             self._guide(map_id, item["name"], spots, start, lang, item["id"])
 
     def _guide(self, map_id, name, left, start, lang, item=0):
@@ -805,6 +813,9 @@ class Bridge(QObject):
 
     @Slot(int, str)
     def farmItem(self, label_id, area): self.w.start_farm(label_id, area)
+
+    @Slot(int)
+    def forgetFarmed(self, label_id): self.w.forget_farmed(label_id)
 
     @Slot()
     def skipStop(self): self.w.skip_stop()
@@ -1867,6 +1878,7 @@ class MainWindow(QMainWindow):
 
     def send_markers(self):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
+        self.send_farmed()
 
     def send_profiles(self):
         self.js("setProfiles", {"list": self.profiles, "current": self.profile, "backup": self.backup_dir})
@@ -1896,7 +1908,7 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
-        for kind in ("skipped", "imported"):
+        for kind in ("skipped", "imported", "farmed"):
             if (side := Path(skip_file(str(src), kind))).exists():
                 os.replace(side, skip_file(str(dst), kind))
         if self.backup_dir:
@@ -2468,7 +2480,24 @@ class MainWindow(QMainWindow):
         self.route_item = label_id
         self.settings.setValue("routeItem", label_id)
         self.settings.setValue("farmArea", area)
-        self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.here())
+        self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.here(),
+                              {k for k, t in self.db.farmed.items() if t > time.time()})
+
+    def forget_farmed(self, label_id):
+        """Put the item's farmed spots back on its next route, for when you only passed by."""
+        if self.db:
+            mine = farm_key(MAP_ID, label_id)
+            self.db.set_farmed({k: t for k, t in self.db.farmed.items() if not k.startswith(mine)})
+            self.send_farmed()
+
+    def send_farmed(self):
+        """For each item on this map, when its farmed spots are back."""
+        out = {}
+        for k, t in self.db.farmed.items():
+            map_id, item, *_ = k.split("/")
+            if map_id == str(MAP_ID):
+                out.setdefault(item, []).append(t)
+        self.js("setFarmed", out)
 
     def start_guide(self, spec):
         """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
@@ -2489,7 +2518,7 @@ class MainWindow(QMainWindow):
         if map_id != MAP_ID:
             return
         if not stops:
-            self.js("guideNone")
+            self.js("guideNone", bool(item))
             return
         self.route = {"id": item or "guide", "name": name, "icon": self.route_items.get(item, {}).get("icon"), "stops": stops, "next": 0,
                       "farm": bool(item)}
@@ -2521,16 +2550,22 @@ class MainWindow(QMainWindow):
         r = self.route
         if not r:
             return
-        stops, got, doors = r["stops"], [], self.routes.doors.get(MAP_ID, [])
+        stops, got, doors, farmed = r["stops"], [], self.routes.doors.get(MAP_ID, []), {}
         if r["farm"] and self.pos:  # it grows back, so there's nothing to claim: a spot is done once you've been at it and walk on
             for k, s in enumerate(stops):
                 if s.get("waypoint") or s.get("done"):
                     continue
                 if s.get("floor", 0) == self.floor and math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
+                    if not s.get("been"):
+                        farmed[farm_key(MAP_ID, r["id"], s)] = back_at(self.route_items[r["id"]], time.time())
                     s["been"] = True
                 elif s.get("been"):
                     s["done"] = True
                     got.append(k)
+        farmed = {k: t for k, t in farmed.items() if t > time.time()}  # not a boss or a tree: those are back right away
+        if farmed:  # saved on arrival, so it's kept however the route ends
+            self.db.set_farmed(self.db.farmed | farmed)
+            self.send_farmed()
         i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors)
         if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
             stops.insert(i, teleport_to(stops[i]))
