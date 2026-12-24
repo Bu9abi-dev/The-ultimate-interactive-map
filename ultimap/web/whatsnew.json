@@ -153,5 +153,10 @@
     "en": ["Stop a route from the Routes tab", "While a route runs, a Stop route button sits next to Start route, for guided routes and for farming an item."],
     "ar": ["أوقف المسار من تبويب المسارات", "ما دام المسار يعمل، يظهر زر «إيقاف المسار» بجانب «ابدأ المسار»، للمسار الموجَّه ولجمع الأغراض أيضًا."],
     "de": ["Route im Tab „Routen“ beenden", "Solange eine Route läuft, steht neben „Route starten“ die Schaltfläche „Route beenden“, bei geführten Routen und beim Farmen."]
+  },
+  {
+    "en": ["Underground maps stay hidden when you zoom", "Zooming in no longer brings up every underground map; you still see the one you are in and the one of a pin you open, and a switch in the panel shows them all."],
+    "ar": ["خرائط ما تحت الأرض لا تظهر عند التقريب", "لم يعد التقريب يُظهر كل خرائط ما تحت الأرض؛ ما زلت ترى خريطة المكان الذي أنت فيه وخريطة العلامة التي تفتحها، ومفتاح في اللوحة يُظهرها كلها."],
+    "de": ["Unterirdische Karten bleiben beim Zoomen aus", "Beim Hineinzoomen erscheinen nicht mehr alle unterirdischen Karten; du siehst weiter die, in der du bist, und die eines geöffneten Pins, und ein Schalter in der Seitenleiste zeigt alle."]
   }
 ]
