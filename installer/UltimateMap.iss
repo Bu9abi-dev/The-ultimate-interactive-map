@@ -18,6 +18,7 @@ DefaultGroupName=Catlas
 UsePreviousGroup=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+Uninstallable=not Portable
 OutputDir=..\out
 OutputBaseFilename=UltimateMap-Setup
 Compression=lzma2
@@ -43,22 +44,71 @@ Root: HKCU; Subkey: "Software\ultimap\ultimap"; ValueType: string; ValueName: "l
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
+; "Update now" in the app runs this installer hidden, over the copy that is running (setup_command in app.py). So the
+; libraries of every version are in a folder of their own (build.yml), and the exe comes last, once those are in place.
 [Files]
-Source: "..\dist\UltimateMap\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\UltimateMap\*"; DestDir: "{app}"; Excludes: "\UltimateMap.exe"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\UltimateMap\UltimateMap.exe"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: MoveOldExe
 
-; An update goes over the old version: clear its libraries first, so files a newer build no longer has don't stay behind.
 [InstallDelete]
-Type: filesandordirs; Name: "{app}\_internal"
+; The libraries of versions up to 0.1.191. For later ones see CurStepChanged.
+Type: filesandordirs; Name: "{app}\_internal"; Check: not Portable
 ; The shortcuts from when the app was called Ultimate Map, or it would be in the Start menu twice.
-Type: filesandordirs; Name: "{autoprograms}\Ultimate Map"
-Type: files; Name: "{autodesktop}\Ultimate Map.lnk"
+Type: filesandordirs; Name: "{autoprograms}\Ultimate Map"; Check: not Portable
+Type: files; Name: "{autodesktop}\Ultimate Map.lnk"; Check: not Portable
 
 [Icons]
-Name: "{group}\Catlas"; Filename: "{app}\UltimateMap.exe"
-Name: "{group}\Uninstall Catlas"; Filename: "{uninstallexe}"
+Name: "{group}\Catlas"; Filename: "{app}\UltimateMap.exe"; Check: not Portable
+Name: "{group}\Uninstall Catlas"; Filename: "{uninstallexe}"; Check: not Portable
 Name: "{autodesktop}\Catlas"; Filename: "{app}\UltimateMap.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\UltimateMap.exe"; Description: "{cm:LaunchProgram,Catlas}"; Flags: nowait postinstall skipifsilent shellexec
-; "Update now" in the app runs this installer with /SILENT: open the new version, as the user (or administrator) who ran the old one.
+; After "Update now": open the new version, as the user (or administrator) who ran the old one, which then closes.
 Filename: "{app}\UltimateMap.exe"; Flags: nowait skipifnotsilent runasoriginaluser
+
+[Code]
+var
+  Exe: String;
+
+{ The app was unzipped, not installed: "Update now" gives it the new files and nothing else. }
+function Portable: Boolean;
+begin
+  Result := ExpandConstant('{param:PORTABLE|0}') = '1';
+end;
+
+{ Older versions that the app couldn't delete itself (clean_up in app.py): in Program Files it has to run as administrator
+  for that. Windows doesn't rename the folder of the one that is still running, so that one stays. }
+procedure CurStepChanged(Step: TSetupStep);
+var
+  Dir: String;
+  Found: TFindRec;
+begin
+  if Step <> ssInstall then
+    exit;
+  Dir := ExpandConstant('{app}\');
+  if FindFirst(Dir + 'catlas-*', Found) then
+  try
+    repeat
+      if FileExists(Dir + Found.Name + '\base_library.zip') and RenameFile(Dir + Found.Name, Dir + 'catlas-old') then
+        DelTree(Dir + 'catlas-old', True, True, True);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ Windows can't overwrite an exe that is running, but it can rename it. The app deletes this one later. }
+procedure MoveOldExe;
+begin
+  Exe := ExpandConstant('{app}\UltimateMap.exe');
+  DeleteFile(Exe + '.old');
+  RenameFile(Exe, Exe + '.old');
+end;
+
+{ The new exe didn't get there (disk full, blocked by an antivirus): put the old one back. }
+procedure DeinitializeSetup;
+begin
+  if (Exe <> '') and not FileExists(Exe) then
+    RenameFile(Exe + '.old', Exe);
+end;

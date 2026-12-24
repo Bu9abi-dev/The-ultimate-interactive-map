@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1] if len(sys.argv) > 1 else "dist/UltimateMap") / "_internal"
+root = next(Path(sys.argv[1] if len(sys.argv) > 1 else "dist/UltimateMap").glob("*/PySide6")).parent  # _internal, or catlas-<version>
 qt = root / "PySide6"
 # Qt libraries that the app's modules, the web engine's helper process and the plugins left in place load
 KEEP = {f"Qt6{n}.dll" for n in "Core Gui Network OpenGL Positioning PrintSupport Qml QmlMeta QmlModels QmlWorkerScript Quick "
