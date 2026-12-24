@@ -1487,7 +1487,8 @@ class MainWindow(QMainWindow):
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      "hotkeys": flag("hotkeys"),  # off: never listens to the keyboard, see keys_on
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
-                     "rarity": self.settings.value("rarity", ""), "diff": self.settings.value("diff", ""),
+                     "rarity": self.settings.value("rarity", "17 44 45 46"),  # all but Remarkable Chests
+                     "diff": self.settings.value("diff", ""),
                      "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),

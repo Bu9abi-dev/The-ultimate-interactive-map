@@ -78,6 +78,7 @@
   "backup.off": "Sicherung: aus · Ordner wählen (OneDrive empfohlen)",
   "backup.hint": "Abgehakte werden bei jeder Änderung dorthin kopiert und auf einem neuen PC von dort wiederhergestellt",
   "show.label": "Anzeigen",
+  "show.hint": "Sonstiges: Rätsel und Geräte, die es nur in einer Region gibt, einmalige Gegner und besondere Gegenstände. Besondere Truhen (Remarkable) findest du unter „Seltenheit und Schwierigkeit“.",
   "cat.chests": "Truhen",
   "cat.oculi": "Oculi",
   "cat.puzzles": "Rätsel",
