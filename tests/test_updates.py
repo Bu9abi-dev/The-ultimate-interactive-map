@@ -64,15 +64,44 @@ def test_setup_file():
     assert app.setup_file({}) is None
 
 
+def fake_install(tmp_path, monkeypatch, *names):
+    """A folder with an installed (or unzipped) copy of the app, version 0.1.7, and these files."""
+    for n in ("UltimateMap.exe", "catlas-0.1.7/base_library.zip", *names):
+        (tmp_path / n).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / n).write_bytes(b"x")
+    monkeypatch.setattr(app.sys, "executable", str(tmp_path / "UltimateMap.exe"))
+    monkeypatch.setattr(app, "SETUP", tmp_path / "temp" / "setup.exe")
+
+
+def test_an_update_installs_over_this_copy(tmp_path, monkeypatch):
+    fake_install(tmp_path, monkeypatch)
+    assert f"/DIR={tmp_path}" in app.setup_command() and "/PORTABLE=1" in app.setup_command()  # the zip
+    (tmp_path / "unins000.exe").touch()
+    assert f"/DIR={tmp_path}" in app.setup_command() and "/PORTABLE=1" not in app.setup_command()
+
+
+def test_clean_up_deletes_only_older_versions(tmp_path, monkeypatch):
+    fake_install(tmp_path, monkeypatch, "UltimateMap.exe.old", "temp/setup.exe", "catlas-0.1.6/base_library.zip", "catlas-0.1.6/PySide6/Qt.dll",
+                 "catlas-0.1.10/base_library.zip", "catlas-pictures/cat.png", "_internal/base_library.zip")
+    monkeypatch.setattr(app, "VERSION", "0.1.7")
+    app.clean_up()
+    left = {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()}
+    assert left == {"UltimateMap.exe", "catlas-0.1.7/base_library.zip", "catlas-pictures/cat.png", "_internal/base_library.zip",
+                    "catlas-0.1.10/base_library.zip"}  # an update that is being installed
+    app.clean_up()  # nothing to do
+
+
 def test_download_is_checked(tmp_path, monkeypatch):
     data = os.urandom(700_000)  # a few chunks
     (tmp_path / "release.exe").write_bytes(data)
     monkeypatch.setattr(app, "SETUP", tmp_path / "setup.exe")
+    ran = []
+    monkeypatch.setattr(app.subprocess, "run", lambda cmd, **k: ran.append((cmd[0], k["check"])))
     file = {"url": (tmp_path / "release.exe").as_uri(), "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
     def run(file, cancel=False):
-        w, got = app.DownloadWorker(file), []
-        w.done.connect(got.append)
+        w, got = app.InstallWorker(file), []
+        w.state.connect(got.append)
         w.progress.connect(got.append)
         if cancel:
             monkeypatch.setattr(w, "isInterruptionRequested", lambda: True)
@@ -80,10 +109,17 @@ def test_download_is_checked(tmp_path, monkeypatch):
         return got
 
     got = run(file)
-    assert got[-1] == "ready" and got[-2] == 100 and app.SETUP.read_bytes() == data
+    assert got[-3:] == [100, "installing", "installed"] and app.SETUP.read_bytes() == data
+    assert ran == [(str(app.SETUP), True)]
     assert run({**file, "sha256": "0" * 64})[-1] == "failed"  # never run a file GitHub doesn't list
     assert run({**file, "url": (tmp_path / "gone").as_uri()}) == ["failed"]
     assert run(file, cancel=True) == ["new"]
+    assert len(ran) == 1
+
+    def refuse(cmd, **k):
+        raise app.subprocess.CalledProcessError(5, cmd)
+    monkeypatch.setattr(app.subprocess, "run", refuse)
+    assert run(file)[-2:] == ["installing", "failed"]  # e.g. No to Windows' prompt: the old version stays open
 
 
 def test_whats_new_is_in_every_language():
@@ -135,7 +171,6 @@ def test_a_press_on_check_for_updates_is_always_answered(monkeypatch):
 
     monkeypatch.setattr(app, "UpdateWorker", Worker)
     monkeypatch.setattr(app, "VERSION", "0.1.5")
-    monkeypatch.setattr(app, "installed", lambda: False)
     w = SimpleNamespace(upd=None, js=lambda name, arg: said.append(arg["k"]) if name == "toast" else None)
     w.show_update = lambda **change: app.MainWindow.show_update(w, **change)
     w.on_update = lambda release: app.MainWindow.on_update(w, {"tag_name": release} if release else {}, asked[-1].manual)
@@ -154,3 +189,6 @@ def test_a_press_on_check_for_updates_is_always_answered(monkeypatch):
     w.upd["state"] = "loading"
     check(True)  # pressed during the download
     assert said[-1] == "update.loading" and len(asked) == 1
+    w.upd["state"] = "installing"
+    check(True)
+    assert said[-1] == "update.installing" and len(asked) == 1

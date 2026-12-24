@@ -463,6 +463,7 @@
   .notice .primary + .ghost, .notice.upd .ghost { min-height: 44px; }
   .notice .load { display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
   .notice .load .bar { flex: 1; margin: 0; }
+  .bar.busy i { animation: pulse 1.6s ease-in-out infinite; }
   .notice [hidden] { display: none; }
   .about details pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--fill);
     color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
@@ -2281,20 +2282,21 @@ $("dataErr").addEventListener("click", e => { if (e.target === $("dataErr")) clo
 $("errRetry").addEventListener("click", () => { closeErr(); bridge.updateMap(); });
 $("errUpdate").addEventListener("click", () => bridge.checkUpdates());
 $("errDiag").addEventListener("click", () => bridge.saveDiagnostics(false));
-// a newer release on GitHub: {v, mb, state: new / loading / failed, pct}. mb 0: the app can't install it itself (portable zip)
+// a newer release on GitHub: {v, mb, state: new / loading / installing / failed, pct}. mb 0: it has no installer the app can check
 function setUpdate(u) {
   last.update = u;
-  const loading = u.state === "loading", failed = u.state === "failed", asked = !($("about").hidden && $("dataErr").hidden);
+  const loading = u.state === "loading", busy = u.state === "installing", failed = u.state === "failed", asked = !($("about").hidden && $("dataErr").hidden);
   const focus = asked || $("updNotice").contains(document.activeElement);  // buttons come and go below: keep the keyboard on one
   if (asked && u.state === "new") { closeAbout(); closeErr(); }  // checked from one of these: they cover the notice
   $("updText").textContent = t("update.available", { v: u.v });
-  $("updHelp").textContent = !u.mb ? t("update.text") : loading ? t("update.loading") : failed ? t("update.broken") : t("update.how", { mb: u.mb });
+  $("updHelp").textContent = !u.mb ? t("update.text") : loading ? t("update.loading") : busy ? t("update.installing") : failed ? t("update.broken") : t("update.how", { mb: u.mb });
   $("updGo").textContent = t(failed ? "loader.retry" : "update.now");
-  $("updPct").textContent = u.pct + "%"; $("updBar").firstChild.style.width = u.pct + "%"; $("updBar").setAttribute("aria-valuenow", u.pct);
-  $("updHide").hidden = loading; $("updLoad").hidden = $("updCancel").hidden = !loading;
-  $("updGo").hidden = !u.mb || loading; $("updPage").hidden = !!u.mb && !failed;
+  $("updPct").textContent = busy ? "" : u.pct + "%"; $("updBar").firstChild.style.width = u.pct + "%"; $("updBar").classList.toggle("busy", busy);
+  if (busy) $("updBar").removeAttribute("aria-valuenow"); else $("updBar").setAttribute("aria-valuenow", u.pct);
+  $("updHide").hidden = loading || busy; $("updLoad").hidden = !(loading || busy); $("updCancel").hidden = !loading;
+  $("updGo").hidden = !u.mb || loading || busy; $("updPage").hidden = !!u.mb && !failed;
   $("updNotice").hidden = false;
-  if (focus) [$("updGo"), $("updCancel"), $("updPage")].find(b => !b.hidden).focus();
+  if (focus) [$("updGo"), $("updCancel"), $("updPage")].find(b => !b.hidden)?.focus();
 }
 $("updGo").addEventListener("click", () => bridge.installUpdate());
 $("updCancel").addEventListener("click", () => bridge.cancelUpdate());

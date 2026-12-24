@@ -69,7 +69,7 @@ REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
          "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new"}
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
-SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; main() deletes it on the next start
+SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; clean_up() deletes it
 
 
 def newer(tag: str, current: str) -> bool:
@@ -101,10 +101,30 @@ def setup_file(release: dict) -> dict | None:
     return None
 
 
-def installed() -> bool:
-    """True when the installer put this copy here: its uninstaller is next to the exe. Then the installer can also
-    update it. Not so for the portable zip or when running from source."""
-    return getattr(sys, "frozen", False) and (Path(sys.executable).parent / "unins000.exe").exists()
+def setup_command() -> list[str]:
+    """Runs the downloaded installer over this copy of the app with no window and no questions, while the app stays open:
+    every version has its own library folder, and the running exe is moved aside (installer/UltimateMap.iss)."""
+    here = Path(sys.executable).parent
+    cmd = [str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS", f"/DIR={here}"]
+    if not (here / "unins000.exe").exists():  # the portable zip: only its files, nothing in the Start menu or in Windows' list of apps
+        cmd += ["/PORTABLE=1", "/CURRENTUSER"]
+    return cmd
+
+
+def clean_up():
+    """What an update leaves behind: its installer, and the version before it, which was still running back then."""
+    exe = Path(sys.executable)
+    for f in (SETUP, exe.with_name(exe.name + ".old")):
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:  # still in use: next time
+            log.info("can't delete %s yet", f.name)
+    for f in exe.parent.glob("catlas-*/base_library.zip"):  # PyInstaller's file: never somebody's own folder of that name
+        if newer(VERSION, f.parent.name):  # not a newer one: an update may be putting that there right now
+            try:  # Windows doesn't rename a folder with a file in use, so a copy that still runs keeps all of its files
+                shutil.rmtree(f.parent.rename(exe.parent / "catlas-old"), ignore_errors=True)
+            except OSError:
+                log.info("can't delete %s yet", f.parent.name)
 
 
 def is_admin() -> bool:
@@ -280,10 +300,10 @@ class UpdateWorker(QThread):
         self.done.emit(release, self.manual)
 
 
-class DownloadWorker(QThread):
-    """Downloads the new version's installer to SETUP and checks it is the file GitHub lists."""
-    progress = Signal(int)  # percent
-    done = Signal(str)  # "ready" to run, "failed", or "new": you cancelled, so back to the offer
+class InstallWorker(QThread):
+    """Downloads the new version's installer to SETUP, checks it is the file GitHub lists and runs it."""
+    progress = Signal(int)  # percent of the download
+    state = Signal(str)  # "installing", then "installed" (the new version is opening) or "failed"; "new": you cancelled, so back to the offer
 
     def __init__(self, file: dict):
         super().__init__()
@@ -291,10 +311,16 @@ class DownloadWorker(QThread):
 
     def run(self):
         try:
-            self.done.emit("ready" if self.fetch() else "new")
-        except Exception:  # connection lost, disk full, not the listed file...: say so, the app stays as it is
-            log.exception("update download failed")
-            self.done.emit("failed")
+            if not self.fetch():
+                self.state.emit("new")
+                return
+            self.state.emit("installing")
+            # Reset PyInstaller's variables: the new version would inherit them and take itself for a part of this one.
+            subprocess.run(setup_command(), env=os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"}, check=True)
+            self.state.emit("installed")
+        except Exception:  # connection lost, disk full, not the listed file, blocked by an antivirus...: say so, the app stays as it is
+            log.exception("update failed")
+            self.state.emit("failed")
 
     def fetch(self) -> bool:
         sha, got, shown = hashlib.sha256(), 0, 0
@@ -691,7 +717,7 @@ class Bridge(QObject):
     def installUpdate(self): self.w.install_update()
 
     @Slot()
-    def cancelUpdate(self): self.w.download.requestInterruption()
+    def cancelUpdate(self): self.w.install.requestInterruption()
 
     @Slot()
     def hideUpdate(self): self.w.upd = None
@@ -1690,13 +1716,13 @@ class MainWindow(QMainWindow):
 
     def check_updates(self, manual: bool):
         self.update_asked = True  # once per launch
-        loading = bool(self.upd) and self.upd["state"] == "loading"
+        busy = {"loading": "update.loading", "installing": "update.installing"}.get(self.upd and self.upd["state"])
         if manual:  # a press always gets an answer: this one now, the result after it
-            self.js("toast", msg("update.loading" if loading else "update.checking"))
+            self.js("toast", msg(busy or "update.checking"))
         if getattr(self, "update_worker", None) and self.update_worker.isRunning():
             self.update_worker.manual |= manual  # the check at the start is still running: answer you too
             return
-        if loading:
+        if busy:
             return
         self.update_worker = UpdateWorker(manual)
         self.update_worker.done.connect(self.on_update)
@@ -1705,7 +1731,7 @@ class MainWindow(QMainWindow):
     def on_update(self, release, manual):
         tag = release.get("tag_name") or ""
         if newer(tag, VERSION):
-            self.upd_file = setup_file(release) if installed() else None
+            self.upd_file = setup_file(release)
             self.show_update(v=tag.lstrip("v"), mb=round(self.upd_file["size"] / 1e6) if self.upd_file else 0, state="new", pct=0)
             if manual:
                 self.js("toast", msg("update.available", v=tag.lstrip("v")))
@@ -1717,27 +1743,20 @@ class MainWindow(QMainWindow):
         self.js("setUpdate", self.upd)
 
     def install_update(self):
-        if not self.upd_file or self.upd["state"] == "loading":
+        if not self.upd_file or self.upd["state"] in ("loading", "installing"):
             return
         self.show_update(state="loading", pct=0)
-        self.retire(getattr(self, "download", None))
-        self.download = DownloadWorker(self.upd_file)
-        self.download.progress.connect(lambda pct: self.show_update(pct=pct))
-        self.download.done.connect(self.on_download)
-        self.download.start()
+        self.retire(getattr(self, "install", None))
+        self.install = InstallWorker(self.upd_file)
+        self.install.progress.connect(lambda pct: self.show_update(pct=pct))
+        self.install.state.connect(self.on_install)
+        self.install.start()
 
-    def on_download(self, state):
-        if state == "ready":
-            try:  # /SILENT: only its progress window, then it opens the app again ([Run] in installer/UltimateMap.iss)
-                # Reset PyInstaller's variables: the new version would inherit them and take itself for a part of this one.
-                subprocess.Popen([str(SETUP), "/SILENT", "/NORESTART", "/FORCECLOSEAPPLICATIONS"],
-                                 env=os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"})
-                self.close()  # claims are saved on every change
-                return
-            except OSError:  # e.g. blocked by an antivirus
-                log.exception("couldn't start the installer")
-                state = "failed"
-        self.show_update(state=state)
+    def on_install(self, state):
+        if state == "installed":
+            self.close()  # claims are saved on every change; the installer has just started the new version
+        else:
+            self.show_update(state=state)
 
     def whats_new(self):
         """First launch of a new version: what was added to whatsnew.json since the last one you ran, or only a toast
@@ -2885,11 +2904,10 @@ def main():
     log.debug("log file %s", logfile)
     if getattr(sys, "frozen", False):  # installed: Program Files is read-only, keep the map in AppData
         DATA = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "data"
+        later = threading.Timer(20, clean_up)  # by then the version before an update has closed
+        later.daemon = True
+        later.start()
     DATA.mkdir(parents=True, exist_ok=True)
-    try:
-        SETUP.unlink(missing_ok=True)
-    except OSError:  # the update that just started us is still closing: next time
-        pass
     w = MainWindow()
     w.show()
     if "--selftest" in sys.argv:
