@@ -11,8 +11,13 @@ from .log import get as _logger
 log = _logger("markers")
 
 
-# Enemies HoYoLAB lists with the puzzles: first-time victories, Local Legends, monsters from gray crystals, floating slimes
-ENEMIES = {"icons/79.png", "icons/547.png", "icons/459.png", "icons/66.png"}
+# HoYoLAB's puzzle group also holds one-time enemies, robots, barriers and other things only one region has. Only these kinds
+# count as puzzles, the rest is "other" (so are kinds a game update adds):
+PUZZLES = {f"icons/{i}.png" for i in (
+    8, 9, 212, 411, 509, 577, 703, 835,  # Shrines of Depths, one kind per nation
+    18, 148, 205,  # Seelies: plain, Warming, Electro
+    64, 67, 70, 71, 77,  # time trials, pressure plates, elemental monuments, torches, mini puzzles
+    69, 72, 73, 75)}  # buried chests, large and small rock piles, sealed chests
 
 
 def category(marker: dict) -> str:
@@ -62,7 +67,7 @@ class MarkerDB:
         with open(markers_path, encoding="utf-8") as f:
             self.markers: list[dict] = json.load(f)
         for m in self.markers:
-            if m.get("icon") in ENEMIES:  # here, not in the importer: maps downloaded earlier have them as puzzles
+            if m.get("cat") == "puzzles" and m.get("icon") not in PUZZLES:  # here, not in the importer: maps downloaded earlier have them as puzzles
                 m["cat"] = "other"
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had

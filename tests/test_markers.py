@@ -154,10 +154,11 @@ def test_a_whole_nation_at_once_and_undo_puts_back_what_was_there(tmp_path):
     assert saved().claimed == {"a", "c", "d"}
 
 
-def test_enemies_among_the_puzzles_are_other(tmp_path):
+def test_only_main_puzzles_count_as_puzzles(tmp_path):
     mk = tmp_path / "markers.json"  # as an earlier version saved them
     mk.write_text(json.dumps([{"id": "a", "type": "Enemies (First-Time Victory)", "icon": "icons/79.png", "cat": "puzzles", "x": 0, "y": 0},
-                              {"id": "b", "type": "Seelie", "icon": "icons/18.png", "cat": "puzzles", "x": 5, "y": 5}]))
+                              {"id": "b", "type": "Seelie", "icon": "icons/18.png", "cat": "puzzles", "x": 5, "y": 5},
+                              {"id": "c", "type": "Robot", "icon": "icons/714.png", "cat": "puzzles", "x": 6, "y": 6}]))
     db = MarkerDB(str(mk), str(tmp_path / "claimed.json"))
     assert [m["id"] for m, _ in db.nearby_unclaimed(0, 0, 50, cats={"chests", "oculi", "puzzles"})] == ["b"]
-    assert [category(m) for m in db.markers] == ["other", "puzzles"]
+    assert [category(m) for m in db.markers] == ["other", "puzzles", "other"]
