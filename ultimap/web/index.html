@@ -769,7 +769,7 @@
       <button class="link" id="itemsOff" data-i18n="items.off" hidden>Turn all of these off</button>
     </details>
     <label class="switch" style="margin-top:8px"><span data-i18n="opt.hideClaimed">Hide claimed on map</span><input type="checkbox" id="hideClaimed" role="switch" data-opt="hideClaimed"></label>
-    <label class="switch"><span data-i18n="opt.floors">Show underground layers</span><input type="checkbox" id="floors" role="switch" data-opt="floors"></label>
+    <label class="switch"><span data-i18n="opt.floors">Show all underground maps when zoomed in</span><input type="checkbox" id="allFloors" role="switch" data-opt="allFloors"></label>
     <details>
       <summary><span data-i18n="filter.title">Rarity and difficulty</span> <b id="filterOn"></b></summary>
       <p class="label" id="rarityLabel" data-i18n="filter.rarity">Only these chests</p>
@@ -1577,7 +1577,7 @@ function floorLayer(f) {
 function drawFloors() {
   if (!map || !cfg) return;
   const focus = new Set([popupFloor, deep || floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
-  if (cfg.opts.floors && !deep && map.getZoom() >= iconZoom()) {
+  if (cfg.opts.allFloors && !deep && map.getZoom() >= iconZoom()) {
     const view = map.getBounds();
     for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
   }
@@ -2157,7 +2157,7 @@ function setWindows(titles, pick) {
 }
 function setOpts(o) {
   const refilter = cfg.opts && markers.length && [...CATS, "hideClaimed", "rarity", "diff"].some(k => cfg.opts[k] !== o[k]);
-  const refloor = cfg.opts && cfg.opts.floors !== o.floors;
+  const refloor = cfg.opts && cfg.opts.allFloors !== o.allFloors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
   for (const el of document.querySelectorAll("[data-size]")) { el.value = o[el.id]; showSize(el); }

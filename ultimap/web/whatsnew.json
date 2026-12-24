@@ -155,6 +155,11 @@
     "de": ["Route im Tab „Routen“ beenden", "Solange eine Route läuft, steht neben „Route starten“ die Schaltfläche „Route beenden“, bei geführten Routen und beim Farmen."]
   },
   {
+    "en": ["Underground maps stay hidden when you zoom", "Zooming in no longer brings up every underground map; you still see the one you are in and the one of a pin you open, and a switch in the panel shows them all."],
+    "ar": ["خرائط ما تحت الأرض لا تظهر عند التقريب", "لم يعد التقريب يُظهر كل خرائط ما تحت الأرض؛ ما زلت ترى خريطة المكان الذي أنت فيه وخريطة العلامة التي تفتحها، ومفتاح في اللوحة يُظهرها كلها."],
+    "de": ["Unterirdische Karten bleiben beim Zoomen aus", "Beim Hineinzoomen erscheinen nicht mehr alle unterirdischen Karten; du siehst weiter die, in der du bist, und die eines geöffneten Pins, und ein Schalter in der Seitenleiste zeigt alle."]
+  },
+  {
     "en": ["A calmer map to start with", "The map starts with oculi, chests and the main puzzles. Robots, barriers and other things only one region has are now under Other, and Remarkable Chests wait under Rarity and difficulty."],
     "ar": ["خريطة أهدأ في البداية", "تبدأ الخريطة بالـ Oculi والصناديق والألغاز الرئيسية. الروبوتات والحواجز وغيرها مما يخص منطقة واحدة صارت ضمن «أخرى»، والصناديق المميزة (Remarkable) ضمن «الندرة والصعوبة»."],
     "de": ["Eine ruhigere Karte zum Start", "Die Karte startet mit Oculi, Truhen und den wichtigsten Rätseln. Roboter, Barrieren und anderes, das es nur in einer Region gibt, stehen jetzt unter „Sonstiges“, besondere Truhen (Remarkable) unter „Seltenheit und Schwierigkeit“."]
