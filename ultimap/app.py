@@ -1482,7 +1482,7 @@ class MainWindow(QMainWindow):
                      "updates": flag("updates"), "explore": flag("explore"), "overlay": flag("overlay"), "path": flag("path"), "hideClaimed": flag("hideClaimed", "false"),
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "floors": flag("floors", "false"),  # every underground layer in view, zoomed in
-                     "autoCollect": flag("autoCollect", "false"),  # claim what you walk up to (Undo toast)
+                     "autoCollect": flag("autoCollect"),  # claim what you walk up to (Undo toast)
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      "hotkeys": flag("hotkeys"),  # off: never listens to the keyboard, see keys_on
@@ -1598,7 +1598,8 @@ class MainWindow(QMainWindow):
 
     def i18n_payload(self):
         return {"lang": i18n.base(i18n.CURRENT), "dir": self.lang_dir(), "strings": i18n.strings(i18n.CURRENT),
-                "en": i18n.strings(i18n.DEFAULT), "langs": i18n.languages()}
+                "en": i18n.strings(i18n.DEFAULT), "langs": i18n.languages(),
+                "ask": {c: tr("lang.ask", c) for c, _ in i18n.languages()}}
 
     def install_i18n(self):
         """Strings go into the page before its own script runs, so it never flashes English first."""

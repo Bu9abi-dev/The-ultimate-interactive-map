@@ -180,4 +180,4 @@ def test_the_panel_stays_calm_while_you_walk():
 def test_the_page_shows_the_logo_the_icons_are_made_from():
     drawing = "".join((Path(__file__).resolve().parents[1] / "tools" / "logo-small.svg").read_text().strip().split("\n")[1:-1])
     assert f'<g id="logo">{drawing}</g>' in HTML  # two copies of one drawing: change both
-    assert HTML.count('<use href="#logo"/>') == 5  # the panel and the four dialogs
+    assert HTML.count('<use href="#logo"/>') == 6  # the panel and the five dialogs
