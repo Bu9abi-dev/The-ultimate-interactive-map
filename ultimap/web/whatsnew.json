@@ -163,5 +163,10 @@
     "en": ["A calmer map to start with", "The map starts with oculi, chests and the main puzzles. Robots, barriers and other things only one region has are now under Other, and Remarkable Chests wait under Rarity and difficulty."],
     "ar": ["خريطة أهدأ في البداية", "تبدأ الخريطة بالـ Oculi والصناديق والألغاز الرئيسية. الروبوتات والحواجز وغيرها مما يخص منطقة واحدة صارت ضمن «أخرى»، والصناديق المميزة (Remarkable) ضمن «الندرة والصعوبة»."],
     "de": ["Eine ruhigere Karte zum Start", "Die Karte startet mit Oculi, Truhen und den wichtigsten Rätseln. Roboter, Barrieren und anderes, das es nur in einer Region gibt, stehen jetzt unter „Sonstiges“, besondere Truhen (Remarkable) unter „Seltenheit und Schwierigkeit“."]
+  },
+  {
+    "en": ["Auto-collect is now on", "What you stand on or walk up to is claimed by itself, with an Undo button. If you switched it off before, it stays off. The switch is in Settings."],
+    "ar": ["الجمع التلقائي مفعّل الآن", "ما تقف عليه أو تقترب منه يُحدَّد كمُجمَّع تلقائيًا، مع زر للتراجع. إن كنت قد أوقفته من قبل، فسيبقى متوقفًا. تجد مفتاح التشغيل في الإعدادات."],
+    "de": ["Automatisches Abhaken ist jetzt an", "Worauf du stehst oder wo du hingehst, wird von selbst abgehakt, mit Rückgängig-Knopf. Hattest du es ausgeschaltet, bleibt es aus. Den Schalter findest du in den Einstellungen."]
   }
 ]
