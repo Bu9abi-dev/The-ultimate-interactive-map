@@ -130,13 +130,17 @@ def test_a_route_finishes_the_cave_before_it_leaves():
     assert "0" not in "".join(map(str, floors)).strip("0")  # in once, out once
 
 
-def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_teleport_to():
+def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_teleport_to(tmp_path):
     from types import SimpleNamespace
     from ultimap.app import MainWindow as W
+    from ultimap.markers import MarkerDB
+    (tmp_path / "m.json").write_text("[]")
     ways = [{"x": 0, "y": 0}, {"x": 5000, "y": 0}]
     stops = region_route([{"id": f"stop-{x}", "x": x, "y": 0} for x in (50, 100, 150, 5050, 5100)], ways, best_first=True)
-    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}), opts={"radius": 40}, db=SimpleNamespace(left=lambda s: True), js=lambda *a: calls.append(a))
-    w.route = {"name": "Crystal Core", "stops": stops, "next": 0, "farm": True}
+    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}), opts={"radius": 40}, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")), js=lambda *a: calls.append(a))
+    w.route_items = {90: {"id": 90, "group": "Materials", "count": 5}}
+    w.route = {"id": 90, "name": "Crystal Core", "stops": stops, "next": 0, "farm": True}
+    w.send_farmed = lambda: None
     w.here = lambda: W.here(w)
     w.to_get, w.update_nearby = lambda s: W.to_get(w, s), lambda: W.advance_route(w)
     go = lambda x: (setattr(w, "pos", (x, 0)), W.advance_route(w), w.route["next"])[-1]
@@ -148,6 +152,30 @@ def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_telepor
     W.skip_stop(w)
     assert w.route["next"] == len(stops) and all(s.get("done") for s in stops if "id" in s)
     W.skip_stop(w)  # nothing left: nothing happens
+    assert {k.split("/")[2] for k in w.db.farmed} == {"50", "100"}  # what you got is remembered, what you skipped isn't
+
+
+def test_the_next_farming_route_leaves_out_what_is_not_back_yet(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+    from ultimap import app
+    spots = [{"x": x, "y": 0, "ug": False, "floor": 0} for x in (50, 100)]
+    monkeypatch.setattr(app.importer, "waypoints", lambda *a, **k: [])
+    r = app.RouteData()
+    r.doors, r._run = {2: []}, lambda *a: spots
+    sent = []
+    r.guide.connect(lambda map_id, name, stops, item: sent.append([s["x"] for s in stops]))
+    item, key = {"id": 90, "name": "Crystal Core"}, lambda x: app.farm_key(2, 90, {"x": x, "y": 0})
+    for farmed in ((), {key(50)}, {key(50), key(100)}, {key(50).replace("/90/", "/9/")}):
+        r._farm(2, item, "", [], None, "en-us", farmed)
+    assert sent == [[50, 100], [100], [], [50, 100]]
+
+    (tmp_path / "m.json").write_text("[]")
+    w = MagicMock(db=app.MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")))
+    w.db.set_farmed({key(50): 5e9, app.farm_key(2, 9, spots[0]): 5e9, app.farm_key(7, 90, spots[0]): 5e9})
+    app.MainWindow.forget_farmed(w, 90)  # "bring back": this item on this map, nothing else
+    app.MainWindow.send_farmed(w)
+    w.js.assert_called_with("setFarmed", {"9": [5e9]})
+    assert len(w.db.farmed) == 2
 
 
 def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):

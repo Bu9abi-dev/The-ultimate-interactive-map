@@ -511,7 +511,9 @@
   .ghost.stop { color: var(--red); }
   .ghost:disabled { opacity: .45; cursor: default; border-color: var(--line); background: transparent; }
   .route-info { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
-  .route-info:empty { display: none; }
+  .route-info:empty, .farmed[hidden] { display: none; }
+  .farmed { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .farmed .link { padding: 0; font-size: inherit; }
   .rstop { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(7,8,12,.75); border: 2px solid #2DD4BF; transition: transform .2s var(--ease), opacity .3s, filter .3s; }
   .rstop img { width: 18px; height: 18px; }
@@ -675,12 +677,13 @@
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
     <div class="items" id="routeItems" role="group" aria-labelledby="routeLabel"></div>
     <p class="route-info" id="routeInfo" role="status" aria-live="polite" data-i18n="route.loading">Items load after the map…</p>
+    <p class="route-info farmed" id="farmed" hidden><span></span><button class="link" id="refarm" data-i18n="route.putBack">Put them back on the route</button></p>
     <select id="routeArea" aria-label="Where to farm" data-i18n-aria="route.area"></select>
     <div class="row" style="margin-top:8px">
       <button class="ghost tall" id="routeGo" disabled data-i18n="guide.start">Start route</button>
       <button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button>
     </div>
-    <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on.</p>
+    <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on. Stop any time: the next route leaves out what you've farmed until it's back.</p>
   </section>
 
   <section class="card" data-in="settings">
@@ -1940,6 +1943,15 @@ function farmInfo() {  // what Start route would do now
   $("routeGo").disabled = !it || none;
   $("routeInfo").textContent = none ? character && !$("routeSearch").value && routeItems.length ? t("char.none", { name: charName() }) : t(routeItems.length ? "route.noMatch" : "route.loading")
     : it ? t("route.picked", { name: it.name, n: it.count }) : "";
+  farmedInfo();
+}
+let farmed = {};  // item -> when its farmed spots are back (unix times)
+function setFarmed(all) { farmed = all; farmedInfo(); }
+function farmedInfo() {
+  const back = (farmed[farmId] || []).filter(at => at * 1000 > Date.now());
+  $("farmed").hidden = !back.length;
+  if (back.length) $("farmed").firstChild.textContent = t("route.farmed", { n: back.length,
+    time: new Date(Math.min(...back) * 1000).toLocaleString(I18N.lang + "-u-nu-latn", { weekday: "short", hour: "numeric", minute: "2-digit" }) });
 }
 function routeStop(r, s) {  // each stop is a pin with its own icon and type, or one of the item you farm
   const el = document.createElement("div"); el.className = "rstop";
@@ -2063,7 +2075,7 @@ function fillGuide() {  // the whole map, then each nation and its regions, with
   for (const c of document.querySelectorAll("[data-guide]")) c.setAttribute("aria-pressed", String(c.dataset.guide ? guideCats.includes(c.dataset.guide) : !guideCats.length));
 }
 const routeBusy = id => { for (const b of ["guideGo", "routeGo"]) b === id ? $(b).setAttribute("aria-busy", "true") : $(b).removeAttribute("aria-busy"); };
-function guideNone() { routeBusy(); toast(t("guide.none")); }
+function guideNone(farm) { routeBusy(); toast(t(farm ? "route.allFarmed" : "guide.none")); }
 const DIRS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 let guideKey = "";
 let guideAt = -1, guideWas = "";
@@ -2616,6 +2628,7 @@ $("itemsOff").addEventListener("click", () => setItems(""));
 $("routeChar").addEventListener("change", e => pickCharacter(e.target.value));
 $("charOff").addEventListener("click", () => character ? (pickCharacter(""), $("routeChar").focus()) : setItems(""));
 $("routeSearch").addEventListener("input", () => fillRouteItems());
+$("refarm").addEventListener("click", () => { bridge.forgetFarmed(farmId); $("routeGo").focus(); });  // it hides now: keep the keyboard's place
 $("routeGo").addEventListener("click", () => { farmInfo(); routeBusy("routeGo"); bridge.farmItem(farmId, $("routeArea").value); });
 $("retry").addEventListener("click", () => bridge.updateMap());
 $("updateMap").addEventListener("click", () => bridge.updateMap());

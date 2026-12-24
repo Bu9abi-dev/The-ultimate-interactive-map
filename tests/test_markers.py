@@ -162,3 +162,12 @@ def test_only_main_puzzles_count_as_puzzles(tmp_path):
     db = MarkerDB(str(mk), str(tmp_path / "claimed.json"))
     assert [m["id"] for m, _ in db.nearby_unclaimed(0, 0, 50, cats={"chests", "oculi", "puzzles"})] == ["b"]
     assert [category(m) for m in db.markers] == ["other", "puzzles", "other"]
+
+
+def test_farmed_spots_are_kept_until_they_are_back(tmp_path):
+    (tmp_path / "m.json").write_text("[]")
+    load = lambda: MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed-alt.json"))
+    load().set_farmed({"2/90/1.5/2.0": 5e9, "2/90/9.0/9.0": 1.0})
+    assert load().farmed == {"2/90/1.5/2.0": 5e9}
+    (tmp_path / "farmed-alt.json").write_text("{broken")
+    assert load().farmed == {}
