@@ -168,5 +168,10 @@
     "en": ["Auto-collect is now on", "What you stand on or walk up to is claimed by itself, with an Undo button. If you switched it off before, it stays off. The switch is in Settings."],
     "ar": ["الجمع التلقائي مفعّل الآن", "ما تقف عليه أو تقترب منه يُحدَّد كمُجمَّع تلقائيًا، مع زر للتراجع. إن كنت قد أوقفته من قبل، فسيبقى متوقفًا. تجد مفتاح التشغيل في الإعدادات."],
     "de": ["Automatisches Abhaken ist jetzt an", "Worauf du stehst oder wo du hingehst, wird von selbst abgehakt, mit Rückgängig-Knopf. Hattest du es ausgeschaltet, bleibt es aus. Den Schalter findest du in den Einstellungen."]
+  },
+  {
+    "en": ["Hotkeys ready from the start", "The app now starts as administrator, so hotkeys work in the game right away. Windows asks for your OK each time; you can switch it off in Settings. The window also always fits your screen now."],
+    "ar": ["الاختصارات جاهزة من البداية", "يبدأ التطبيق الآن كمسؤول، فتعمل الاختصارات داخل اللعبة مباشرة. يطلب Windows موافقتك في كل مرة، ويمكنك إيقاف ذلك من «الإعدادات». كما أصبحت النافذة تناسب شاشتك دائمًا."],
+    "de": ["Hotkeys von Anfang an bereit", "Die App startet jetzt als Administrator, damit Hotkeys im Spiel sofort funktionieren. Windows fragt jedes Mal nach deinem OK; in den Einstellungen kannst du es ausschalten. Außerdem passt das Fenster jetzt immer auf deinen Bildschirm."]
   }
 ]

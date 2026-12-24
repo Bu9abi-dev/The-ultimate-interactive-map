@@ -150,7 +150,7 @@ The next two are for Microsoft only, in English.
 `from_store()` in `ultimap/app.py` tells them apart. The Store build:
 
 - doesn't check GitHub for updates, and hides the *Check for updates* button, that part of *About & safety* and the SmartScreen part;
-- can't restart as administrator: that needs the `allowElevation` capability, which Microsoft
+- doesn't start as administrator and can't restart as one: that needs the `allowElevation` capability, which Microsoft
   [approves in advance and rarely](https://learn.microsoft.com/windows/apps/package-and-deploy/app-capability-declarations).
   So its hotkeys don't work while the game has focus (Genshin runs as administrator); the panel says so and has a button
   for each. `RegisterHotKey` is no way around it: tested on Windows Server 2025, a normal app gets neither that nor
