@@ -183,5 +183,10 @@
     "en": ["Farming routes remember what you farmed", "Stop a farming route whenever you like. The next one leaves out the enemies and items you already got until they respawn. The Routes tab shows how many and when the first one is back."],
     "ar": ["مسارات الجمع تتذكر ما جمعته", "أوقف مسار الجمع متى شئت. المسار التالي يستثني الأعداء والأغراض التي حصلت عليها حتى تعود للظهور. يعرض تبويب المسارات عددها وموعد عودة أولها."],
     "de": ["Farmrouten merken sich, was du gefarmt hast", "Beende eine Farmroute, wann du willst. Die nächste lässt Gegner und Gegenstände aus, die du schon hast, bis sie wieder da sind. Der Tab „Routen“ zeigt, wie viele es sind und wann der erste zurück ist."]
+  },
+  {
+    "en": ["No more black window", "On some PCs the window stayed black. The app now notices and restarts itself without the graphics card; a switch in Settings does it by hand."],
+    "ar": ["لا مزيد من النافذة السوداء", "في بعض الحواسيب كانت النافذة تبقى سوداء. يلاحظ التطبيق ذلك الآن ويعيد تشغيل نفسه دون بطاقة الرسوميات، ويمكنك فعل ذلك يدويًا بمفتاح في «الإعدادات»."],
+    "de": ["Kein schwarzes Fenster mehr", "Auf manchen PCs blieb das Fenster schwarz. Die App merkt das jetzt und startet ohne die Grafikkarte neu; in den Einstellungen geht das auch von Hand."]
   }
 ]

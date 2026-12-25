@@ -59,6 +59,8 @@ Type: files; Name: "{autodesktop}\Ultimate Map.lnk"; Check: not Portable
 
 [Icons]
 Name: "{group}\Catlas"; Filename: "{app}\UltimateMap.exe"; Check: not Portable
+; For a PC where the window stays black and the app doesn't notice (draw_in_software in app.py).
+Name: "{group}\Catlas (black window fix)"; Filename: "{app}\UltimateMap.exe"; Parameters: "--software"; Check: not Portable
 Name: "{group}\Uninstall Catlas"; Filename: "{uninstallexe}"; Check: not Portable
 Name: "{autodesktop}\Catlas"; Filename: "{app}\UltimateMap.exe"; Tasks: desktopicon
 

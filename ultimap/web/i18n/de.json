@@ -427,6 +427,8 @@
   "opt.autoStart": "Automatisch starten, wenn Genshin offen ist",
   "opt.asAdmin": "Als Administrator starten",
   "opt.asAdminHint": "Nötig, damit Hotkeys beim Spielen funktionieren. Windows fragt bei jedem Start der App nach deinem OK.",
+  "opt.software": "Ohne Grafikkarte zeichnen",
+  "opt.softwareHint": "Für PCs, auf denen das Fenster schwarz bleibt. Die Karte bewegt sich weniger flüssig. Gilt ab dem nächsten Start der App.",
   "filter.title": "Seltenheit und Schwierigkeit",
   "filter.rarity": "Nur diese Truhen",
   "filter.diff": "Nur diese Schwierigkeit",

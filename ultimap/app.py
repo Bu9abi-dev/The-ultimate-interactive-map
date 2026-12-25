@@ -194,6 +194,23 @@ def start_as_admin(settings: QSettings) -> bool:
             and can_elevate() and relaunch_as_admin())
 
 
+def draw_in_software(settings: QSettings):
+    """Before Qt starts: leave the graphics card out of it, once the page stayed blank on this PC (see check_drawn), the
+    switch in Settings is on or the app was started with --software."""
+    if "--software" in sys.argv:
+        settings.setValue("software", "true")
+        settings.sync()
+    if settings.value("software", "false") == "true":
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " --disable-gpu"  # the page
+        os.environ["QSG_RHI_PREFER_SOFTWARE_RENDERER"] = "1"  # the window around it
+
+
+def colours(view) -> int:
+    """How many colours the page shows, looking at a dot every 50 px. Under 4: nothing was drawn."""
+    img = view.grab().toImage()
+    return len({img.pixel(x, y) for x in range(0, img.width(), 50) for y in range(0, img.height(), 50)})
+
+
 def claims_dir() -> Path:
     """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
     d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
@@ -1537,7 +1554,7 @@ class MainWindow(QMainWindow):
         self.resume_title: str | None = None  # game window to track again after an automatic map switch
         self.after_load: str | None = None  # toast to show once the reloaded page is up
         self.import_error: dict | None = None  # failed "Update map", shown once the page is back
-        self.update_asked = False
+        self.update_asked = self.draw_checked = False
         self.upd: dict | None = None  # the "new version" notice: {v, mb, state: new / loading / failed, pct}
         self.upd_file: dict | None = None  # its installer, see setup_file; None = can't install it from here
         flag = lambda k, d="true": self.settings.value(k, d) == "true"
@@ -1552,6 +1569,7 @@ class MainWindow(QMainWindow):
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      "asAdmin": flag("asAdmin"),  # see start_as_admin
+                     "software": flag("software", "false"),  # see draw_in_software
                      "hotkeys": flag("hotkeys"),  # off: never listens to the keyboard, see keys_on
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", "17 44 45 46"),  # all but Remarkable Chests
@@ -1703,7 +1721,27 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     # ---------- page setup ----------
+    def check_drawn(self, again=False):
+        """On some PCs, most likely ones with two graphics cards, the page runs but never shows: a black window. Blank
+        twice, seconds apart: start over without the graphics card, and stay that way."""
+        if self.opts["software"] or not self.isVisible():
+            return
+        if self.isMinimized():
+            QTimer.singleShot(5000, self.check_drawn)
+        elif colours(self.view) < 4:
+            log.warning("the page is blank%s", ", restarting without the graphics card" if again else "")
+            if not again:
+                QTimer.singleShot(4000, lambda: self.check_drawn(True))
+                return
+            self.settings.setValue("software", "true")
+            self.settings.sync()
+            subprocess.Popen([sys.executable, *sys.argv[1:]], env=os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"})
+            self.close()
+
     def on_page_ready(self):
+        if getattr(sys, "frozen", False) and not self.draw_checked:
+            self.draw_checked = True  # once per start
+            QTimer.singleShot(5000, self.check_drawn)
         self.cap.pop("shown", None)  # fresh page: send the status again
         self.setup_open = False  # and nothing is open on it
         self.say_hello()
@@ -2913,10 +2951,9 @@ def selftest(w, app):
     """--selftest, which the build runs on the packed app: exit code 0 once the page is up and drawn, 1 when it stayed
     blank, 2 when it never loaded. A library the build left out shows here, not on somebody's PC."""
     def check():
-        img = w.view.grab().toImage()
-        seen = {img.pixel(x, y) for x in range(0, img.width(), 50) for y in range(0, img.height(), 50)}
-        log.info("self-test: %d colours on the page", len(seen))
-        app.exit(len(seen) < 4)
+        n = colours(w.view)
+        log.info("self-test: %d colours on the page", n)
+        app.exit(n < 4)
 
     ready = w.on_page_ready
     w.on_page_ready = lambda: (ready(), QTimer.singleShot(3000, check))
@@ -2925,7 +2962,9 @@ def selftest(w, app):
 
 def main():
     global DATA
-    if start_as_admin(QSettings("ultimap", "ultimap")):
+    settings = QSettings("ultimap", "ultimap")
+    draw_in_software(settings)
+    if start_as_admin(settings):
         return
     app = QApplication(sys.argv)
     app.setApplicationName("UltimateMap")
