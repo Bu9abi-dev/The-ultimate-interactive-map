@@ -120,6 +120,8 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. So say Yes when Windows asks at the start (or click *Restart as administrator* in the panel); otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
 3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
 
+**The window stays black?** The app notices this and restarts itself without the graphics card, about 10 seconds after it opened. If it doesn't, open *Catlas (black window fix)* from the Start menu (or `UltimateMap.exe --software`). *Draw without the graphics card* in *Settings* turns it off again.
+
 Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised. Windows 10 draws a yellow frame around the game meanwhile; only Windows 11 lets an app leave it out.
 
 ### Hotkeys

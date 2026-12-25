@@ -427,6 +427,8 @@
   "opt.autoStart": "Start by itself when Genshin is open",
   "opt.asAdmin": "Start as administrator",
   "opt.asAdminHint": "Hotkeys need it while you play. Windows asks for your OK each time the app starts.",
+  "opt.software": "Draw without the graphics card",
+  "opt.softwareHint": "For a PC where the window stays black. The map moves less smoothly. Changes the next time the app starts.",
   "filter.title": "Rarity and difficulty",
   "filter.rarity": "Only these chests",
   "filter.diff": "Only this difficulty",

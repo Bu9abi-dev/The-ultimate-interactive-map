@@ -55,9 +55,29 @@ def get(name: str) -> logging.Logger:
     return LOG.getChild(name)
 
 
+def graphics_cards() -> list[str]:
+    """Names of the graphics cards Windows has drivers for: a window that stays black is about those."""
+    if sys.platform != "win32":
+        return []
+    import winreg
+    names = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") as k:
+            for i in range(winreg.QueryInfoKey(k)[0]):
+                try:
+                    with winreg.OpenKey(k, winreg.EnumKey(k, i)) as card:
+                        names.append(f"{winreg.QueryValueEx(card, 'DriverDesc')[0]} {winreg.QueryValueEx(card, 'DriverVersion')[0]}")
+                except OSError:  # "Properties" is closed to normal users
+                    pass
+    except OSError:
+        pass
+    return names
+
+
 def system_info() -> dict:
     """Machine facts that matter for capture problems. No user names, paths or IDs."""
-    info = {"version": VERSION, "os": platform.platform(), "python": platform.python_version(), "frozen": bool(getattr(sys, "frozen", False))}
+    info = {"version": VERSION, "os": platform.platform(), "python": platform.python_version(), "frozen": bool(getattr(sys, "frozen", False)),
+            "graphics": graphics_cards()}
     try:
         from PySide6 import __version__ as pyside
         from PySide6.QtCore import qVersion
