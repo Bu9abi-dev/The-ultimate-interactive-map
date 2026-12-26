@@ -18,6 +18,8 @@ from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 
+from .tiles import read_image
+
 MIN_INLIERS = 10
 
 
@@ -219,7 +221,10 @@ class MinimapTracker:
         """(gray, alpha) of a floor's image, scaled to map pixels. None if the file is missing or broken."""
         if fid not in self._art:
             f = self.floors[fid]
-            img = cv2.imread(f["path"], cv2.IMREAD_UNCHANGED)
+            try:
+                img = read_image(f["path"], cv2.IMREAD_UNCHANGED)
+            except OSError:
+                img = None
             if img is not None and img.ndim == 3 and img.shape[2] == 4:
                 img = cv2.resize(img, (max(1, round(f["x1"] - f["x0"])), max(1, round(f["y1"] - f["y0"]))), interpolation=cv2.INTER_AREA)
                 img = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2GRAY), img[..., 3]

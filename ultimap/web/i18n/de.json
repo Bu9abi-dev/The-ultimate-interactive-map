@@ -419,7 +419,7 @@
   "err.changed.title": "HoYoLAB hat seine Kartendaten geändert",
   "err.changed.text": "Diese App-Version kann das neue Format noch nicht lesen. Ein App-Update behebt das. Diagnosedaten zu speichern und zu teilen hilft.",
   "err.disk.title": "Karte konnte nicht gespeichert werden",
-  "err.disk.text": "Prüfe, ob auf dem Laufwerk Platz ist und es nicht schreibgeschützt ist, und versuch es erneut.",
+  "err.disk.text": "Prüfe, ob auf dem Laufwerk Platz ist, es nicht schreibgeschützt ist und kein Virenscanner Catlas blockiert. Versuch es dann erneut.",
   "err.kept": "Deine Haken sind sicher, und die App nutzt weiter die Karte, die du schon hast.",
   "err.noMap": "Deine Haken sind sicher. Die Karte muss einmal heruntergeladen werden, bevor sie erscheint.",
   "err.details": "Details",

@@ -1,7 +1,12 @@
+import re
+from pathlib import Path
+
 import cv2
 import numpy as np
+import pytest
 
 from tools.make_demo import fake_map, fake_minimap
+from ultimap import tiles
 from ultimap.tracker import MinimapTracker, crop_minimap
 
 
@@ -62,10 +67,12 @@ def test_heading_reads_player_arrow():
 
 def test_underground_floor_is_found_and_told_apart(tmp_path):
     """The game draws the floor you're on over a dimmed surface, and nothing but the surface when you're above it."""
+    tmp_path /= "المكتب"  # a Windows user name OpenCV can't open files under by itself
+    tmp_path.mkdir()
     m, cave = fake_map(1600, 1400), fake_map(500, 400, seed=5)
     alpha = np.zeros((400, 500), np.uint8)
     cv2.ellipse(alpha, (250, 200), (230, 180), 0, 0, 360, 255, -1)
-    cv2.imwrite(str(tmp_path / "3.png"), cv2.resize(np.dstack([cave, alpha]), None, fx=2, fy=2))  # HoYoLAB's images are twice the map's size
+    tiles.write_image(str(tmp_path / "3.png"), cv2.resize(np.dstack([cave, alpha]), None, fx=2, fy=2))  # HoYoLAB's images are twice the map's size
     floors = [{"id": 3, "x0": 600, "y0": 500, "x1": 1100, "y1": 900, "path": str(tmp_path / "3.png")}]
     t = MinimapTracker(m, str(tmp_path / "map_features.npz"), floors=floors)
     game = cv2.convertScaleAbs(m, alpha=0.23, beta=16)
@@ -134,6 +141,14 @@ def test_sources_give_the_minimap_only(tmp_path):
     mm = src.read()
     assert mm.shape == (218, 218, 3) and mm.min() == 200
     assert src.size == (1920, 1080) and src.full().shape == frame.shape
+
+
+def test_no_image_goes_through_opencvs_own_file_functions():
+    """On Windows they fail without a word under a user name like المكتب: tiles.read_image and write_image don't."""
+    for f in Path(tiles.__file__).parent.glob("*.py"):
+        assert not re.search(r"cv2\.im(read|write)\(", f.read_text(encoding="utf-8")), f.name
+    with pytest.raises(OSError):
+        tiles.write_image("no such folder/map.png", np.zeros((9, 9, 3), np.uint8))
 
 
 def test_standing_still_is_not_matched_again():

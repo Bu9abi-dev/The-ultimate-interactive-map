@@ -4,8 +4,22 @@ import math
 import os
 
 import cv2
+import numpy as np
 
 TILE = 256
+
+
+def read_image(path: str, flags: int = cv2.IMREAD_COLOR) -> np.ndarray | None:
+    """cv2.imread, which on Windows can't open a path with letters like Arabic in it (the user's name, usually)."""
+    data = np.fromfile(path, np.uint8)
+    return cv2.imdecode(data, flags) if data.size else None
+
+
+def write_image(path: str, img: np.ndarray, params=()):
+    """cv2.imwrite for any path, see read_image. Unlike it, raises when the file can't be written."""
+    data = cv2.imencode(os.path.splitext(path)[1], img, params)[1]
+    with open(path, "wb") as f:
+        f.write(data)
 
 
 def top_zoom(w: int, h: int) -> int:
@@ -14,7 +28,7 @@ def top_zoom(w: int, h: int) -> int:
 
 
 def make_tiles(map_path: str, out_dir: str):
-    img = cv2.imread(map_path)
+    img = read_image(map_path)
     if img is None:
         raise FileNotFoundError(f"cannot read {map_path}")
     h, w = img.shape[:2]
@@ -27,7 +41,7 @@ def make_tiles(map_path: str, out_dir: str):
             for tx in range(0, level.shape[1], TILE):
                 tile = level[ty:ty + TILE, tx:tx + TILE]
                 tile = cv2.copyMakeBorder(tile, 0, TILE - tile.shape[0], 0, TILE - tile.shape[1], cv2.BORDER_CONSTANT, value=(35, 15, 15))
-                cv2.imwrite(f"{out_dir}/{z}/{tx // TILE}_{ty // TILE}.jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 88])
+                write_image(f"{out_dir}/{z}/{tx // TILE}_{ty // TILE}.jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 88])
     with open(f"{out_dir}/meta.json", "w") as f:
         json.dump({"width": w, "height": h, "maxZoom": max_zoom}, f)
     print(f"{w}x{h}, zoom 0..{max_zoom} -> {out_dir}")

@@ -27,7 +27,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
-from .tiles import make_tiles, top_zoom
+from .tiles import make_tiles, top_zoom, write_image
 
 log = _logger("importer")
 
@@ -485,7 +485,7 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
     img = stitch(info, tile,
                  lambda i, n: say(f"Downloading map art · tile {i} of {n}", 0.06 + 0.8 * i / n) if i % 20 == 0 or i == n else None)
     say("Saving map", 0.87)
-    cv2.imwrite(os.path.join(out, "map.png"), img)
+    write_image(os.path.join(out, "map.png"), img)
     cache = os.path.join(out, "map_features.npz")
     if os.path.exists(cache):
         os.remove(cache)  # map changed: tracker rebuilds its feature index on next start
