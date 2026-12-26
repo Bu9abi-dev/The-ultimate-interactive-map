@@ -8,12 +8,17 @@ import cv2
 TILE = 256
 
 
+def top_zoom(w: int, h: int) -> int:
+    """Level where 1 tile px = 1 map px; level 0 is the whole map in one tile."""
+    return max(0, math.ceil(math.log2(max(w, h) / TILE)))
+
+
 def make_tiles(map_path: str, out_dir: str):
     img = cv2.imread(map_path)
     if img is None:
         raise FileNotFoundError(f"cannot read {map_path}")
     h, w = img.shape[:2]
-    max_zoom = max(0, math.ceil(math.log2(max(w, h) / TILE)))
+    max_zoom = top_zoom(w, h)
     for z in range(max_zoom, -1, -1):
         s = 2 ** (z - max_zoom)
         level = img if s == 1 else cv2.resize(img, (max(1, round(w * s)), max(1, round(h * s))), interpolation=cv2.INTER_AREA)

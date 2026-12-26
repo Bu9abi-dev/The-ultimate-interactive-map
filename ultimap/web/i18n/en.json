@@ -415,7 +415,7 @@
   "news.title": "What's new",
   "news.ok": "Got it",
   "err.offline.title": "Can't reach HoYoLAB",
-  "err.offline.text": "Check your internet connection, or try again in a few minutes. HoYoLAB may be down for maintenance.",
+  "err.offline.text": "Check your internet connection and press Try again: the download goes on where it stopped. HoYoLAB may also be down for maintenance. If it keeps failing, your network may be blocking HoYoLAB. Try another one, such as your phone's hotspot.",
   "err.changed.title": "HoYoLAB changed its map data",
   "err.changed.text": "This version of the app can't read the new format yet. An app update will fix it. Saving diagnostics and sharing them helps.",
   "err.disk.title": "Couldn't save the map",

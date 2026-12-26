@@ -415,7 +415,7 @@
   "news.title": "Neu in dieser Version",
   "news.ok": "Alles klar",
   "err.offline.title": "HoYoLAB nicht erreichbar",
-  "err.offline.text": "Prüfe deine Internetverbindung oder versuch es in ein paar Minuten erneut. HoYoLAB wird vielleicht gerade gewartet.",
+  "err.offline.text": "Prüfe deine Internetverbindung und klicke auf „Erneut versuchen“: Der Download macht dort weiter, wo er stehen blieb. Vielleicht wird HoYoLAB auch gerade gewartet. Klappt es weiterhin nicht, blockiert dein Netzwerk vielleicht HoYoLAB. Versuch es mit einem anderen, zum Beispiel dem Hotspot deines Handys.",
   "err.changed.title": "HoYoLAB hat seine Kartendaten geändert",
   "err.changed.text": "Diese App-Version kann das neue Format noch nicht lesen. Ein App-Update behebt das. Diagnosedaten zu speichern und zu teilen hilft.",
   "err.disk.title": "Karte konnte nicht gespeichert werden",

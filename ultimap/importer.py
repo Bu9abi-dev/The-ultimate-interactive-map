@@ -12,11 +12,13 @@ Endpoints and tile layout were read from the HoYoLAB map page on 2026-12-21:
 - tiles:     {TILES}/{map_id}/{map_version}/{x}_{y}_{level}.webp, 256 px, level P0 = total_size, N1 = half of it, N2 = a quarter...
              down to -min_zoom. map.png is stitched from N1 (closest to the minimap's scale); ensure_hd gets them all for display.
 """
+import http.client
 import json
 import time
 import os
 import re
 import shutil
+import ssl
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +27,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
-from .tiles import make_tiles
+from .tiles import make_tiles, top_zoom
 
 log = _logger("importer")
 
@@ -75,12 +77,34 @@ def get(url: str) -> bytes | None:
         raise
 
 
+def get_retry(url: str) -> bytes | None:
+    """get() for what the map can't do without. It takes over 1,600 connections, and one that some network cuts mustn't end it all."""
+    for wait in (1, 2, 4, None):
+        try:
+            return get(url)
+        except (OSError, http.client.HTTPException) as e:
+            if wait is None or error_kind(e) != "offline":
+                raise
+            log.info("trying again in %s s: %s: %s", wait, url.split("?")[0], e)
+            time.sleep(wait)
+
+
+def save_tile(url: str, path: str):
+    """Download an art tile, unless an earlier try did. Empty file: no such tile (open sea), don't ask again."""
+    if os.path.exists(path):
+        return
+    data = get_retry(url)
+    with open(path + ".tmp", "wb") as f:
+        f.write(data or b"")
+    os.replace(path + ".tmp", path)
+
+
 def error_kind(e: BaseException) -> str:
     """Why a download failed, for the error screen. "offline": HoYoLAB unreachable or down, try later.
     "disk": couldn't save on this PC. "changed": HoYoLAB's data isn't what this version reads."""
     if isinstance(e, urllib.error.HTTPError):
         return "offline" if e.code >= 500 or e.code == 429 else "changed"
-    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, ssl.SSLError, http.client.HTTPException)):
         return "offline"
     if isinstance(e, OSError):
         return "disk"
@@ -89,7 +113,7 @@ def error_kind(e: BaseException) -> str:
 
 def api(path: str, **params) -> dict:
     q = "&".join(f"{k}={v}" for k, v in params.items())
-    body = json.loads(get(f"{API}{path}?{q}"))
+    body = json.loads(get_retry(f"{API}{path}?{q}"))
     if body.get("retcode") != 0:
         raise RuntimeError(f"HoYoLAB API error on {path}: {body.get('message')}")
     return body["data"]
@@ -115,7 +139,7 @@ def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
 
     def one(c):
         data = fetch(*c)
-        return c, None if data is None else cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        return c, None if not data else cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
     with ThreadPoolExecutor(16) as pool:
         for i, ((tx, ty), img) in enumerate(pool.map(one, coords), 1):
@@ -271,17 +295,7 @@ def ensure_hd(out: str, lang: str = "en-us", map_id: int = 2, started=lambda: No
                  for x in range(int(x0 * s) // TILE, int((x0 + w) * s - 1) // TILE + 1) if f"{x}_{y}.webp" not in have]
 
     def one(t):
-        for attempt in range(3):
-            try:
-                data = get(f"{TILES}/{map_id}/{info['map_version']}/{t[0]}.webp")
-                break
-            except OSError:
-                if attempt == 2:
-                    raise
-                time.sleep(2 ** attempt)
-        with open(t[1] + ".tmp", "wb") as f:
-            f.write(data or b"")  # empty: no such tile (open sea), don't ask again next time
-        os.replace(t[1] + ".tmp", t[1])
+        save_tile(f"{TILES}/{map_id}/{info['map_version']}/{t[0]}.webp", t[1])
 
     if todo:
         started()
@@ -458,7 +472,17 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
     download_icons(out, icons, {int(m["icon"][6:-4]) for m in markers})
 
     base = f"{TILES}/{map_id}/{info['map_version']}"
-    img = stitch(info, lambda tx, ty: get(f"{base}/{tx}_{ty}_N{LEVEL}.webp"),
+    # kept where ensure_hd wants them: after a lost connection "Try again" goes on from here, and nothing downloads twice
+    kept = os.path.join(out, f"hd-{info['map_version']}", str(top_zoom(*content_box(info)[2:])))
+    os.makedirs(kept, exist_ok=True)
+
+    def tile(tx, ty):
+        path = os.path.join(kept, f"{tx}_{ty}.webp")
+        save_tile(f"{base}/{tx}_{ty}_N{LEVEL}.webp", path)
+        with open(path, "rb") as f:
+            return f.read()
+
+    img = stitch(info, tile,
                  lambda i, n: say(f"Downloading map art · tile {i} of {n}", 0.06 + 0.8 * i / n) if i % 20 == 0 or i == n else None)
     say("Saving map", 0.87)
     cv2.imwrite(os.path.join(out, "map.png"), img)
