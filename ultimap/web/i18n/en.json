@@ -419,7 +419,7 @@
   "err.changed.title": "HoYoLAB changed its map data",
   "err.changed.text": "This version of the app can't read the new format yet. An app update will fix it. Saving diagnostics and sharing them helps.",
   "err.disk.title": "Couldn't save the map",
-  "err.disk.text": "Check that the drive has free space and isn't read-only, then try again.",
+  "err.disk.text": "Check that the drive has free space and isn't read-only, and that no antivirus is blocking Catlas. Then try again.",
   "err.kept": "Your claims are safe, and the app keeps using the map you already have.",
   "err.noMap": "Your claims are safe. The map has to download once before it can show.",
   "err.details": "Details",

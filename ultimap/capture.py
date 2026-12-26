@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
+from .tiles import read_image
 from .tracker import crop_minimap, minimap_rect
 
 log = _logger("capture")
@@ -237,7 +238,7 @@ class FileSource:
     mode = "file"
 
     def __init__(self, path: str):
-        self._img = cv2.imread(path)
+        self._img = read_image(path) if path.lower().endswith((".png", ".jpg")) else None
         self._vid = None if self._img is not None else cv2.VideoCapture(path)
         self._frame = self._img
         self.closed, self.size = False, None

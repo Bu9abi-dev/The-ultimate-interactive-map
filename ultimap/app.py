@@ -50,7 +50,7 @@ from .gate import MinimapGate, TeleportGuard
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
 from .respawn import back_at
 from .routes import door, located, next_stop, region_route, teleport_to
-from .tiles import TILE, tile_level, to_view, view_tiles
+from .tiles import TILE, read_image, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
 
 HERE = Path(__file__).resolve().parent
@@ -266,7 +266,7 @@ def get_tracker(map_id: int, progress=None) -> MinimapTracker:
             if progress:
                 progress("Loading map image", 0.02)
             meta = json.loads((d / "tiles" / "meta.json").read_text(encoding="utf-8"))
-            TRACKERS[map_id] = MinimapTracker(lambda: cv2.imread(str(d / "map.png")), str(d / "map_features.npz"),
+            TRACKERS[map_id] = MinimapTracker(lambda: read_image(str(d / "map.png")), str(d / "map_features.npz"),
                                               (meta["height"], meta["width"]), progress, [f for f in read_floors(map_id) if f["path"]])
         return TRACKERS[map_id]
 

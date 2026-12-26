@@ -254,6 +254,8 @@ def test_map_download_survives_lost_connections_and_resumes(monkeypatch, tmp_pat
     import urllib.error
     import pytest
     from ultimap import importer
+    from ultimap.tiles import read_image
+    tmp_path /= "المكتب"  # a Windows user name OpenCV can't open files under by itself
     x0, y0, w, h = content_box(INFO)
     cut = urllib.error.URLError(ConnectionResetError(10054, "An existing connection was forcibly closed by the remote host"))
     art = cv2.imencode(".webp", np.full((256, 256, 3), 200, np.uint8))[1].tobytes()
@@ -280,7 +282,8 @@ def test_map_download_survives_lost_connections_and_resumes(monkeypatch, tmp_pat
     seen.clear()
     importer.run_import(str(tmp_path), progress=lambda *a: None)
     assert (tmp_path / "markers.json").exists() and not any(f"/{t}_N1" in u for t in had for u in seen)
-    img = cv2.imread(str(tmp_path / "map.png"))
+    img = read_image(str(tmp_path / "map.png"))
+    assert (tmp_path / "tiles" / "0" / "0_0.jpg").exists()
     assert img.shape == (h, w, 3) and (img[2 * 256 - y0 + 9, 3 * 256 - x0 + 9] > 190).all()
     assert (img[256 - y0 + 120, 5] == (35, 15, 15)).all()  # open sea
 

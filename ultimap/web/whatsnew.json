@@ -193,5 +193,10 @@
     "en": ["The map download survives a bad connection", "One dropped connection used to stop the whole download. The app now tries again by itself, and Try again goes on where it stopped."],
     "ar": ["تنزيل الخريطة يتحمّل الاتصال الضعيف", "كان انقطاع واحد يوقف التنزيل كله. يعيد التطبيق المحاولة الآن بنفسه، ويُستكمل التنزيل من حيث توقف عند الضغط على «إعادة المحاولة»."],
     "de": ["Der Kartendownload übersteht schlechte Verbindungen", "Bisher brach eine einzige verlorene Verbindung den ganzen Download ab. Jetzt versucht es die App von selbst noch einmal, und „Erneut versuchen“ macht dort weiter, wo es stehen blieb."]
+  },
+  {
+    "en": ["Works with any Windows user name", "If your Windows user name had Arabic or other special letters, the map couldn't be saved. Now it can."],
+    "ar": ["يعمل مع أي اسم مستخدم في Windows", "إذا كان اسم المستخدم في Windows مكتوبًا بالعربية أو بأحرف خاصة، كان يتعذّر حفظ الخريطة. أما الآن فتُحفظ بشكل طبيعي."],
+    "de": ["Läuft mit jedem Windows-Benutzernamen", "Mit arabischen Zeichen oder Umlauten im Windows-Benutzernamen ließ sich die Karte nicht speichern. Jetzt geht es."]
   }
 ]
