@@ -188,5 +188,10 @@
     "en": ["No more black window", "On some PCs the window stayed black. The app now notices and restarts itself without the graphics card; a switch in Settings does it by hand."],
     "ar": ["لا مزيد من النافذة السوداء", "في بعض الحواسيب كانت النافذة تبقى سوداء. يلاحظ التطبيق ذلك الآن ويعيد تشغيل نفسه دون بطاقة الرسوميات، ويمكنك فعل ذلك يدويًا بمفتاح في «الإعدادات»."],
     "de": ["Kein schwarzes Fenster mehr", "Auf manchen PCs blieb das Fenster schwarz. Die App merkt das jetzt und startet ohne die Grafikkarte neu; in den Einstellungen geht das auch von Hand."]
+  },
+  {
+    "en": ["The map download survives a bad connection", "One dropped connection used to stop the whole download. The app now tries again by itself, and Try again goes on where it stopped."],
+    "ar": ["تنزيل الخريطة يتحمّل الاتصال الضعيف", "كان انقطاع واحد يوقف التنزيل كله. يعيد التطبيق المحاولة الآن بنفسه، ويُستكمل التنزيل من حيث توقف عند الضغط على «إعادة المحاولة»."],
+    "de": ["Der Kartendownload übersteht schlechte Verbindungen", "Bisher brach eine einzige verlorene Verbindung den ganzen Download ab. Jetzt versucht es die App von selbst noch einmal, und „Erneut versuchen“ macht dort weiter, wo es stehen blieb."]
   }
 ]

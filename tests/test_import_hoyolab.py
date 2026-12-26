@@ -247,3 +247,59 @@ def test_doors_are_the_ways_underground(monkeypatch, tmp_path):
     (tmp_path / "routes").mkdir()
     (tmp_path / "routes" / "426.json").write_text('{"time": 9e9, "points": [[410, 1, 1, 1]]}')  # from before floors were kept: fetched again
     assert [(d["floor"], d["group"], d["out"]) for d in importer.doors(str(tmp_path))] == [(1, 9, True), (2, 9, False)]
+
+
+def test_map_download_survives_lost_connections_and_resumes(monkeypatch, tmp_path):
+    import json
+    import urllib.error
+    import pytest
+    from ultimap import importer
+    x0, y0, w, h = content_box(INFO)
+    cut = urllib.error.URLError(ConnectionResetError(10054, "An existing connection was forcibly closed by the remote host"))
+    art = cv2.imencode(".webp", np.full((256, 256, 3), 200, np.uint8))[1].tobytes()
+    seen, dead = [], [True]
+
+    def fake_get(url):
+        seen.append(url)
+        if ".webp" in url:
+            if "/3_2_N1" in url and dead[0] or seen.count(url) == 1:  # every tile fails once, one of them always
+                raise cut
+            return None if "/1_1_N1" in url else art
+        data = {"info": {"detail_v2": {**INFO, "map_version": "v1", "min_zoom": -2}}, "tree": [], "point_list": [], "list": []}
+        return json.dumps({"retcode": 0, "data": data}).encode()
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    monkeypatch.setattr(importer.time, "sleep", lambda s: None)
+    with pytest.raises(urllib.error.URLError):
+        importer.run_import(str(tmp_path), progress=lambda *a: None)
+    assert not (tmp_path / "markers.json").exists()
+
+    had = {f.stem for f in (tmp_path / "hd-v1" / "2").glob("*.webp")}
+    assert had and "3_2" not in had
+    dead[0] = False
+    seen.clear()
+    importer.run_import(str(tmp_path), progress=lambda *a: None)
+    assert (tmp_path / "markers.json").exists() and not any(f"/{t}_N1" in u for t in had for u in seen)
+    img = cv2.imread(str(tmp_path / "map.png"))
+    assert img.shape == (h, w, 3) and (img[2 * 256 - y0 + 9, 3 * 256 - x0 + 9] > 190).all()
+    assert (img[256 - y0 + 120, 5] == (35, 15, 15)).all()  # open sea
+
+    seen.clear()
+    importer.ensure_hd(str(tmp_path))  # wants every level, but not these again
+    assert not any("_N1" in u for u in seen) and any("_P0" in u for u in seen)
+
+
+def test_a_refusal_is_not_tried_again(monkeypatch):
+    import urllib.error
+    import pytest
+    from ultimap import importer
+    seen = []
+
+    def fake_get(url):
+        seen.append(url)
+        raise urllib.error.HTTPError(url, 400, "Bad Request", {}, None)
+
+    monkeypatch.setattr(importer, "get", fake_get)
+    with pytest.raises(urllib.error.HTTPError):
+        importer.get_retry("u")
+    assert len(seen) == 1
