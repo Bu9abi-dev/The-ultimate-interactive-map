@@ -198,5 +198,10 @@
     "en": ["Works with any Windows user name", "If your Windows user name had Arabic or other special letters, the map couldn't be saved. Now it can."],
     "ar": ["يعمل مع أي اسم مستخدم في Windows", "إذا كان اسم المستخدم في Windows مكتوبًا بالعربية أو بأحرف خاصة، كان يتعذّر حفظ الخريطة. أما الآن فتُحفظ بشكل طبيعي."],
     "de": ["Läuft mit jedem Windows-Benutzernamen", "Mit arabischen Zeichen oder Umlauten im Windows-Benutzernamen ließ sich die Karte nicht speichern. Jetzt geht es."]
+  },
+  {
+    "en": ["Play with a controller", "The game's controller layout makes the minimap smaller and moves it, so the app read your place wrong. It now finds the minimap by itself, also when you switch while playing."],
+    "ar": ["العب بيد التحكم", "تصغّر واجهة يد التحكم في اللعبة الخريطةَ المصغّرة وتنقلها، فكان التطبيق يقرأ موقعك خطأً. أصبح الآن يجدها بنفسه، حتى عند التبديل أثناء اللعب."],
+    "de": ["Mit dem Controller spielen", "Die Controller-Oberfläche des Spiels macht die Minikarte kleiner und verschiebt sie, darum las die App deinen Ort falsch. Jetzt findet sie die Minikarte von selbst, auch wenn du beim Spielen umschaltest."]
   }
 ]

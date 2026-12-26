@@ -294,7 +294,7 @@
   "cap.fix.lock.t": "Ausrichtung der Minikarte",
   "cap.fix.lock.d": "Stell die Minikarte im Spiel auf feste Ausrichtung (Norden oben). Das Tracking klappt so oder so, aber die Menü-Pause braucht das N oben.",
   "cap.fix.controller.t": "Controller-Oberfläche",
-  "cap.fix.controller.d": "Die App liest die Minikarte dort, wo sie bei Tastatur und Maus sitzt. Die Controller-Oberfläche verschiebt sie, also stell die Oberfläche zurück.",
+  "cap.fix.controller.d": "Die App findet die Minikarte auch in der Controller-Oberfläche, etwa eine Sekunde nach dem Umschalten. Dafür muss das N oben sein: Stell die Minikarte im Spiel auf feste Ausrichtung.",
   "cap.fix.overlay.t": "HDR und Overlay-Apps",
   "cap.fix.overlay.d": "HDR, Spiel-Overlays und manche Aufnahmeprogramme können die Windows-Aufnahme blockieren. Die App nutzt dann die Bildschirmkopie, bei der das Spiel sichtbar bleiben muss (kein Alt-Tab).",
   "cap.fix.monitors.t": "Mehrere Bildschirme",

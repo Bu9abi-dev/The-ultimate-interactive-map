@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 
+from .gate import DRAWN_N, N_BOX
 from .tiles import read_image
 
 MIN_INLIERS = 10
@@ -557,7 +558,7 @@ MINIMAP_RECT_1080P = (59, 15, 218, 218)
 def minimap_rect(height: int, rect_1080p=MINIMAP_RECT_1080P) -> tuple[int, int, int, int]:
     """Where the minimap is in a game frame this high: (x, y, w, h). Rect is in 1920x1080 client coords, scaled by height.
 
-    Default rect is the keyboard/mouse UI layout (same numbers cvAutoTrack uses)."""
+    Default rect is the keyboard/mouse UI layout (same numbers cvAutoTrack uses). find_minimap() finds it in any other."""
     return tuple(int(round(v * height / 1080)) for v in rect_1080p)
 
 
@@ -565,3 +566,47 @@ def crop_minimap(frame: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray
     """Crop the minimap from a game frame."""
     x, y, w, h = minimap_rect(frame.shape[0], rect_1080p)
     return frame[y:y + h, x:x + w]
+
+
+CORNER_1080P = (0, 0, 460, 360)  # the part of the screen the minimap is in, whatever the layout
+
+
+def find_minimap(corner: np.ndarray) -> tuple[float, float, float] | None:
+    """Where the minimap is in this CORNER_1080P of a game frame, as (centre x, centre y, width) at 1080p, or None.
+
+    The controller layout draws it smaller and somewhere else. The player arrow is in its centre and the N at its top, so
+    the two of them give its place and size. On game footage, shrunk to 70 to 100%: the centre is at most 2.3 px off, the
+    width 8.5, in every frame that shows the minimap."""
+    w, h = CORNER_1080P[2:]
+    img = corner if corner.shape[:2] == (h, w) else cv2.resize(corner, (w, h), interpolation=cv2.INTER_AREA)
+    blue, green, red = cv2.split(img)
+    cyan = cv2.subtract(cv2.min(blue, green), red)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    fine = np.maximum(gray - cv2.GaussianBlur(gray, (0, 0), 1.5), 0)  # like n_signature()
+    best = 0.45, None  # without an N, chance gets this far
+    for x, y, bw, bh, area in cv2.connectedComponentsWithStats((cyan > 90).astype(np.uint8))[2][1:]:
+        if not (10 <= bw <= 34 and 10 <= bh <= 34 and area >= 60):
+            continue
+        cx, cy = x + bw / 2, y + bh / 2
+        for size in range(140, 241, 4):
+            nw, nh = round((N_BOX[2] - N_BOX[0]) * size), round((N_BOX[3] - N_BOX[1]) * size)
+            x0, y0 = round(cx - nw / 2) - 5, max(round(cy - (0.5 - N_BOX[1]) * size) - 5, 0)
+            part = fine[y0:y0 + nh + 10, max(x0, 0):x0 + nw + 10]
+            if x0 < 0 or part.shape[0] < nh or part.shape[1] < nw:
+                continue
+            _, score, _, at = cv2.minMaxLoc(cv2.matchTemplate(part, cv2.resize(DRAWN_N, (nw, nh), interpolation=cv2.INTER_AREA), cv2.TM_CCOEFF_NORMED))
+            if score > best[0]:
+                best = score, (cx, cy, size, x0 + at[0] + nw / 2, y0 + at[1])
+    if best[1] is None:
+        return None
+    cx, cy, size, n_x, n_top = best[1]
+    r, zoom = 26 * size / 218, 45 / 44 * 218 / size  # the arrow's templates are for this zoom, see heading()
+    left, top = max(int(cx - r), 0), max(int(cy - r), 0)
+    roi = cv2.resize(cyan[top:int(cy + r) + 1, left:int(cx + r) + 1], None, fx=zoom, fy=zoom, interpolation=cv2.INTER_AREA)
+    if min(roi.shape) < 33:
+        return None
+    score, y = max((m[1], m[3][1]) for m in (cv2.minMaxLoc(cv2.matchTemplate(roi, t, cv2.TM_CCOEFF_NORMED)) for t in _ARROWS))
+    if score < 0.85:
+        return None
+    y = top + (y + 16.5) / zoom
+    return n_x, y, (y - n_top) / (0.5 - N_BOX[1])

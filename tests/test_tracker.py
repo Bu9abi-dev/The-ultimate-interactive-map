@@ -153,12 +153,16 @@ def test_no_image_goes_through_opencvs_own_file_functions():
 
 def test_standing_still_is_not_matched_again():
     from ultimap.app import TrackWorker
+    from ultimap.capture import Source
 
     m = fake_map()
     mm = fake_minimap(m, 800, 700, 1.3)
 
-    class Still:  # the same picture 11 times, then the game closes
+    class Still(Source):  # the same picture 11 times, then the game closes
         closed, size, left = False, (1920, 1080), 11
+
+        def corner(self):
+            return np.zeros((360, 460, 3), np.uint8)
 
         def read(self):
             self.left -= 1
@@ -176,3 +180,41 @@ def test_standing_still_is_not_matched_again():
     w.run()
     assert len(matched) == 2  # a first fix has to repeat (TeleportGuard); the rest is the same picture
     assert len(fixes) == 3 and fixes[0] == fixes[-1]  # still reported twice a second, for auto-collect
+
+
+def test_follows_the_controller_layout_and_back():
+    """There the game draws the minimap smaller and somewhere else, which put you in a wrong place."""
+    from ultimap.app import TrackWorker
+    from ultimap.capture import Source
+    from ultimap.tracker import MINIMAP_RECT_1080P, _ARROW, find_minimap
+
+    m = fake_map()
+
+    def corner(x, y, size, at, n=True):
+        mm = fake_minimap(m, x, y, 1.3)
+        cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
+        if n:
+            cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
+        img = np.full((360, 460, 3), 60, np.uint8)
+        img[at[1]:at[1] + size, at[0]:at[0] + size] = cv2.resize(mm, (size, size), interpolation=cv2.INTER_AREA)
+        return img
+
+    class Game(Source):
+        closed, size, now = False, (1920, 1080), None
+
+        def corner(self):
+            return self.now
+
+    assert find_minimap(corner(800, 700, 180, (90, 40), n=False)) is None
+    game = Game()
+    w = TrackWorker(game, MinimapTracker(m))
+    x = 800
+    for size, at in ((218, (59, 15)), (180, (90, 40)), (218, (59, 15))):
+        for i in range(12):
+            x += 3
+            game.now = corner(x, 700, size, at)
+            w.follow_layout(game.read())
+            state, fix = w.step(game.read())
+        assert state == "fix" and abs(fix.x - x) < 4 and abs(fix.y - 700) < 4, (size, fix, x)
+        assert np.abs(np.subtract(game.rect, (*at, size, size))).max() < 8, game.rect
+    assert game.rect == MINIMAP_RECT_1080P

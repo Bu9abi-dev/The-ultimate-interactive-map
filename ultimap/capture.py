@@ -1,6 +1,6 @@
 """Frame sources: a live game window (Windows Graphics Capture) or an image/video file for testing.
 
-read() gives the minimap only, as tracking needs nothing else: copying the whole game picture ten times a second cost
+read() gives the minimap only, cut from the screen's top left corner(), as tracking needs nothing else: copying the whole game picture ten times a second cost
 more than the tracking itself, most of all at 4K. full() gives a whole frame, for diagnostics; size is the game's."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import numpy as np
 
 from .log import get as _logger
 from .tiles import read_image
-from .tracker import crop_minimap, minimap_rect
+from .tracker import CORNER_1080P, MINIMAP_RECT_1080P, crop_minimap, minimap_rect
 
 log = _logger("capture")
 
@@ -107,7 +107,21 @@ def open_game() -> str | None:
     return None
 
 
-class WindowSource:
+class Source:
+    rect = MINIMAP_RECT_1080P  # where the minimap is: TrackWorker changes it when the game uses another layout
+
+    def corner(self) -> np.ndarray | None:
+        """The newest picture of CORNER_1080P."""
+
+    def read(self) -> np.ndarray | None:
+        c = self.corner()
+        if c is None:
+            return None
+        x, y, w, h = minimap_rect(3 * c.shape[0], self.rect)  # the corner is a third of the screen's height
+        return c[y:y + h, x:x + w].copy()
+
+
+class WindowSource(Source):
     """Windows Graphics Capture keeps delivering frames even when the game is behind
     other windows (not when minimised), which is what lets you alt-tab to the map."""
     mode = "window"
@@ -145,7 +159,7 @@ class WindowSource:
             buf = frame.frame_buffer
             with self._lock:
                 self.size = (buf.shape[1], buf.shape[0])
-                self._latest = crop_minimap(buf)[:, :, :3].copy()  # BGRA -> BGR, own the memory
+                self._latest = crop_minimap(buf, CORNER_1080P)[:, :, :3].copy()  # BGRA -> BGR, own the memory
                 if self._n % 20 == 0:  # a whole frame every 2 seconds or so is plenty for a diagnostics screenshot
                     self._full = buf[:, :, :3].copy()
                 self._n += 1
@@ -158,7 +172,7 @@ class WindowSource:
 
         return cap.start_free_threaded()
 
-    def read(self) -> np.ndarray | None:
+    def corner(self) -> np.ndarray | None:
         with self._lock:
             return self._latest
 
@@ -173,7 +187,7 @@ class WindowSource:
             log.debug("capture stop", exc_info=True)
 
 
-class ScreenSource:
+class ScreenSource(Source):
     """Fallback when Windows refuses Graphics Capture: copy the game's area off the screen
     with plain GDI. The game must stay visible on screen (no alt-tab) while tracking."""
     mode = "screen"
@@ -199,12 +213,12 @@ class ScreenSource:
         self.g.DeleteDC.argtypes = [c_void_p]
         log.info("Screen copy started: rect=%s dpi=%s", window_rect(window_title), window_dpi(window_title))
 
-    def read(self) -> np.ndarray | None:
+    def corner(self) -> np.ndarray | None:
         r = window_rect(self.title)
         if not r or r[2] <= 0 or r[3] <= 0:
             return None
         self.size = r[2:]
-        mx, my, mw, mh = minimap_rect(r[3])
+        mx, my, mw, mh = minimap_rect(r[3], CORNER_1080P)
         return self._grab(r[0] + mx, r[1] + my, mw, mh)
 
     def full(self) -> np.ndarray | None:
@@ -233,7 +247,7 @@ class ScreenSource:
         pass
 
 
-class FileSource:
+class FileSource(Source):
     """A screenshot (.png/.jpg) or recording (.mp4) of the game, looped. For testing without the game."""
     mode = "file"
 
@@ -244,7 +258,7 @@ class FileSource:
         self.closed, self.size = False, None
         log.info("Test file opened: %s", "image" if self._img is not None else "video")
 
-    def read(self) -> np.ndarray | None:
+    def corner(self) -> np.ndarray | None:
         if self._img is None:
             ok, frame = self._vid.read()
             if not ok:
@@ -254,7 +268,7 @@ class FileSource:
         if self._frame is None:
             return None
         self.size = (self._frame.shape[1], self._frame.shape[0])
-        return crop_minimap(self._frame)
+        return crop_minimap(self._frame, CORNER_1080P)
 
     def full(self) -> np.ndarray | None:
         return self._frame
