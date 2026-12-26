@@ -21,11 +21,13 @@ import time
 import urllib.request
 import zipfile
 from collections import Counter, OrderedDict
+from dataclasses import replace
 from itertools import takewhile
 from pathlib import Path
 from urllib.parse import urlencode
 
 import cv2
+import numpy as np
 from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
@@ -46,12 +48,12 @@ except ImportError:  # running from source without the new requirement: the phon
 
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
-from .gate import MinimapGate, TeleportGuard
+from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
 from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
 from .respawn import back_at
 from .routes import door, located, next_stop, region_route, teleport_to
 from .tiles import TILE, read_image, tile_level, to_view, view_tiles
-from .tracker import MINIMAP_RECT_1080P, MinimapTracker, heading
+from .tracker import MINIMAP_RECT_1080P, MinimapTracker, find_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
@@ -579,6 +581,34 @@ class TrackWorker(QThread):
         self.gate, self.guard = MinimapGate(), TeleportGuard()
         self.cmd = None  # ("find",) or ("relocate", x, y), set from the UI thread, run at the next frame
         self.latest = None  # last minimap crop, for diagnostics
+        self.places = []  # where find_minimap() saw it in a row, while it isn't where we look
+
+    def follow_layout(self, mm):
+        """The controller layout has the minimap somewhere else and smaller: look there once it was seen there 3 times."""
+        if similarity(n_signature(mm), DRAWN_N) >= self.gate.like_n:  # the N is where it should be
+            self.places.clear()
+            return False
+        at = find_minimap(self.source.corner())
+        x, y, w, _ = self.source.rect
+        if at is None or np.hypot(at[0] - x - w / 2, at[1] - y - w / 2) < 4:  # not there, or only the N is covered
+            self.places.clear()
+            return False
+        if self.places and np.abs(np.subtract(at, self.places[0])).max() > 12:
+            self.places.clear()
+        self.places.append(at)
+        if len(self.places) < 3:
+            return False
+        cx, cy, size = np.median(self.places, axis=0)
+        self.places.clear()
+        kx, ky, kw, _ = MINIMAP_RECT_1080P
+        back = np.hypot(cx - kx - kw / 2, cy - ky - kw / 2) < 4 and abs(size - kw) < 12
+        self.source.rect = MINIMAP_RECT_1080P if back else (float(cx - size / 2), float(cy - size / 2), float(size), float(size))
+        log.info("another layout: the minimap is at %s", [round(v) for v in self.source.rect])
+        self.gate.reset()
+        self.guard.scale = None
+        if self.tracker.last:  # the same map on fewer or more pixels
+            self.tracker.last = replace(self.tracker.last, scale=self.tracker.last.scale * w / self.source.rect[2])
+        return True
 
     def step(self, mm):
         """One frame: menu check, match, teleport guard. Returns ("fix", Fix) / ("paused", None) / ("lost", Fix|None)."""
@@ -620,6 +650,8 @@ class TrackWorker(QThread):
                 log.info("Relocate: searching around %.0f, %.0f", cmd[1], cmd[2])
             try:
                 mm = self.source.read()
+                if mm is not None and (self.places or n % self.EVERY == 0) and self.follow_layout(mm):
+                    mm = self.source.read()
                 if mm is not None:
                     self.latest = mm
                     win["frames"] += 1
@@ -1004,6 +1036,7 @@ class ClaimBadge(QWidget):
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                          | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.minimap = MINIMAP_RECT_1080P  # where the game shows it now
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
         lay = QHBoxLayout(self)
@@ -1105,7 +1138,7 @@ class ClaimBadge(QWidget):
         # keep the whole badge (photo and hint included) on the game screen
         left = min(max(gx + left, gx), gx + gw - self.width())
         top = min(max(gy + y * s - half, gy), gy + gh - self.height())
-        mx, my, mw, mh = (v * s for v in MINIMAP_RECT_1080P)  # and off the game's minimap, which tracking reads
+        mx, my, mw, mh = (v * s for v in self.minimap)  # and off the game's minimap, which tracking reads
         if y * s < my + mh:
             left = max(left, gx + mx + mw + 8)
         else:
@@ -1210,7 +1243,7 @@ class MinimapOverlay(QWidget):
         self.pct = 100  # icon size
         self._icons = {}
 
-    def update_view(self, items, scale, near_id, game_rect, path=(), hop=False, pct=100):
+    def update_view(self, items, scale, near_id, game_rect, path=(), hop=False, pct=100, minimap=MINIMAP_RECT_1080P):
         screen = QGuiApplication.primaryScreen()
         self.dpr = screen.devicePixelRatio()
         if game_rect:
@@ -1219,7 +1252,7 @@ class MinimapOverlay(QWidget):
             g = screen.geometry()
             gx, gy, gw, gh = 0, 0, g.width() * self.dpr, g.height() * self.dpr
         s = gh / 1080
-        x, y, w, h = MINIMAP_RECT_1080P
+        x, y, w, h = minimap
         self.setGeometry(*(int(v / self.dpr) for v in (gx + x * s, gy + y * s, w * s, h * s)))
         self.items, self.scale, self.near_id, self.path, self.hop, self.pct = items, scale, near_id, path, hop, pct
         self.show()
@@ -2302,7 +2335,7 @@ class MainWindow(QMainWindow):
                 "dpi": self.title and window_dpi(self.title), "screens": screens, "map": MAP_ID, "lang": i18n.CURRENT,
                 "options": self.opts, "markers": len(self.db.markers) if self.db else 0,
                 "claimed": len(self.db.claimed) if self.db else 0, "backup": bool(self.backup_dir),
-                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "admin": self.admin, "store": self.store, "minimapRect1080p": MINIMAP_RECT_1080P}
+                "profiles": len(self.profiles), "hotkeys": self.hotkeys_ok, "admin": self.admin, "store": self.store, "minimapRect1080p": self.worker.source.rect if self.worker else MINIMAP_RECT_1080P}
 
     def save_diagnostics(self, with_frame=False, path=None):
         desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or str(Path.home())
@@ -2413,6 +2446,7 @@ class MainWindow(QMainWindow):
         in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
         flash = self.flash.isActive() and not self.closest  # a sample badge is up
         if self.shows("explore") and in_game and not flash:
+            self.badge.minimap = self.worker.source.rect if self.worker else MINIMAP_RECT_1080P
             new = self.badge.show_markers(self.closest, self.opts["spot"], rect)
             for mid in new if self.shows("gamePhoto") else ():
                 self.info.want(mid)
@@ -2441,7 +2475,7 @@ class MainWindow(QMainWindow):
                          for k, s in enumerate(ahead)]
                 items, mini = (steps + [i for i in some if i[0]["id"] not in ids] for some in (items, mini))
         if icons or line:
-            self.overlay.update_view(mini if icons else [], self.scale, near_id, rect, path if line else [], line and hop, self.opts["iconSize"])
+            self.overlay.update_view(mini if icons else [], self.scale, near_id, rect, path if line else [], line and hop, self.opts["iconSize"], self.worker.source.rect)
         else:
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen

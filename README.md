@@ -118,7 +118,7 @@ Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch 
 
 1. Genshin settings: **Display Mode** = borderless (windowed fullscreen), **Other > Minimap Lock** = *Lock direction*.
 2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. So say Yes when Windows asks at the start (or click *Restart as administrator* in the panel); otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
-3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; if not, your UI layout differs (controller layout is not supported yet).
+3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; it follows when you switch between the keyboard and the controller layout.
 
 **The window stays black?** The app notices this and restarts itself without the graphics card, about 10 seconds after it opened. If it doesn't, open *Catlas (black window fix)* from the Start menu (or `UltimateMap.exe --software`). *Draw without the graphics card* in *Settings* turns it off again.
 

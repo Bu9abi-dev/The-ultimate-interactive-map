@@ -294,7 +294,7 @@
   "cap.fix.lock.t": "Minimap direction",
   "cap.fix.lock.d": "Set the game's minimap to lock direction (north up). Tracking works either way, but pausing for menus needs the N at the top.",
   "cap.fix.controller.t": "Controller UI layout",
-  "cap.fix.controller.d": "The app reads the minimap where the keyboard and mouse layout puts it. The controller layout moves it, so switch the UI back.",
+  "cap.fix.controller.d": "The app finds the minimap in the controller layout too, about a second after you switch. It needs the N at the top, so lock the minimap's direction in the game.",
   "cap.fix.overlay.t": "HDR and overlay apps",
   "cap.fix.overlay.d": "HDR, game overlays and some recorders can block Windows capture. The app then falls back to Screen copy, which needs the game visible on screen (no alt-tab).",
   "cap.fix.monitors.t": "Several monitors",
