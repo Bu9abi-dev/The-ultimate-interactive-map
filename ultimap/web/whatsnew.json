@@ -215,8 +215,13 @@
     "de": ["Neues Aussehen: eins nach dem anderen", "Die Karte füllt das Fenster. Fünf Knöpfe links öffnen je eine Seite, und eine Fotokarte zeigt, was in deiner Nähe ist, mit Abhaken und Überspringen. Dateien, HoYoLAB und Sicherungen findest du unter „Mein Fortschritt“."]
   },
   {
-    "en": ["Much lighter on your PC", "The map only draws when something changes, and rests while the game covers it. Finding your place takes half the work, and the app is ready about a second sooner."],
-    "ar": ["أخف بكثير على جهازك", "لا تُرسم الخريطة إلا عند تغيّر شيء ما، وتتوقف عن الرسم حين تغطيها اللعبة. ويحتاج تحديد موقعك إلى نصف الجهد، ويصبح التطبيق جاهزًا أسرع بنحو ثانية."],
-    "de": ["Viel leichter für deinen PC", "Die Karte zeichnet nur, wenn sich etwas ändert, und ruht, solange das Spiel sie verdeckt. Deinen Ort zu finden kostet halb so viel Arbeit, und die App ist etwa eine Sekunde früher bereit."]
+    "en": ["Hint boxes stay still", "The small box that explains a button or names a pin no longer blinks when the pointer moves a little. Long ones now fit in a few lines."],
+    "ar": ["مربعات التلميح ثابتة", "المربع الصغير الذي يشرح زرًا أو يذكر اسم علامة لم يعد يومض عندما يتحرك المؤشر قليلًا، والنصوص الطويلة تظهر الآن في بضعة أسطر."],
+    "de": ["Hinweisfelder bleiben ruhig", "Das kleine Feld, das einen Knopf erklärt oder einen Pin benennt, blinkt nicht mehr, wenn sich der Mauszeiger ein wenig bewegt. Lange Texte passen jetzt in ein paar Zeilen."]
+  },
+  {
+    "en": ["Much lighter on your PC", "The map only draws when something changes, and rests while the game covers it. Finding your place takes half the work, and the app is ready a second or two sooner."],
+    "ar": ["أخف بكثير على جهازك", "لا تُرسم الخريطة إلا عند تغيّر شيء ما، وتتوقف عن الرسم حين تغطيها اللعبة. ويحتاج تحديد موقعك إلى نصف الجهد، ويصبح التطبيق جاهزًا أبكر بثانية أو ثانيتين."],
+    "de": ["Viel leichter für deinen PC", "Die Karte zeichnet nur, wenn sich etwas ändert, und ruht, solange das Spiel sie verdeckt. Deinen Ort zu finden kostet halb so viel Arbeit, und die App ist ein bis zwei Sekunden früher bereit."]
   }
 ]
