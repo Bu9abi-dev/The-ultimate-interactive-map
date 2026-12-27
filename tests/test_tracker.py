@@ -31,12 +31,29 @@ def test_teleport_falls_back_to_global():
     assert fix and fix.is_global and abs(fix.x - 2200) < 3 and abs(fix.y - 1700) < 3
 
 
-def test_feature_cache_roundtrip(tmp_path):
+def test_feature_cache_roundtrip(tmp_path, monkeypatch):
     m = fake_map(1200, 1000)
     p = str(tmp_path / "f.npz")
     a = MinimapTracker(m, cache_path=p)
-    b = MinimapTracker(m, cache_path=p)
-    assert np.array_equal(a._desc, b._desc)
+    b = MinimapTracker(lambda: pytest.fail("the map isn't needed any more"), cache_path=p, shape=m.shape[:2])
+    assert np.array_equal(a._desc, b._desc) and np.array_equal(a._blocks, b._blocks)
+    mm = fake_minimap(m, 500, 500, 1.3)
+    assert a.locate(mm) == b.locate(mm)
+
+    big = lambda: [f for f in tmp_path.iterdir() if f.name != "f.npz"]
+    want = a._desc[a._at].copy()
+    del a, b  # Windows doesn't let go of the file before
+    big()[0].write_bytes(b"cut short")
+    c = MinimapTracker(m, cache_path=p)
+    assert np.array_equal(c._desc[c._at], want) and len(big()) == 1  # made again, nothing left behind
+    del c
+
+    # the index of an older version, one file: the same features saved the new way, without looking for them again
+    np.savez_compressed(p, xy=MinimapTracker(m)._kp_xy, desc=want, shape=np.array(m.shape[:2]), seamless=1)
+    monkeypatch.setattr(cv2, "SIFT_create", lambda: None)
+    for _ in range(2):
+        d = MinimapTracker(m, cache_path=p)
+        assert np.array_equal(d._desc[d._at], want) and d.locate(mm)
 
 
 def test_crop_minimap_scales_with_height():
@@ -124,8 +141,11 @@ def test_search_finds_you_in_a_city_and_under_pins():
 
 
 def test_index_lookup_finds_what_a_full_scan_finds():
-    t = MinimapTracker(fake_map(1500, 1100))
-    assert t.map_gray.shape == (1100, 1500)
+    m = fake_map(1500, 1100)
+    t = MinimapTracker(m)
+    gray = np.pad(t._gray(m), 100)
+    for x, y, w, h in [(0, 0, 1500, 1100), (-60, -40, 200, 90), (500, 500, 30, 700), (1400, 1000, 190, 190), (1500, 0, 50, 50)]:  # past the edges it's black
+        assert np.array_equal(t._piece(x, y, w, h), gray[y + 100:y + h + 100, x + 100:x + w + 100])
     for x0, y0, x1, y1 in [(0, 0, 300, 300), (250, 250, 262, 900), (700, 400, 1500, 1100), (-50, -50, 5000, 5000), (1400, 1000, 1401, 1001)]:
         scan = np.flatnonzero(((t._kp_xy >= (x0, y0)) & (t._kp_xy < (x1, y1))).all(axis=1))
         assert sorted(t._near(x0, y0, x1, y1)) == sorted(scan)

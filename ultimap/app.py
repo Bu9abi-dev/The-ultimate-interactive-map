@@ -46,7 +46,7 @@ try:
 except ImportError:  # running from source without the new requirement: the phone dialog shows the link without its QR code
     segno = None
 
-from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
+from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, covers, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
 from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
 from .markers import AutoCollect, MarkerDB, category, claimable, read_backup, skip_file, wanted, write_backup
@@ -736,7 +736,7 @@ class TrackWorker(QThread):
                         win["paused"] += 1
                         self.paused.emit()
                     n += 1
-                    if n % 3 == 1 and not shown:  # preview at ~3 Hz is enough to see what the app sees
+                    if n % 10 == 1 and not shown:  # once a second is enough to see what the app sees
                         shown = True
                         jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                         self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
@@ -1745,7 +1745,7 @@ class MainWindow(QMainWindow):
         self.admin, self.store = is_admin(), from_store()
         self.badge.keys = self.keys_reach_game()
         self.key_timer = QTimer(self)
-        self.key_timer.timeout.connect(lambda: self.hotkeys.listen(self.keys_on()))
+        self.key_timer.timeout.connect(lambda: (self.hotkeys.listen(self.keys_on()), self.rest()))
         self.key_timer.start(250)
 
         self.auto_ok = True  # may start tracking by itself; see auto_start
@@ -1800,12 +1800,18 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     # ---------- page setup ----------
+    def rest(self):
+        """Playing on one screen, the game covers this window: don't draw a map nobody sees, the game needs the graphics
+        card. What the page is told still arrives, so it is right the moment you're back."""
+        if self.isVisible() and not self.isMinimized():  # else Qt has stopped the page itself
+            self.view.page().setVisible(not (self.title and covers(self.title, int(self.winId()))))
+
     def check_drawn(self, again=False):
         """On some PCs, most likely ones with two graphics cards, the page runs but never shows: a black window. Blank
         twice, seconds apart: start over without the graphics card, and stay that way."""
         if self.opts["software"] or not self.isVisible():
             return
-        if self.isMinimized():
+        if self.isMinimized() or not self.view.page().isVisible():
             QTimer.singleShot(5000, self.check_drawn)
         elif colours(self.view) < 4:
             log.warning("the page is blank%s", ", restarting without the graphics card" if again else "")

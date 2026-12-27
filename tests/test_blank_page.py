@@ -18,7 +18,7 @@ def test_restarts_without_the_graphics_card_when_blank_twice(monkeypatch, softwa
     monkeypatch.setattr(app, "colours", lambda view: looks.pop(0))
     monkeypatch.setattr(app, "QTimer", SimpleNamespace(singleShot=lambda ms, f: f()))
     monkeypatch.setattr(app.subprocess, "Popen", lambda cmd, env: started.append(cmd))
-    win = SimpleNamespace(opts={"software": software}, isVisible=lambda: True, isMinimized=lambda: False, view=None,
+    win = SimpleNamespace(opts={"software": software}, isVisible=lambda: True, isMinimized=lambda: False, view=SimpleNamespace(page=lambda: SimpleNamespace(isVisible=lambda: True)),
                           settings=SimpleNamespace(setValue=saved.__setitem__, sync=lambda: None), close=lambda: None)
     win.check_drawn = lambda again=False: app.MainWindow.check_drawn(win, again)
     win.check_drawn()
