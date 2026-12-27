@@ -335,7 +335,7 @@
   "beta.tag": "Beta",
   "beta.tagHint": "Very experimental. Press to read what that means.",
   "beta.title": "This is the beta: very experimental",
-  "beta.text": "New things are tried here first, so expect bugs. It's an app of its own next to Catlas. It started with a copy of your Catlas settings and claims, and never changes the ones in Catlas. What you claim here isn't added there either: Back up claims takes it along.",
+  "beta.text": "New things are tried here first, so expect bugs. It's an app of its own next to Catlas. It started with a copy of your Catlas settings and claims, and never changes the ones in Catlas. What you claim here isn't added there either.",
   "about.title": "About & safety",
   "about.version": "Version {v}",
   "about.close": "Close",
