@@ -83,10 +83,17 @@ def is_foreground(title: str) -> bool:
     return bool(hwnd) and ctypes.windll.user32.GetForegroundWindow() == hwnd
 
 
+def on_top(hwnd: int) -> bool:
+    """Kept above all other windows, with a tool such as PowerToys."""
+    import ctypes
+
+    return bool(ctypes.windll.user32.GetWindowLongW(hwnd, -20) & 8)  # GWL_EXSTYLE, WS_EX_TOPMOST
+
+
 def covers(title: str, hwnd: int) -> bool:
     """Is the game in front and over all of that window?"""
     game = window_rect(title)
-    if not game or not is_foreground(title):
+    if not game or not is_foreground(title) or on_top(hwnd):
         return False
     (gx, gy, gw, gh), (x, y, w, h) = game, client_rect(hwnd)
     return gx <= x and gy <= y and x + w <= gx + gw and y + h <= gy + gh
