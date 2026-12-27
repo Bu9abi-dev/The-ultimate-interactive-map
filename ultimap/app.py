@@ -49,7 +49,7 @@ except ImportError:  # running from source without the new requirement: the phon
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, covers, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
 from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
-from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
+from .markers import AutoCollect, MarkerDB, category, claimable, read_backup, skip_file, wanted, write_backup
 from .respawn import back_at
 from .routes import door, located, next_stop, region_route, teleport_to
 from .tiles import TILE, read_image, tile_level, to_view, view_tiles
@@ -64,7 +64,7 @@ CATS = ("chests", "oculi", "puzzles", "other")
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "path"),
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
-SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
+SIZES = {"panelW": 380, "cardW": 400, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the page and the photo card in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
@@ -1656,7 +1656,7 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
-        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) or ("reset", [ids], imported ids)
+        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids) or ("import", [claimed], [skipped])
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -2842,6 +2842,12 @@ class MainWindow(QMainWindow):
             self.auto.spared |= {mid} if isinstance(mid, str) else set(mid) if isinstance(mid, list) else set()
             if mid[0] == "skip":
                 self.set_skipped(mid[1], False)
+            elif mid[0] == "import":
+                self.auto.spared |= set(mid[1])
+                self.db.claimed -= set(mid[1])
+                self.db.skipped -= set(mid[2])
+                self.db.save()
+                self.send_markers()
             elif isinstance(mid, (list, tuple)):  # a whole region or nation, marked explored or reset
                 if isinstance(mid, tuple):
                     self.db.claimed |= set(mid[1])
@@ -2889,9 +2895,9 @@ class MainWindow(QMainWindow):
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("tools.export"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
-            shutil.copyfile(self.db.claimed_path, path)
+            write_backup(path, self.db)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
     def send_hoyolab(self, note=None, add=False):
@@ -2946,21 +2952,24 @@ class MainWindow(QMainWindow):
     def import_claims(self, start=""):
         if not self.db:
             return
-        path, _ = QFileDialog.getOpenFileName(self, tr("qt.restoreDialog"), start, "JSON (*.json)")
-        if not path:
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("qt.restoreDialog"), start, "JSON (*.json)")  # several: the backup folder has claimed and skipped apart
+        if not paths:
             return
         try:
-            ids = json.loads(Path(path).read_text(encoding="utf-8"))
-            assert isinstance(ids, list) and all(isinstance(i, str) for i in ids)
-        except (OSError, ValueError, AssertionError):
+            files = [read_backup(p) for p in paths]
+        except (OSError, ValueError):
             self.js("toast", msg("msg.badBackup"))
             return
-        new = set(ids) - self.db.claimed  # merge: restoring never unclaims anything
+        new = set().union(*(c for c, _ in files)) - self.db.claimed  # merge: restoring never unclaims anything
+        skip = set().union(*(s for _, s in files)) - self.db.skipped
+        if new or skip:
+            self.undo_stack = (self.undo_stack + [("import", sorted(new), sorted(skip))])[-50:]
         self.db.claimed |= new
+        self.db.skipped |= skip
         self.db.save()
         self.send_markers()
-        here = len(new & {m["id"] for m in self.db.markers})  # the rest belong to other maps
-        self.js("toast", msg("msg.restored", n=len(new), m=here))
+        here = len((new | skip) & {m["id"] for m in self.db.markers})  # the rest belong to other maps
+        self.js("toastUndo" if new or skip else "toast", msg("msg.restored", n=len(new), s=len(skip), m=here))
         self.update_nearby()
 
     def show_hotkeys(self, keys):

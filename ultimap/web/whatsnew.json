@@ -203,5 +203,15 @@
     "en": ["Play with a controller", "The game's controller layout makes the minimap smaller and moves it, so the app read your place wrong. It now finds the minimap by itself, also when you switch while playing."],
     "ar": ["العب بيد التحكم", "تصغّر واجهة يد التحكم في اللعبة الخريطةَ المصغّرة وتنقلها، فكان التطبيق يقرأ موقعك خطأً. أصبح الآن يجدها بنفسه، حتى عند التبديل أثناء اللعب."],
     "de": ["Mit dem Controller spielen", "Die Controller-Oberfläche des Spiels macht die Minikarte kleiner und verschiebt sie, darum las die App deinen Ort falsch. Jetzt findet sie die Minikarte von selbst, auch wenn du beim Spielen umschaltest."]
+  },
+  {
+    "en": ["Bring back claimed and skipped pins", "My progress, From a Catlas file, now adds skipped pins too. Pick claimed and skipped together if you have both files. Undo takes it all back."],
+    "ar": ["استعادة العناصر المُجمَّعة والمتخطّاة", "يضيف «من ملف Catlas» في صفحة «تقدّمي» الآن العناصر المتخطّاة أيضًا. إذا كان لديك الملفان claimed وskipped فاخترهما معًا. ويمكنك التراجع عن ذلك كله."],
+    "de": ["Abgehakte und übersprungene Pins zurückholen", "„Aus einer Catlas-Datei“ unter „Mein Fortschritt“ holt jetzt auch übersprungene Pins zurück. Hast du beide Dateien, wähle claimed und skipped zusammen aus. Rückgängig nimmt alles zurück."]
+  },
+  {
+    "en": ["A new look: one thing at a time", "The map fills the window. Five buttons on the left open one page each, and a photo card shows what's near you, with Claim and Skip. Your files, HoYoLAB and backups are under My progress."],
+    "ar": ["شكل جديد: شيء واحد في كل مرة", "تملأ الخريطة النافذة، وتفتح خمسة أزرار جانبية صفحة لكل منها، وتعرض بطاقة مصوّرة ما هو قريب منك مع زرَّي التحديد والتخطّي. وتجد ملفاتك وHoYoLAB والنسخ الاحتياطي في «تقدّمي»."],
+    "de": ["Neues Aussehen: eins nach dem anderen", "Die Karte füllt das Fenster. Fünf Knöpfe links öffnen je eine Seite, und eine Fotokarte zeigt, was in deiner Nähe ist, mit Abhaken und Überspringen. Dateien, HoYoLAB und Sicherungen findest du unter „Mein Fortschritt“."]
   }
 ]
