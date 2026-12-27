@@ -106,8 +106,12 @@ def icons(minimap_bgr: np.ndarray) -> np.ndarray:
 
 def lay_over(view: np.ndarray, seen: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """How alike `seen` looks at every place in `view` (both from even()): 1 is the same, -1 where the map is empty."""
-    r, (h, w) = cv2.matchTemplate(view, seen, cv2.TM_CCOEFF_NORMED, mask=mask), seen.shape
-    drawn = cv2.boxFilter(view * view, -1, (w, h), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)[:r.shape[0], :r.shape[1]]
+    # TM_CCOEFF_NORMED with a mask of zeros and ones, spelled out: OpenCV takes twice as long for the same numbers
+    n, (h, w), square = float(mask.sum()), seen.shape, view * view
+    t = (seen - float((seen * mask).sum()) / n) * mask
+    fit, mean, spread = (cv2.matchTemplate(a, b, cv2.TM_CCORR) for a, b in ((view, t), (view, mask), (square, mask)))
+    r = fit / np.sqrt(np.maximum(spread - mean * mean / n, 1e-9) * max(float((t * t).sum()), 1e-9))
+    drawn = cv2.boxFilter(square, -1, (w, h), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)[:r.shape[0], :r.shape[1]]
     return np.where((drawn > 0.01) & np.isfinite(r), r, np.float32(-1))  # nothing drawn there: that divides by almost 0. Calm sea has 0.02
 
 
