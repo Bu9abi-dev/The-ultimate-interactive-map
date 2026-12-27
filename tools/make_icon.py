@@ -1,5 +1,5 @@
 """Draws the app's icons from the logo: tools/logo.svg, and below 40 px tools/logo-small.svg (the head alone, with a
-heavier outline, or it blurs away). Writes ultimap/web/icon.ico, the phone's home screen icon, the pictures on the
+heavier outline, or it blurs away). Writes ultimap/web/icon.ico, the violet one of Catlas Beta (installer/beta.ico), the phone's home screen icon, the pictures on the
 installer's pages (installer/*.png) and the Microsoft Store icons (installer/store).
 
     python tools/make_icon.py
@@ -18,13 +18,19 @@ SIZES = (16, 20, 24, 32, 40, 48, 64, 256)  # title bar and taskbar at 100-250% s
 STORE = {"Assets/StoreLogo": 50, "Assets/Square150x150Logo": 150, "Assets/Square44x44Logo": 44,
          "Assets/Square44x44Logo.targetsize-256_altform-unplated": 256, "listing-logo": 300}
 
+# Catlas Beta's cat is folded from violet paper, so the two apps look different in the taskbar
+BETA = {"#FFF6E0": "#B9A3FF", "#F3E3BC": "#A088F2", "#C9B27A": "#6F55CC", "#12897D": "#4A3A8C"}
 
-def draw(size: int) -> QImage:
+
+def draw(size: int, recolour: dict = {}) -> QImage:
     img = QImage(size, size, QImage.Format_ARGB32)
     img.fill(Qt.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing)
-    QSvgRenderer(str(ROOT / "tools" / ("logo-small.svg" if size < 40 else "logo.svg"))).render(p, QRectF(0, 0, size, size))
+    svg = (ROOT / "tools" / ("logo-small.svg" if size < 40 else "logo.svg")).read_text(encoding="utf-8")
+    for old, new in recolour.items():
+        svg = svg.replace(old, new)
+    QSvgRenderer(svg.encode()).render(p, QRectF(0, 0, size, size))
     p.end()
     return img
 
@@ -46,13 +52,18 @@ def framed(w: int, h: int, size: int, back) -> QImage:
     return img
 
 
-def main():
-    pngs = [to_png(draw(s)) for s in SIZES]  # Qt writes one size per .ico, so pack the file here
+def ico(recolour: dict = {}) -> bytes:
+    pngs = [to_png(draw(s, recolour)) for s in SIZES]  # Qt writes one size per .ico, so pack the file here
     head, at = struct.pack("<3H", 0, 1, len(SIZES)), 6 + 16 * len(SIZES)
     for s, png in zip(SIZES, pngs):
         head += struct.pack("<4B2H2I", s % 256, s % 256, 0, 0, 1, 32, len(png), at)
         at += len(png)
-    (ROOT / "ultimap" / "web" / "icon.ico").write_bytes(head + b"".join(pngs))
+    return head + b"".join(pngs)
+
+
+def main():
+    (ROOT / "ultimap" / "web" / "icon.ico").write_bytes(ico())
+    (ROOT / "installer" / "beta.ico").write_bytes(ico(BETA))
     framed(180, 180, 150, PAPER).save(str(ROOT / "ultimap" / "web" / "img" / "icon.png"))  # phones round its corners themselves
 
     # Inno Setup's sizes at 250% scaling; it shrinks them for the rest

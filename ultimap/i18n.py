@@ -78,6 +78,7 @@ _STAGES = [(re.compile(p), k) for p, k in (
     (r"^Saving map$", "stage.saving"),
     (r"^Cutting map tiles$", "stage.cutting"),
     (r"^Sorting pins into regions$", "stage.regions"),
+    (r"^Copying the map from Catlas$", "stage.copyMap"),
     (r"^Map ready: (?P<n>[\d,]+) markers$", "stage.mapReady"),
     (r"^Loading map image$", "stage.loadImage"),
     (r"^Building search index$", "stage.buildIndex"),

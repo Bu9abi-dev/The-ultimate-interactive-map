@@ -1,0 +1,9 @@
+﻿Catlas Beta is very experimental.
+
+New things are tried here first. Expect bugs, things that change from one day to the next, and now and then a version that doesn't work at all.
+
+- It is an app of its own. If you have Catlas, it stays installed and keeps working.
+- It starts with a copy of your Catlas settings and claims. It never changes the ones in Catlas, and what you claim in the beta isn't added there.
+- It updates often, and only to newer betas.
+
+If you just want a map that works, install Catlas instead.
