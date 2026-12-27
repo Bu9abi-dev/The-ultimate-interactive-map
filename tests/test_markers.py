@@ -171,3 +171,33 @@ def test_farmed_spots_are_kept_until_they_are_back(tmp_path):
     assert load().farmed == {"2/90/1.5/2.0": 5e9}
     (tmp_path / "farmed-alt.json").write_text("{broken")
     assert load().farmed == {}
+
+
+def test_backup_file_brings_back_claimed_and_skipped(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+    from ultimap import app
+    mk = tmp_path / "m.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": 1, "y": 1} for i in "abc"]))
+    old = MarkerDB(str(mk), str(tmp_path / "old" / "claimed.json"))
+    old.claimed, old.skipped = {"a"}, {"b"}
+    one, bad = tmp_path / "ultimap-claims.json", tmp_path / "farmed.json"
+    app.write_backup(str(one), old)
+    bad.write_text('{"a": 1}')
+    claimed, skipped = tmp_path / "claimed-alt.json", tmp_path / "skipped-alt.json"  # the backup folder's two lists
+    claimed.write_text('["a"]')
+    skipped.write_text('["b"]')
+
+    def restore(*paths):
+        db = MarkerDB(str(mk), str(tmp_path / "new-claimed.json"))
+        db.claimed, db.skipped = {"c"}, set()
+        w = MagicMock(db=db, undo_stack=[])
+        monkeypatch.setattr(app.QFileDialog, "getOpenFileNames", lambda *a: ([str(p) for p in paths], ""))
+        app.MainWindow.import_claims(w)
+        got = db.claimed.copy(), db.skipped.copy()
+        app.MainWindow.undo_claim(w)
+        assert (db.claimed, db.skipped) == ({"c"}, set())
+        return got
+
+    assert restore(one) == restore(claimed, skipped) == ({"a", "c"}, {"b"})
+    assert restore(skipped) == ({"c"}, {"b"})  # skipped pins never turn into claims
+    assert restore(claimed, bad) == ({"c"}, set())  # one bad file: nothing changes

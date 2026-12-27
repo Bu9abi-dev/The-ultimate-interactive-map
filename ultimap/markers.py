@@ -178,6 +178,26 @@ def _write(path: str, data):
     os.replace(tmp, path)  # atomic: a crash mid-write can't lose progress
 
 
+def write_backup(path: str, db: MarkerDB):
+    """One file with everything "Import Catlas file" brings back."""
+    _write(path, {"claimed": sorted(db.claimed), "skipped": sorted(db.skipped)})
+
+
+def read_backup(path: str) -> tuple[set[str], set[str]]:
+    """(claimed, skipped) ids of a backup. Files saved up to v0.1.209 and the ones in the backup folder are plain lists,
+    so only the name tells skipped*.json from claims. ValueError: not such a file."""
+    with open(path, encoding="utf-8-sig") as f:
+        data = json.load(f)
+    if isinstance(data, list):
+        data = {"skipped" if os.path.basename(path).lower().startswith("skipped") else "claimed": data}
+    if not isinstance(data, dict) or not data.keys() & {"claimed", "skipped"}:
+        raise ValueError("not a backup")
+    claimed, skipped = data.get("claimed", []), data.get("skipped", [])
+    if not all(isinstance(ids, list) and all(isinstance(i, str) for i in ids) for ids in (claimed, skipped)):
+        raise ValueError("not a backup")
+    return set(claimed), set(skipped)
+
+
 class AutoCollect:
     """Decides when you've picked something up, for the optional auto-collect mode.
 
