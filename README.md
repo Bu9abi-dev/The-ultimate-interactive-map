@@ -102,6 +102,15 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 
 The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json` (skipped pins next to it in `skipped.json`). Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
 
+## Catlas Beta: very experimental
+
+New things are tried in **Catlas Beta** first. Expect bugs, and now and then a version that doesn't work at all. If you just want a map that works, use Catlas.
+
+- Download **Catlas-Beta-Setup.exe** from the [beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-beta), which always has the newest one.
+- It's an app of its own with a violet cat. Catlas stays installed and keeps working, and never offers you a beta as an update.
+- It starts with a copy of your Catlas settings, claims and map, and never changes the ones in Catlas. What you claim in the beta isn't added there either: *Back up* in the beta and *Restore* in Catlas take it along.
+- Its data is in `%APPDATA%\CatlasBeta` and `%LOCALAPPDATA%\CatlasBeta`.
+
 ## Run from source
 
 ```bat
@@ -180,7 +189,7 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 ## Build the .exe
 
-GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. The installer installs per user, without administrator. The exe has no administrator manifest either: it asks for it itself when it starts (`start_as_admin`), so saying No still opens the app.
+GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. A push to `beta` builds Catlas Beta from the same code (`BETA` in `ultimap/version.py`) and replaces the one `catlas-beta` pre-release. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. The installer installs per user, without administrator. The exe has no administrator manifest either: it asks for it itself when it starts (`start_as_admin`), so saying No still opens the app.
 
 Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` in every language: a title and a sentence. The first launch after an update shows what was added since the version before. Never remove or reorder items, because the app remembers how many you have seen.
 
