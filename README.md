@@ -166,7 +166,7 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 - `markers.json`: `[{"id": "...", "type": "Common Chest", "x": 1234.5, "y": 678.9, "note": "optional"}]`, with x/y in `map.png` pixels.
 - Your claims are saved on your PC in `%APPDATA%\UltimateMap\claimed.json`, so re-cloning or re-importing never loses them.
 - `hd.json` and `hd-<version>/`: HoYoLAB's own tiles up to full size, for display only (`ensure_hd` in `ultimap/importer.py`). Tracking and pins use `map.png`.
-- `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
+- `tiles/`, `map_features.npz` and the big `map_features.npz.*` next to it (left on the disk and read piece by piece): generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
 
 Which items each character needs is in `ultimap/web/characters.json`, built from [genshin-db](https://github.com/theBowja/genshin-db) (MIT). After a game update with new characters, run `python tools\make_characters.py` to rebuild it.
 
