@@ -64,7 +64,7 @@ CATS = ("chests", "oculi", "puzzles", "other")
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "path"),
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
-SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
+SIZES = {"panelW": 380, "cardW": 400, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the page and the photo card in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
@@ -2889,7 +2889,7 @@ class MainWindow(QMainWindow):
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("tools.export"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
             write_backup(path, self.db)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
