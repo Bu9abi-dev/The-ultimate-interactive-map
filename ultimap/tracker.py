@@ -92,7 +92,8 @@ def icons(minimap_bgr: np.ndarray) -> np.ndarray:
     """255 where an icon or a pin covers the minimap: white lines, the dark next to them and whatever they enclose.
     Hardly anything on the map is that white (0.3% of Teyvat). Always 218 px wide, which is what the sizes here are for."""
     mm = cv2.resize(minimap_bgr, (218, 218), interpolation=cv2.INTER_AREA)
-    lo, hi = mm.min(2), mm.max(2)
+    b, g, r = cv2.split(mm)  # OpenCV's minimum: numpy's took half of all the time tracking needs
+    lo, hi = cv2.min(cv2.min(b, g), r), cv2.max(cv2.max(b, g), r)
     white = (lo > 200).astype(np.uint8)
     dark = ((hi < 100) & (hi - lo < 40)).astype(np.uint8)
     box = lambda n: np.ones((n, n), np.uint8)
@@ -496,10 +497,12 @@ class MinimapTracker:
         self._cover, self._dark = (None, None), False
         last = self.last
         fix = None if last is None or self._missed else self._step(minimap_bgr, last)
-        if not fix:
+        if not fix and quick:  # no features: finding those took more time in a menu than walking does
+            fix = last and self._look(minimap_bgr, last, NEAR, 0.5)
+        elif not fix:
             feats = features(minimap_bgr)
             fix = last and feats and self._sure(minimap_bgr, self._local(feats, last))
-            if not fix and not quick:
+            if not fix:
                 fix = last and self._look_around(minimap_bgr, last, min(NEAR + 8 * self._missed, 100)) \
                     or feats and self._sure(minimap_bgr, self._global(feats)) or self._anywhere(minimap_bgr)
         self._missed = 0 if fix else self._missed + 1
@@ -605,6 +608,9 @@ def _arrow_template(deg: float) -> np.ndarray:
 
 
 _ARROWS = [_arrow_template(d) for d in range(0, 360, _ARROW_STEP)]
+_ARROW_FITS = np.float32(_ARROWS).reshape(len(_ARROWS), -1)
+_ARROW_FITS -= _ARROW_FITS.mean(1, keepdims=True)
+_ARROW_FITS = (_ARROW_FITS / np.linalg.norm(_ARROW_FITS, axis=1, keepdims=True)).T  # one column each, even and of length 1
 
 
 def heading(minimap_bgr: np.ndarray) -> float | None:
@@ -620,11 +626,15 @@ def heading(minimap_bgr: np.ndarray) -> float | None:
     cyan = cv2.subtract(cv2.min(blue, green), red)
     if cyan.max() < 60:
         return None
-    s = [float(cv2.matchTemplate(cyan, t, cv2.TM_CCOEFF_NORMED).max()) for t in _ARROWS]
+    # TM_CCOEFF_NORMED of every template at every place, in one product: a quarter of the time of 36 matchTemplate calls
+    here = np.lib.stride_tricks.sliding_window_view(cyan.astype(np.float32), (33, 33)).reshape(-1, 33 * 33)
+    fits = here @ _ARROW_FITS
+    spread = (here * here).sum(1) - here.sum(1) ** 2 / here.shape[1]
+    s = (fits / np.sqrt(np.maximum(spread, 1))[:, None]).max(0)
     i = int(np.argmax(s))
     if s[i] < _ARROW_MIN:
         return None
-    a, b, d = s[i - 1], s[i], s[(i + 1) % len(s)]
+    a, b, d = (float(v) for v in (s[i - 1], s[i], s[(i + 1) % len(s)]))
     return (i + 0.5 * (a - d) / (a - 2 * b + d or 1)) * _ARROW_STEP % 360
 
 
