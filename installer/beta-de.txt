@@ -1,0 +1,9 @@
+﻿Catlas Beta ist sehr experimentell.
+
+Neues wird hier zuerst ausprobiert. Rechne mit Fehlern, mit Dingen, die sich von einem Tag auf den anderen ändern, und ab und zu mit einer Version, die gar nicht funktioniert.
+
+- Sie ist eine eigene App. Wenn du Catlas hast, bleibt es installiert und funktioniert weiter.
+- Sie beginnt mit einer Kopie deiner Einstellungen und Abgehakten aus Catlas. Dort ändert sie nichts, und was du in der Beta abhakst, kommt nicht dorthin.
+- Sie aktualisiert sich oft, und nur auf neuere Betas.
+
+Wenn du einfach eine Karte willst, die funktioniert, installiere stattdessen Catlas.

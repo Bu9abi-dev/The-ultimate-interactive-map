@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsOpacityEffect
 from . import hotkeys, i18n, importer, phone
 from . import log as applog
 from .i18n import msg, tr
-from .version import VERSION
+from .version import BETA, VERSION
 
 try:
     import segno
@@ -69,10 +69,15 @@ CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing ne
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
-LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
+# Catlas Beta is an app of its own next to Catlas. Whatever it reads or writes needs a name of its own here.
+NAME = "Catlas Beta" if BETA else "Catlas"
+FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
+SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
+LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
          "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new"}
-LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
-SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; clean_up() deletes it
+# "latest" is never a pre-release, which the beta is: one release that every beta build replaces
+LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
+SETUP = Path(tempfile.gettempdir()) / ("Catlas-Beta-Setup.exe" if BETA else "UltimateMap-Setup.exe")  # an update waits here to be run; clean_up() deletes it
 
 
 def newer(tag: str, current: str) -> bool:
@@ -213,6 +218,22 @@ def colours(view) -> int:
     return len({img.pixel(x, y) for x in range(0, img.width(), 50) for y in range(0, img.height(), 50)})
 
 
+def start_beta(settings: QSettings, catlas: QSettings):
+    """First start of Catlas Beta: copy the settings and claims of Catlas, which stay as they are. Not its backup folder,
+    or both apps would keep their claims in the same files."""
+    if settings.contains("version"):  # saved once the first start got as far as the page
+        return
+    for k in catlas.allKeys():
+        if k not in ("version", "backupDir") and not settings.contains(k):  # the language may be there: picked in the installer
+            settings.setValue(k, catlas.value(k))
+    settings.sync()  # it may start itself again as administrator now
+    mine = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    mine.mkdir(parents=True, exist_ok=True)
+    for f in mine.with_name("UltimateMap").glob("*.json"):
+        if not (mine / f.name).exists():
+            shutil.copy2(f, mine)
+
+
 def claims_dir() -> Path:
     """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
     d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
@@ -232,7 +253,7 @@ def profile_file(name: str) -> str:
 def onedrive_dir() -> str:
     """Suggested backup folder: OneDrive syncs it to the cloud, so a dead PC loses nothing."""
     od = os.environ.get("OneDrive") or os.environ.get("OneDriveConsumer")
-    return str(Path(od) / "UltimateMap") if od else ""
+    return str(Path(od) / FOLDER) if od else ""
 
 
 def map_dir(map_id: int | None = None) -> Path:
@@ -294,11 +315,31 @@ class ImportWorker(QThread):
     def run(self):
         from .importer import run_import
         try:
+            if BETA and not map_ready(self.map_id) and self.copy_map():
+                self.ok = True
+                return
             run_import(str(map_dir(self.map_id)), map_id=self.map_id, lang=self.lang, progress=lambda s, f: self.progress.emit(s, f))
             self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
             log.exception("map download failed")
             self.failed.emit(importer.error_kind(e), f"{type(e).__name__}: {e}")
+
+    def copy_map(self) -> bool:
+        """Catlas Beta: take the map that Catlas has downloaded, if there is one, instead of downloading it again."""
+        new = map_dir(self.map_id)
+        old = DATA.parent.with_name("UltimateMap") / "data" / new.relative_to(DATA)
+        if not (old / "markers.json").exists():
+            return False
+        self.progress.emit("Copying the map from Catlas", 0.1)
+        later = ("markers.json", "maps")  # markers.json says the map is complete, so it goes last; maps: the other maps
+        try:
+            shutil.copytree(old, new, ignore=lambda d, names: later if Path(d) == old else (), dirs_exist_ok=True)
+            shutil.copy2(old / "markers.json", new)
+        except OSError as e:  # shutil.Error too
+            log.warning("can't copy the map: %s", e)
+            return False
+        self.lang = QSettings("ultimap", "ultimap").value(f"dataLang/{self.map_id}", "en-us")
+        return map_ready(self.map_id)
 
 
 class UpdateWorker(QThread):
@@ -1574,10 +1615,10 @@ class HotkeyRelay(QObject):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Catlas")
+        self.setWindowTitle(NAME)
         # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
         self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
-        self.settings = QSettings("ultimap", "ultimap")
+        self.settings = QSettings(*SETTINGS)
         i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
         self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)  # Qt dialogs
         global MAP_ID
@@ -1817,7 +1858,7 @@ class MainWindow(QMainWindow):
         self.update_worker.start()
 
     def on_update(self, release, manual):
-        tag = release.get("tag_name") or ""
+        tag = (release.get("name" if BETA else "tag_name") or "").split(" ")[-1]  # "Catlas Beta 0.1.20": its tag never changes
         if newer(tag, VERSION):
             self.upd_file = setup_file(release)
             self.show_update(v=tag.lstrip("v"), mb=round(self.upd_file["size"] / 1e6) if self.upd_file else 0, state="new", pct=0)
@@ -1867,7 +1908,7 @@ class MainWindow(QMainWindow):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
         when not elevated (the game always is), unless you've hidden it."""
         notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
-        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store, "report": self.report_info(),
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store, "beta": BETA, "report": self.report_info(),
                              "updates": self.opts["updates"]})
 
     def restart_as_admin(self):
@@ -1878,7 +1919,7 @@ class MainWindow(QMainWindow):
 
     def report_info(self) -> str:
         """What "Report a problem" fills in on GitHub. The dialog shows it first, as opening the link already sends it."""
-        return f"Catlas {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
+        return f"{NAME} {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
 
     def open_link(self, name):
         if name in LINKS:  # only our fixed links, never a URL from the page
@@ -3002,12 +3043,14 @@ def selftest(w, app):
 
 def main():
     global DATA
-    settings = QSettings("ultimap", "ultimap")
+    QCoreApplication.setApplicationName(FOLDER)
+    settings = QSettings(*SETTINGS)
+    if BETA:
+        start_beta(settings, QSettings("ultimap", "ultimap"))
     draw_in_software(settings)
     if start_as_admin(settings):
         return
     app = QApplication(sys.argv)
-    app.setApplicationName("UltimateMap")
     app.setWindowIcon(QIcon(str(HERE / "web" / "icon.ico")))
     if sys.platform == "win32" and not getattr(sys, "frozen", False):  # from source the taskbar would show Python's icon
         import ctypes
