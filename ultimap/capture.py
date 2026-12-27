@@ -45,15 +45,15 @@ def list_windows() -> list[str]:
 
 def window_rect(title: str) -> tuple[int, int, int, int] | None:
     """Game client area on screen in physical pixels (x, y, w, h), or None if not found / not Windows."""
-    if sys.platform != "win32":
-        return None
+    hwnd = find_window(title) if sys.platform == "win32" else 0
+    return client_rect(hwnd) if hwnd else None
+
+
+def client_rect(hwnd: int) -> tuple[int, int, int, int]:
     import ctypes
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
-    hwnd = find_window(title)
-    if not hwnd:
-        return None
     r, pt = wintypes.RECT(), wintypes.POINT(0, 0)
     user32.GetClientRect(hwnd, ctypes.byref(r))
     user32.ClientToScreen(hwnd, ctypes.byref(pt))
@@ -81,6 +81,15 @@ def is_foreground(title: str) -> bool:
 
     hwnd = find_window(title)
     return bool(hwnd) and ctypes.windll.user32.GetForegroundWindow() == hwnd
+
+
+def covers(title: str, hwnd: int) -> bool:
+    """Is the game in front and over all of that window?"""
+    game = window_rect(title)
+    if not game or not is_foreground(title):
+        return False
+    (gx, gy, gw, gh), (x, y, w, h) = game, client_rect(hwnd)
+    return gx <= x and gy <= y and x + w <= gx + gw and y + h <= gy + gh
 
 
 def find_window(title: str) -> int:

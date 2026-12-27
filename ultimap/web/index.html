@@ -83,7 +83,7 @@
     background: var(--raised); border: 1px solid var(--line); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; transition: background .3s; }
   [data-s=tracking] > .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(26,127,81,.16); }
-  [data-s=searching] > .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+  [data-s=searching] > .dot { background: var(--amber); animation: pulse 1.2s 5; }
   [data-s=error] > .dot { background: var(--red); }
   [data-s=paused] > .dot { background: var(--blue); box-shadow: 0 0 0 4px rgba(37,99,235,.14); }
   .status { cursor: pointer; transition: border-color .15s; }
@@ -191,7 +191,7 @@
   body.store .not-store, body:not(.store) .in-store { display: none !important; }  /* Microsoft Store build: signed and updated by the Store, can't restart as administrator */
   body.picking #pickSpot { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
   .leaflet-container.overpin { cursor: pointer; }
-  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .15s linear; }
+  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
   .pwrap .cone { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px;
     border: 9px solid transparent; border-bottom: 16px solid rgba(242,196,109,.9); border-top: 0; opacity: 0; transition: opacity .3s; }
   .pwrap.dir .cone { opacity: 1; }
@@ -199,7 +199,7 @@
   @keyframes dash { to { stroke-dashoffset: -16; } }
   .player { position: relative; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff; }
   .player::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: rgba(242,196,109,.6); z-index: -1;
-    animation: ring 1.8s infinite; }  /* scale and fade only: a growing box-shadow repainted the map every frame */
+    animation: ring 1.8s 4; }  /* not for ever: while anything on the page moves, the whole window is drawn anew at the screen's rate */
   /* underground / other floor: little chip on a route stop's corner and in the nearby list (pins draw their own) */
   .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
     background: #07080C; border: 1px solid #F2C46D; color: #F2C46D; font: 700 9px/12px "Segoe UI", sans-serif; }
@@ -1301,7 +1301,7 @@ function setLang(i18n) {
   for (const el of nearEls.values()) el.remove();
   nearEls.clear(); drawNear();  // its photo and hint follow in the new language
   if (last.about) setAbout(last.about);
-  if (markers.length) { updateCount(); setSkipped([...skipped]); }
+  if (markers.length) { updateCount(); marksChanged(); }
   fillCharacters();
   if (routeItems.length) fillRouteItems();
   if (routeData) setRouteNext(routeData.next);
@@ -1394,7 +1394,8 @@ const Pins = L.Renderer.extend({
     L.Renderer.prototype._update.call(this);
     const c = this._container, size = this._bounds.getSize(), r = devicePixelRatio;
     L.DomUtil.setPosition(c, this._bounds.min);
-    c.width = size.x * r; c.height = size.y * r; c.style.width = size.x + "px"; c.style.height = size.y + "px";
+    if (c.width === Math.floor(size.x * r) && c.height === Math.floor(size.y * r)) this._ctx.clearRect(0, 0, c.width, c.height);  // a new size means new memory, tens of MB
+    else { c.width = size.x * r; c.height = size.y * r; c.style.width = size.x + "px"; c.style.height = size.y + "px"; }
     if (r !== this._dpr) { this._dpr = r; this.sprites.clear(); }
     this._draw();
   },
@@ -1488,13 +1489,14 @@ const Pins = L.Renderer.extend({
 
 function setMarkers(list, done, skips) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
-  for (const m of list) m.cat = catOf(m);
-  redrawPins(); updateCount(); setSkipped(skips);
+  for (const m of list) { m.cat = catOf(m); m.key = (m.area || "") + "|" + (m.region || ""); }
+  redrawPins(); setSkipped(skips);
 }
-function setSkipped(ids) {
-  skipped = new Set(ids); pins.redraw(); if (routeData) setRouteNext(routeData.next);
-  const n = ids.filter(id => byId.has(id) && !claimed.has(id)).length; fillGuide();
-  $("unskip").hidden = !n; $("unskip").textContent = t("skip.back", { n });
+function setSkipped(ids) { skipped = new Set(ids); marksChanged(); }
+let counting = 0;
+function marksChanged() {  // something was claimed or skipped. Counting is once per picture, however many were
+  pins.redraw(); if (routeData) setRouteNext(routeData.next);
+  if (!counting) counting = requestAnimationFrame(updateCount);
 }
 function redrawPins() {
   if (!pins) return;
@@ -1628,7 +1630,7 @@ function drawFloors() {
 function setClaimed(id, isClaimed) {
   if (isClaimed && !claimed.has(id)) claimPop(id);
   isClaimed ? claimed.add(id) : claimed.delete(id);
-  updateCount(); setSkipped([...skipped]);
+  marksChanged();
 }
 
 // just claimed: blinks twice and fades, on the map and in the next-to-you card (same timing as the in-game badge)
@@ -1692,10 +1694,12 @@ new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentE
 $("nearHide").addEventListener("click", hideNear);
 
 function updateCount() {
-  const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
+  cancelAnimationFrame(counting); counting = 0;
+  const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0), off = [...skipped].filter(id => byId.has(id) && !claimed.has(id)).length;
+  $("unskip").hidden = !off; $("unskip").textContent = t("skip.back", { n: off });
   $("claimedText").textContent = t("claimed.count", { c, n });
   $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
-  updateRegions(); fillGuide();
+  const by = regionCounts(); updateRegions(by); fillGuide(by);
 }
 
 // "area|region" -> its claimed/total, in patch order (by name until the pins carry "ord", see ensure_regions)
@@ -1703,16 +1707,17 @@ function regionCounts() {
   const by = new Map();
   for (const m of markers) {
     if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) };
-    r.n++; r.c += claimed.has(m.id); by.set(k, r);
+    let r = by.get(m.key);
+    if (!r) by.set(m.key, r = { n: 0, c: 0, left: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) });
+    r.n++; r.c += claimed.has(m.id); r.left += guideHas(m);
   }
   return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
 }
 
 // region picker: nation groups, each with the whole nation first, then its regions, with their claimed/total
 let nations = new Map(), asking = null;  // "area|*" -> its claimed/total. asking: about to mark (true) or reset (false) the picked nation
-function updateRegions() {
-  const sel = $("region"), keep = sel.value, by = regionCounts();
+function updateRegions(by) {
+  const sel = $("region"), keep = sel.value;
   if (!by.size) return;
   const groups = new Map(), opt = (region, r, k) => new Option(t("regions.option", { region, pct: Math.floor(100 * r.c / r.n), c: r.c, n: r.n }), k);
   nations = new Map();
@@ -1749,8 +1754,8 @@ function closeAsk(yes) {
 // ---------- player ----------
 // Fixes come ~10 times a second and Leaflet moves in whole pixels, so stepping to each one looked jerky. Instead the dot
 // glides to the newest fix at screen rate, and while following it stays put and the map slides under it.
-let route, target, heading = null;
-const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t: 0, frame: 0, drawn: null };
+let route, target, heading = null;  // heading: where the arrow is turning to
+const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, hd: null, t: 0, frame: 0, drawn: null, line: null };
 function setPlayer(x, y, hd, floor) {
   setDeep(floor);
   const fresh = !map.hasLayer(player);
@@ -1759,44 +1764,53 @@ function setPlayer(x, y, hd, floor) {
     if (fresh) player.addTo(map);
     if (follow && !firstFix) centerOn(ll(x, y), map.getZoom(), { animate: false });
   } else if (Math.hypot(x - cam.tx, y - cam.ty) > .6) { cam.tx = x; cam.ty = y; }  // less is matching noise: standing still stays still
-  const w = player.getElement() && player.getElement().querySelector(".pwrap");
-  if (w && hd >= 0) {  // the short way round; .pwrap's transition makes it a glide
-    heading = heading === null ? hd : heading + ((hd - heading) % 360 + 540) % 360 - 180;
-    w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
+  if (hd >= 0) {  // the short way round. Less than 2° is noise
+    const turn = heading === null ? 0 : ((hd - heading) % 360 + 540) % 360 - 180;
+    if (heading === null || Math.abs(turn) > 2) heading = heading === null ? hd : heading + turn;
+    if (cam.hd === null) cam.hd = heading;
   }
-  drawRoute(); drawRouteLine(); updateGuide();
+  updateGuide();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom + (window.PHONE ? .75 : 0), { animate: true }); }  // zoom in on you once; closer where fewer pins fit
   if (!cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }
 const layerPt = (x, y) => map.project(ll(x, y), map.getZoom()).subtract(map.getPixelOrigin());  // latLngToLayerPoint, unrounded
 function glide(now) {
-  const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt);
-  cam.t = now; cam.frame = 0;
+  const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt), go = { t: now };
+  cam.frame = 0;
   if (!map.hasLayer(player)) return;
-  if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
-  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, (size.y + nearH) / 2);
-  const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid);  // how far you are from the middle (after a zoom, a resize...): eases to 0
+  if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.t = now; cam.frame = requestAnimationFrame(glide); return; }
+  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelNow / 2, (size.y + nearH) / 2);
+  const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid), left = off.multiplyBy(Math.exp(-dt / .12));  // how far you are from the middle (after a zoom, a resize...): eases to 0
   for (const [p, v, t] of [["x", "vx", "tx"], ["y", "vy", "ty"]]) {  // critically damped spring: no overshoot, even speed
     const d = cam[p] - cam[t], q = cam[v] + w * d;
-    cam[p] = cam[t] + (d + q * dt) * k; cam[v] = (cam[v] - w * q * dt) * k;
+    go[p] = cam[t] + (d + q * dt) * k; go[v] = (cam[v] - w * q * dt) * k;
   }
-  const still = Math.hypot(cam.x - cam.tx, cam.y - cam.ty) < .03 && Math.hypot(cam.vx, cam.vy) < .1 && (!follow || Math.hypot(off.x, off.y) < .6);
+  const still = Math.hypot(go.x - cam.tx, go.y - cam.ty) < .03 && Math.hypot(go.vx, go.vy) < .1 && Math.abs(heading - cam.hd) < .5 && (!follow || Math.hypot(off.x, off.y) < .6);
+  go.hd = still ? heading : cam.hd + (heading - cam.hd) * (1 - Math.exp(-dt / .06));
+  // Drawing a step costs the graphics card the same however small it is, next to a game that needs it. So one nobody would
+  // see waits for the next: walking comes to about 25 pictures a second, not the screen's 60 to 240
+  const px = devicePixelRatio, was = layerPt(cam.x, cam.y), at = layerPt(go.x, go.y);
+  if (!still && dt < .1 && at.distanceTo(was) * px < .5 && (!follow || left.distanceTo(off) * px < .5) && Math.abs(go.hd - cam.hd) < 2) { cam.frame = requestAnimationFrame(glide); return; }
+  Object.assign(cam, go);
   player.setLatLng(ll(cam.x, cam.y));
-  const at = layerPt(cam.x, cam.y);
   L.DomUtil.setPosition(player.getElement(), at);  // setLatLng rounded it
+  if (cam.hd !== null) { const e = player.getElement().firstChild; e.style.transform = `rotate(${cam.hd}deg)`; e.classList.add("dir"); }
   if (follow) {
-    let to = mid.add(off.multiplyBy(Math.exp(-dt / .12))).subtract(at);
-    if (still) to = to.multiplyBy(devicePixelRatio).round().divideBy(devicePixelRatio);  // at rest on whole pixels: sharpest
+    let to = mid.add(left).subtract(at);
+    if (still) to = to.multiplyBy(px).round().divideBy(px);  // at rest on whole pixels: sharpest
     if (!to.equals(pane)) {
       L.DomUtil.setPosition(map._mapPane, to); map.fire("move");
       if (still || !cam.drawn || to.distanceTo(cam.drawn) > 100) { cam.drawn = to; map.fire("moveend"); }  // pins and lines have room to spare
     }
   }
+  if (!cam.line || cam.line.distanceTo(at) > 8) { cam.line = at; drawRoute(); drawRouteLine(); }  // they end under your dot, so a few px late doesn't show
   if (!still) cam.frame = requestAnimationFrame(glide);
 }
 // The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
 // the middle of the visible part. The next-to-you card covers the top of it.
 const panelW = () => window.PHONE ? 0 : document.querySelector(".panel").offsetWidth;  // on a phone the panel is next to the map, not over it
+let panelNow = 0;  // the same for glide(): asking the page itself makes it lay everything out again, in every frame
+new ResizeObserver(() => { panelNow = panelW(); }).observe(document.querySelector(".panel"));
 function centerOn(latlng, zoom, opts) {
   const off = panelW() / 2 * (rtl() ? -1 : 1);
   map.setView(map.unproject(map.project(latlng, zoom).subtract([off, nearH / 2]), zoom), zoom, opts);
@@ -1832,7 +1846,8 @@ function setNearby(list, close, old = false) {
   const first = list.length ? list[0].id : null;
   if (first !== target) { target = first; drawSpot(); drawFloors(); }
   drawRoute();
-  nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
+  const here = list.filter(n => n.d <= rad).map(n => n.id);
+  if (here.length !== nearIds.size || here.some(id => !nearIds.has(id))) { nearIds = new Set(here); pins.redraw(); }
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
   if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(onRoute() ? "nearby.route" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
@@ -2053,15 +2068,14 @@ function drawRouteLine() {  // from you (when tracked) through the stops up to t
 let guideCats = [];  // picked chips; none = everything
 const guideArea = () => { const [area, region = "*"] = $("guideArea").value.split("|"); return { area, region }; };
 const guideHas = m => (!guideCats.length || guideCats.includes(catOf(m))) && narrow(m) && !gone(m.id);
-function fillGuide() {  // the whole map, then each nation and its regions, with what's left there of the picked kinds
-  const sel = $("guideArea"), keep = sel.value || cfg.guide && (cfg.guide.area ? cfg.guide.area + "|" + cfg.guide.region : "|*"), n = new Map([["|*", 0]]);
-  for (const m of markers) {
-    const one = +guideHas(m), keys = ["|*"];
-    if (m.area) keys.push(m.area + "|*", m.area + "|" + (m.region || ""));
-    for (const k of keys) n.set(k, (n.get(k) || 0) + one);
+function fillGuide(by = regionCounts()) {  // the whole map, then each nation and its regions, with what's left there of the picked kinds
+  const sel = $("guideArea"), keep = sel.value || cfg.guide && (cfg.guide.area ? cfg.guide.area + "|" + cfg.guide.region : "|*"), n = new Map([["|*", markers.reduce((a, m) => a + guideHas(m), 0)]]);
+  for (const [k, { left }] of by) {
+    const all = k.split("|")[0] + "|*";
+    n.set(k, left); if (all !== "|*") n.set(all, (n.get(all) || 0) + left);
   }
   const groups = new Map(), opt = (name, k) => new Option(t("guide.option", { name, n: n.get(k) }), k);
-  for (const [k, { nation }] of regionCounts()) {
+  for (const [k, { nation }] of by) {
     const [area, region] = k.split("|");
     if (!area) continue;
     if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area; g.dataset.nation = nation; g.append(opt(t("guide.allOf", { name: area }), area + "|*")); groups.set(area, g); }
@@ -2082,8 +2096,9 @@ let guideKey = "";
 let guideAt = -1, guideWas = "";
 function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
+  if (!r && guideKey === "none") return;
   for (const b of document.querySelectorAll(".ghost.stop")) b.hidden = !s;
-  if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
+  if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = "none"; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
   guideAt = r.next; guideWas = what;  // paused or lost: it keeps saying the same
@@ -2145,7 +2160,7 @@ function setStatusSub() {  // while underground also which floor: imported data,
 }
 function setPreview(url) {
   last.preview = url;
-  for (const p of [$("preview"), $("bigPreview")]) {
+  for (const p of $("cap").hidden ? [$("preview")] : [$("preview"), $("bigPreview")]) {
     let img = p.querySelector("img");
     if (!img) { p.textContent = ""; img = new Image(); img.alt = ""; p.append(img); }  // the box has the label
     img.src = url;
@@ -2175,6 +2190,7 @@ function renderCap() {
 function openCap() {
   if (!$("setup").hidden) return;
   capFrom = document.activeElement; $("cap").hidden = false; renderCap(); bridge.captureInfo();
+  if (last.preview) setPreview(last.preview);
   $("capClose").focus();
 }
 function closeCap() {
@@ -2607,7 +2623,7 @@ $("regReset").addEventListener("click", () => markRegion(false));
 $("regYes").addEventListener("click", () => closeAsk(true));
 $("regNo").addEventListener("click", () => closeAsk(false));
 $("region").addEventListener("change", () => { asking = null; drawAsk(); });
-$("guideArea").addEventListener("change", fillGuide);
+$("guideArea").addEventListener("change", () => fillGuide());
 for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener("click", () => {
   const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();
 });

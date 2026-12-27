@@ -38,3 +38,16 @@ def test_starts_with_what_this_windows_offers(monkeypatch, lacks, started, held)
     starts[0].on_frame_arrived(SimpleNamespace(frame_buffer=np.zeros((1080, 1920, 4), np.uint8)), None)
     assert source.read() is not None and source.size == (1920, 1080)
     assert slept == [held]
+
+
+@pytest.mark.parametrize("ours, front, covered", [
+    ((100, 100, 1440, 900), True, True),  # one screen, the game fills it
+    ((100, 100, 1440, 900), False, False),  # alt-tabbed to the map
+    ((1920, 0, 1440, 900), True, False),  # on the second screen
+    ((1000, 100, 1440, 900), True, False),  # partly on it
+])
+def test_knows_when_the_game_covers_the_map(monkeypatch, ours, front, covered):
+    monkeypatch.setattr(capture, "window_rect", lambda title: (0, 0, 1920, 1080))
+    monkeypatch.setattr(capture, "client_rect", lambda hwnd: ours)
+    monkeypatch.setattr(capture, "is_foreground", lambda title: front)
+    assert capture.covers("Genshin Impact", 7) is covered
