@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -1612,6 +1612,11 @@ class HotkeyRelay(QObject):
         return self.keyboard.Listener(on_press=down, on_release=up)
 
 
+class PageView(QWebEngineView):
+    def event(self, e):
+        return e.type() == QEvent.ToolTip or super().event(e)  # the page draws its own hint boxes: Qt's blinked at every small move of the pointer
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1717,7 +1722,7 @@ class MainWindow(QMainWindow):
         if flag("phone", "false"):
             self.phone.start()
 
-        self.view = QWebEngineView()
+        self.view = PageView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         self.view.page().setBackgroundColor(Qt.black)
         self.bridge = Bridge(self)

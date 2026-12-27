@@ -213,5 +213,10 @@
     "en": ["A new look: one thing at a time", "The map fills the window. Five buttons on the left open one page each, and a photo card shows what's near you, with Claim and Skip. Your files, HoYoLAB and backups are under My progress."],
     "ar": ["شكل جديد: شيء واحد في كل مرة", "تملأ الخريطة النافذة، وتفتح خمسة أزرار جانبية صفحة لكل منها، وتعرض بطاقة مصوّرة ما هو قريب منك مع زرَّي التحديد والتخطّي. وتجد ملفاتك وHoYoLAB والنسخ الاحتياطي في «تقدّمي»."],
     "de": ["Neues Aussehen: eins nach dem anderen", "Die Karte füllt das Fenster. Fünf Knöpfe links öffnen je eine Seite, und eine Fotokarte zeigt, was in deiner Nähe ist, mit Abhaken und Überspringen. Dateien, HoYoLAB und Sicherungen findest du unter „Mein Fortschritt“."]
+  },
+  {
+    "en": ["Hint boxes stay still", "The small box that explains a button or names a pin no longer blinks when the pointer moves a little. Long ones now fit in a few lines."],
+    "ar": ["مربعات التلميح ثابتة", "المربع الصغير الذي يشرح زرًا أو يذكر اسم علامة لم يعد يومض عندما يتحرك المؤشر قليلًا، والنصوص الطويلة تظهر الآن في بضعة أسطر."],
+    "de": ["Hinweisfelder bleiben ruhig", "Das kleine Feld, das einen Knopf erklärt oder einen Pin benennt, blinkt nicht mehr, wenn sich der Mauszeiger ein wenig bewegt. Lange Texte passen jetzt in ein paar Zeilen."]
   }
 ]

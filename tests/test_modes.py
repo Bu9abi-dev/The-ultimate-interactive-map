@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from ultimap.app import MODES, SIZES, THEMES, MainWindow, upgrade_modes  # noqa: E402
+from ultimap.app import MODES, SIZES, THEMES, MainWindow, PageView, upgrade_modes  # noqa: E402
 
 ON = {"explore": True, "gamePhoto": True, "overlay": True, "path": True, "popout": True}
 HTML = (Path(__file__).resolve().parents[1] / "ultimap" / "web" / "index.html").read_text(encoding="utf-8")
@@ -181,3 +181,8 @@ def test_the_page_shows_the_logo_the_icons_are_made_from():
     drawing = "".join((Path(__file__).resolve().parents[1] / "tools" / "logo-small.svg").read_text().strip().split("\n")[1:-1])
     assert f'<g id="logo">{drawing}</g>' in HTML  # two copies of one drawing: change both
     assert HTML.count('<use href="#logo"/>') == 6  # the panel and the five dialogs
+
+
+def test_the_page_draws_the_hint_boxes_not_qt():
+    assert PageView.event(None, QEvent(QEvent.ToolTip)) is True  # Qt's blinked at every small move of the pointer
+    assert 'id="hintbox"' in HTML
