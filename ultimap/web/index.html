@@ -1789,8 +1789,13 @@ function glide(now) {
   go.hd = still ? heading : cam.hd + (heading - cam.hd) * (1 - Math.exp(-dt / .06));
   // Drawing a step costs the graphics card the same however small it is, next to a game that needs it. So one nobody would
   // see waits for the next: walking comes to about 25 pictures a second, not the screen's 60 to 240
-  const px = devicePixelRatio, was = layerPt(cam.x, cam.y), at = layerPt(go.x, go.y);
-  if (!still && dt < .1 && at.distanceTo(was) * px < .5 && (!follow || left.distanceTo(off) * px < .5) && Math.abs(go.hd - cam.hd) < 2) { cam.frame = requestAnimationFrame(glide); return; }
+  const px = devicePixelRatio, at = layerPt(go.x, go.y);
+  const seen = Math.max(at.distanceTo(layerPt(cam.x, cam.y)) * px / .5, follow ? left.distanceTo(off) * px / .5 : 0, Math.abs(go.hd - cam.hd) / 2);  // 1: enough to draw it
+  const next = passed => {  // sleep until it is: asking for every picture makes the page work through each one
+    const wait = 1000 * (Math.min(.1, dt / seen) - passed) - 8;
+    cam.frame = wait > 0 ? setTimeout(() => { cam.frame = requestAnimationFrame(glide); }, wait) : requestAnimationFrame(glide);
+  };
+  if (!still && dt < .1 && seen < 1) return next(dt);
   Object.assign(cam, go);
   player.setLatLng(ll(cam.x, cam.y));
   L.DomUtil.setPosition(player.getElement(), at);  // setLatLng rounded it
@@ -1804,7 +1809,7 @@ function glide(now) {
     }
   }
   if (!cam.line || cam.line.distanceTo(at) > 8) { cam.line = at; drawRoute(); drawRouteLine(); }  // they end under your dot, so a few px late doesn't show
-  if (!still) cam.frame = requestAnimationFrame(glide);
+  if (!still) next(0);
 }
 // The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
 // the middle of the visible part. The next-to-you card covers the top of it.
@@ -1832,12 +1837,14 @@ let nearKey = "";
 let stale = false;  // paused or lost: you may be elsewhere by now
 function setNearby(list, close, old = false) {
   last.nearby = [list, close, old];
-  if (old !== stale) { stale = old; updateGuide(); }
-  // paused or lost: the list and the card stay, grayed out, until you're found. Emptying them whenever you opened a menu made it all jump
-  const box = $("nearBox"), label = box.querySelector(".label");
-  box.classList.toggle("old", old); box.inert = old;
-  label.dataset.i18n = old ? "nearby.stale" : "nearby.label"; label.textContent = t(label.dataset.i18n);
-  $("near").classList.toggle("old", old);
+  if (old !== stale) {
+    stale = old; updateGuide();
+    // paused or lost: the list and the card stay, grayed out, until you're found. Emptying them whenever you opened a menu made it all jump
+    const box = $("nearBox"), label = box.querySelector(".label");
+    box.classList.toggle("old", old); box.inert = old;
+    label.dataset.i18n = old ? "nearby.stale" : "nearby.label"; label.textContent = t(label.dataset.i18n);
+    $("near").classList.toggle("old", old);
+  }
   if (old) return;
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
   const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, onRoute(), list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
