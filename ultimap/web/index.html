@@ -558,6 +558,8 @@
   body.guiding:not(.isnear) .toast { top: auto; bottom: 88px; }  /* the directions have its place */
   #guideArea { height: 44px; margin-bottom: 8px; }
   [aria-busy] { opacity: .6; pointer-events: none; }
+  .hintbox { position: absolute; z-index: 1500; top: 0; left: 0; width: max-content; max-width: 280px; padding: 6px 10px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere;
+    background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); pointer-events: none; }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70%, 100% { transform: scale(2.4); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -859,6 +861,7 @@
   <ol id="guideSteps" hidden></ol>
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="hintbox" id="hintbox" dir="auto" aria-hidden="true" hidden></div>
 
 <section class="near" id="near" aria-label="Next to you" data-i18n-aria="near.label" hidden>
   <p class="ask" id="nearAsk" role="status" data-i18n="near.two" hidden>Two things here. Claim the one you picked up, or ignore this and both stay unclaimed.</p>
@@ -1242,7 +1245,7 @@
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <script>
 // Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
-let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, follow = true, firstFix = true, tracking = false;
+let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, overPin, follow = true, firstFix = true, tracking = false;
 let markers = [], byId = new Map(), claimed = new Set(), skipped = new Set(), nearIds = new Set();
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
@@ -1340,8 +1343,7 @@ function init(c) {
   Object.assign(map.createPane("pins").style, { zIndex: 590, pointerEvents: "none" });  // under the player and route stops
   pins = new Pins().addTo(map);
   map.on("mousemove", e => {
-    const m = pins.at(e.layerPoint), el = map.getContainer();
-    el.classList.toggle("overpin", !!m); el.title = m ? m.type : "";
+    overPin = pins.at(e.layerPoint); map.getContainer().classList.toggle("overpin", !!overPin);
   });
   map.on("click", e => { const m = !picking && pins.at(e.layerPoint, matchMedia("(pointer: coarse)").matches ? 24 : 0); if (m) openPin(m); });
   const wheel = map.scrollWheelZoom, zoomBy = wheel._performZoom;  // following: zoom around you, not the mouse
@@ -2679,6 +2681,26 @@ $("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; brid
 
 for (const el of document.querySelectorAll("[data-lang]")) el.addEventListener("change", e => bridge.setLang(e.target.value));
 $("ltr").addEventListener("change", e => bridge.setLang(I18N.lang + (e.target.checked ? "-ltr" : "")));
+
+// ---------- hint boxes: the title of what the pointer rests on ----------
+// Drawn here: Qt's own (switched off in app.py) went away and came back with every small move of the pointer
+let hintOn = null, hintText = "", hintWait = 0, pressed = false;
+function endHint() { clearTimeout(hintWait); $("hintbox").hidden = true; }
+if (!window.PHONE) {
+  addEventListener("mousemove", e => {
+    const el = e.target.closest?.("[title], .leaflet-popup, #map"), on = el?.id === "map" ? overPin : el, text = (on === overPin ? on?.type : on?.title) || "";
+    if (on !== hintOn || text !== hintText) { hintOn = on; hintText = text; pressed = false; endHint(); }
+    if (!text || pressed || !$("hintbox").hidden) return;  // once it shows, it stays where it is
+    clearTimeout(hintWait);
+    hintWait = setTimeout(() => {
+      const h = $("hintbox"); h.textContent = text; h.hidden = false;
+      const x = Math.max(8, Math.min(e.clientX + 2, innerWidth - h.offsetWidth - 8)), under = e.clientY + 20;
+      h.style.transform = `translate(${x}px, ${under + h.offsetHeight + 8 > innerHeight ? e.clientY - h.offsetHeight - 8 : under}px)`;
+    }, 500);
+  });
+  for (const type of ["mousedown", "wheel", "keydown"]) addEventListener(type, () => { pressed = true; endHint(); }, { capture: true, passive: true });
+  document.addEventListener("mouseleave", () => { hintOn = null; hintText = ""; endHint(); });
+}
 
 applyI18n();
 new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
