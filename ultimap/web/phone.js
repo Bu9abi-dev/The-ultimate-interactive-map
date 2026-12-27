@@ -34,6 +34,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
 {
   const $ = id => document.getElementById(id), status = $("status"), more = $("capOpen"), panel = document.querySelector(".panel"), body = document.body;
   const icon = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  panel.prepend(status, $("nearBox"));  // on the PC they lie on the map
   more.innerHTML = icon("M6 9l6 6 6-6");
   more.removeAttribute("aria-haspopup"); more.setAttribute("aria-expanded", "true");
   more.dataset.i18nAria = more.dataset.i18nTitle = "phone.panel";
