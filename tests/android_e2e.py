@@ -114,7 +114,7 @@ def fixes() -> int:
 def ended() -> list[str]:
     """What Android's log says about a process of ours that crashed, hung or was ended, if one did."""
     ours = re.escape(PKG)
-    marks = rf"ANR in {ours}|Killing \d+:{ours}|Process {ours}\b.*has died|Fatal signal|FATAL EXCEPTION|>>> {ours}|Force stopping {ours}"
+    marks = rf"ANR in {ours}|Killing \d+:{ours}|Process {ours}\b.*has died|Process: {ours}, PID|>>> {ours} <<<"
     return [line[-230:] for line in adb("logcat", "-d", "-b", "main,system,crash").splitlines() if re.search(marks, line)][:24]
 
 
