@@ -118,6 +118,12 @@ def ended() -> list[str]:
     return [line[-230:] for line in adb("logcat", "-d", "-b", "main,system,crash").splitlines() if re.search(marks, line)][:24]
 
 
+def overlay() -> tuple | None:
+    """Where the emulator draws its second screen on the main one: x, y, width, height."""
+    found = re.search(r"Overlay #\d+[^}\n]*\}:.*?mAttrs=\{\((-?\d+),(-?\d+)\)\((\d+)x(\d+)\)", shell("dumpsys window windows"), re.S)
+    return tuple(map(int, found.groups())) if found else None
+
+
 def tap_text(*labels) -> bool:
     """Presses a button of another app's screen, by what it says: Android's own question about the screen."""
     shell("uiautomator dump /sdcard/ui.xml")
@@ -205,11 +211,11 @@ check("Android's screen capture starts", capture, capture[-1][-40:] if capture e
 check("its service is running, with a notification", "TrackService" in shell(f"dumpsys activity services {PKG}"))
 shell("input keyevent KEYCODE_HOME")
 time.sleep(3)
-floating = ev("document.body.classList.contains('pip')")
+floats = lambda: ev("document.body.classList.contains('pip')")
 if lite:
-    check("Lite: leaving does not make a floating window", not floating)
-else:
-    check("Full: leaving makes the page a floating window", floating, str(logcat("shown")[-2:]))
+    check("Lite: leaving does not make a floating window", not floats())
+else:  # a busy emulator once took 5 s over it
+    check("Full: leaving makes the page a floating window", wait("the floating window", floats, 20), str(logcat("shown")[-2:]))
 shell(f"am start -n {GAME}")
 check("the tracker finds you on the captured screen", wait("a fix", fixes, 120), str(ev("JSON.stringify(last.status)")))
 time.sleep(4)
@@ -266,8 +272,16 @@ shell("settings put global overlay_display_devices 1240x1080/320")
 time.sleep(4)
 # The emulator shows its second screen as a window at half size in the main screen's top left corner, over the game's
 # minimap: dragged to the bottom right, where a second screen never is anyway
-shell(f"input swipe 300 300 {W - 300} {H - 180} 800")
-time.sleep(1)
+for _ in range(3):  # once the window stayed where it was, and the tracker saw no minimap
+    at = overlay()
+    x, y, w, h = at or (0, 0, 600, 600)
+    if x > W // 3:
+        break
+    shell(f"input swipe {x + w // 2} {y + h // 2} {W - 300} {H - 180} 800")
+    time.sleep(1.5)
+    if not at:  # this Android doesn't say where it is: one try, as before
+        break
+say("the emulator's window for its second screen:", overlay())
 call("setOption", "twoScreens", "true")
 moved = wait("the move", lambda: [line for line in logcat("shown beside on screen") if not line.rstrip().endswith("screen 0")], 20)
 check("Catlas moves to the second screen", moved, str(logcat("shown|other screen")[-3:]))
