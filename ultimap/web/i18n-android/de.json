@@ -66,5 +66,6 @@
   "android.gaveUp": "Gestoppt: Das Spiel war 15 Minuten nicht auf dem Bildschirm",
   "android.notSaved": "{name} konnte nicht gespeichert werden",
   "android.overlayAsk": "Die Anzeige erscheint über dem Spiel. Dafür muss Android Catlas erlauben, über anderen Apps eingeblendet zu werden. Die nächste Seite gehört zu Android: Schalte Catlas dort ein und komm dann zurück.",
-  "android.overlayYes": "Diese Seite öffnen"
+  "android.overlayYes": "Diese Seite öffnen",
+  "android.reading": "Folgt der Minikarte des Spiels. Catlas sieht sich nur die Ecke oben links auf dem Bildschirm an."
 }

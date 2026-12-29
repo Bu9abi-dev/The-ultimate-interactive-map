@@ -228,7 +228,9 @@ class Droid(MainWindow):
     def on_shown(self, how: str):
         """"full": our page covers the game's screen. "beside": both can be seen, as the page floats over the game or
         is on the other screen. "gone": the page can't be seen."""
-        self.shown, self.covers = how != "gone", how == "full"
+        self.shown, covered, self.covers = how != "gone", self.covers, how == "full"
+        if self.covers != covered and self.pos:
+            self.update_nearby()  # the badge: over the game, never over our own page
         if self.shown:
             for code in self.queue + list(self.held.values()):
                 self.host.js(code)
@@ -341,8 +343,8 @@ class Droid(MainWindow):
         if self.host.capturing():  # another map of the same game: the capture went on, see switch_map
             return self.on_screen(True)
         self.set_state("searching", msg("android.asking"))
-        self.host.askScreen(any(self.shows(k) for k in MODES["custom"]),
-                            tr("android.overlayAsk"), tr("android.overlayYes"), tr("update.cancel"))
+        self.host.askScreen(any(self.shows(k) for k in MODES["custom"]), tr("android.overlayAsk"), tr("android.overlayYes"),
+                            tr("update.cancel"), tr("android.reading"), tr("track.halt"))  # the last two: on Android's notification
 
     def on_screen(self, ok: bool):
         if not ok:
@@ -493,6 +495,7 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
     threading.excepthook = lambda a: log.critical("uncaught exception in %s", a.thread, exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
     app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, Nothing, Nothing, View
+    app.is_foreground = lambda title: not WINDOW.covers  # "the game is in front": our page isn't over its screen
     if lite:  # lighter: half as many pictures a second, no full-size map art, and the map doesn't float unless you switch it on
         TrackWorker.PERIOD = 0.2
         app.HdArt.load = lambda self, map_id: None

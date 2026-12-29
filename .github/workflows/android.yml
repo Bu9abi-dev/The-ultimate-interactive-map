@@ -1,0 +1,130 @@
+name: Build Android app
+
+# Catlas for Android, Full and Lite: the PC app's own Python code and page in an APK (android/, ultimap/droid.py).
+# Beta only: a push to beta replaces the one pre-release catlas-android-beta. No copy of Catlas on a PC looks there
+# (build.yml), and nothing here touches a PC release.
+# Don't rename this file: the APK's version is this workflow's run number, and Android refuses to install a lower one.
+
+on:
+  push:
+    branches: [beta, claude/project-thread-wjmu0a]
+  pull_request:
+    paths: ["android/**", "ultimap/droid.py", "tests/android_e2e.py", "tests/droid_session.py", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref == 'refs/heads/beta' && github.ref || github.run_id }}
+  queue: max
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+      CATLAS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'catlas-test' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"  # the Python inside the APK: Chaquopy also builds with it
+      - name: Test the Android side without Android
+        run: |
+          pip install numpy==1.26.2 opencv-python-headless==4.5.4.60 pytest==9.2.0 websocket-client==1.9.2
+          python -m pytest -q tests/test_droid.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Stamp version
+        run: printf 'VERSION = "%s"\nBETA = False\n' "$VERSION" > ultimap/version.py
+      # The key every build is signed with, or Android refuses to update an installed copy. Without the secret: the test
+      # key in the repo, which anyone can sign with.
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/catlas.keystore"
+            echo "CATLAS_KEYSTORE=$RUNNER_TEMP/catlas.keystore" >> "$GITHUB_ENV"
+          else
+            echo "CATLAS_KEYSTORE=$GITHUB_WORKSPACE/android/test.keystore" >> "$GITHUB_ENV"
+            echo "TEST_KEY=1" >> "$GITHUB_ENV"
+          fi
+      - name: Build for the emulator
+        working-directory: android
+        run: gradle --no-daemon assembleFullDebug assembleLiteDebug -PcatlasVersion=$VERSION -Pabis=x86_64
+      - name: Build the APKs
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleFullRelease assembleLiteRelease -PcatlasVersion=$VERSION
+          mkdir -p ../out
+          cp app/build/outputs/apk/full/release/app-full-release.apk ../out/Catlas-Android-Beta.apk
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk ../out/Catlas-Android-Lite-Beta.apk
+          ls -la ../out
+      - name: Let the emulator use the machine's own processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # A made-up map and pictures in the place of the game: tests/android_e2e.py says what it looks at
+      - name: Try both on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            python tests/android_e2e.py android/app/build/outputs/apk/full/debug/app-full-debug.apk full shots
+            python tests/android_e2e.py android/app/build/outputs/apk/lite/debug/app-lite-debug.apk lite shots
+      - name: Screenshots, as text in this log
+        if: always()
+        run: for f in shots/*.jpg; do [ -f "$f" ] && echo "SHOT $(basename "$f") $(base64 -w0 "$f")"; done; true
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          {
+            echo '> [!WARNING]'
+            echo '> **Catlas for Android is very experimental.** It has been tried on very few devices. Expect bugs, and now and then a version that does not work at all.'
+            echo
+            echo '**Install:** download one APK on your Android device and open it. Android asks once whether your browser may install apps.'
+            echo
+            echo '- `Catlas-Android-Beta.apk`: like Catlas on the PC. While you play, the map floats over the game, or sits on the second screen of a device that has two.'
+            echo '- `Catlas-Android-Lite-Beta.apk`: for weaker devices. Lighter tracking, which you can also switch off.'
+            echo '- For 64-bit ARM devices with Android 8 or newer, as the game itself needs. Both can be installed side by side.'
+            echo '- The first start downloads the map (a few minutes). Uninstalling the app deletes what you claimed in it: save a copy first, under More.'
+            if [ -n "$TEST_KEY" ]; then echo '- This build is signed with a test key. A later build with the final key will not install over it: save a copy of your claims, uninstall, then install the new one.'; fi
+            echo
+            echo 'Check the download first:'
+            echo
+            echo '| File | SHA256 | |'
+            echo '|---|---|---|'
+            while read -r sum name; do echo "| \`$name\` | \`$sum\` | [VirusTotal](https://www.virustotal.com/gui/file/$sum) |"; done < SHA256SUMS.txt
+            echo
+            echo 'The VirusTotal links open the report for that exact file once anyone has uploaded it there; if it says "not found", upload the file yourself to scan it.'
+            echo
+            echo "What the app touches (the screen, only while you track; no game memory, no input sent; network only to HoYoLAB and GitHub): see the [README](https://github.com/$GITHUB_REPOSITORY/tree/beta#catlas-for-android-beta)."
+          } > ../body.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Catlas-Android
+          path: out/*
+      # One release that every build replaces, like the PC's beta: the link never changes
+      - name: Beta release
+        if: github.ref == 'refs/heads/beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view catlas-android-beta > /dev/null 2>&1; then gh release delete catlas-android-beta --cleanup-tag --yes; fi
+          gh release create catlas-android-beta out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Catlas Android Beta $VERSION" --notes-file body.md

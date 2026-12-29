@@ -66,5 +66,6 @@
   "android.gaveUp": "توقف: لم تكن اللعبة على الشاشة منذ 15 دقيقة",
   "android.notSaved": "تعذّر حفظ {name}",
   "android.overlayAsk": "تظهر الشارة فوق اللعبة. لذلك يجب أن يسمح Android لتطبيق Catlas بالظهور فوق التطبيقات الأخرى. الصفحة التالية من Android نفسه: فعّل Catlas فيها ثم ارجع.",
-  "android.overlayYes": "فتح تلك الصفحة"
+  "android.overlayYes": "فتح تلك الصفحة",
+  "android.reading": "يتابع الخريطة المصغّرة في اللعبة. ينظر Catlas فقط إلى الزاوية العلوية اليسرى من الشاشة."
 }

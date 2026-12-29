@@ -66,5 +66,6 @@
   "android.gaveUp": "Stopped: the game wasn't on the screen for 15 minutes",
   "android.notSaved": "Couldn't save {name}",
   "android.overlayAsk": "The badge shows over the game. For that, Android has to allow Catlas to display over other apps. The next page is Android's own: switch Catlas on there, then come back.",
-  "android.overlayYes": "Open that page"
+  "android.overlayYes": "Open that page",
+  "android.reading": "Following the game's minimap. Catlas looks only at the top left corner of the screen."
 }
