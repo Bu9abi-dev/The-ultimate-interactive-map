@@ -4,7 +4,7 @@ Pure functions, no Qt: the app calls region_route() with the pins you still need
 """
 from __future__ import annotations
 
-from math import hypot
+from math import hypot, inf
 
 import numpy as np
 
@@ -17,27 +17,58 @@ def _d(a, b) -> float:
     return hypot(a["x"] - b["x"], a["y"] - b["y"]) + TELEPORT * (a.get("floor", 0) != b.get("floor", 0))
 
 
-def door(here: dict, to: dict, doors: list[dict]) -> dict | None:
-    """The cave mouth or passage to take first when `to` is on another floor than you ("floor", 0: the surface). doors:
-    see importer.doors. None on the same floor, or when no way in is known."""
-    a, b = here.get("floor", 0), to.get("floor", 0)
+SEA = {78}  # floors that are open water: you dive in anywhere, so they need no door (the Great Fontaine Lake)
+
+
+def through(here: dict, to: dict, doors: list[dict]) -> list[dict] | None:
+    """The cave mouths and passages between you and `to`, in order ("floor", 0: the surface). doors: see importer.doors.
+    [] on the same floor, None when no way is known: then only a teleport gets you there."""
+    a, b = (0 if p.get("floor", 0) in SEA else p.get("floor", 0) for p in (here, to))
     if a == b:
-        return None
+        return []
     group = {d["floor"]: d["group"] for d in doors}
-    if a and b and group.get(a, a) == group.get(b, b):  # up or down inside one cave
-        tiers = [d for d in doors if d["floor"] in (a, b) and not d["out"]], [d for d in doors if d["floor"] == b]
-    else:  # out of the cave you're in first, else into the pin's; a deep floor's mouth is on a floor above it
-        f = a or b
-        tiers = ([d for d in doors if d["floor"] == f and d["out"]], [d for d in doors if d["group"] == group.get(f) and d["out"]],
-                 [d for d in doors if d["floor"] == f])
-    ways = next(filter(None, tiers), None)
-    return ways and min(ways, key=lambda d: hypot(d["x"] - here["x"], d["y"] - here["y"]) + hypot(d["x"] - to["x"], d["y"] - to["y"]))
+    ga, gb = group.get(a, a), group.get(b, b)
+
+    def pick(*tiers):
+        ways = next(filter(None, tiers), None)
+        return ways and min(ways, key=lambda d: hypot(d["x"] - here["x"], d["y"] - here["y"]) + hypot(d["x"] - to["x"], d["y"] - to["y"]))
+    own = lambda f, out: [d for d in doors if d["floor"] == f and d["out"] == out]
+    mouths = lambda f, g: (own(f, True), [d for d in doors if d["group"] == g and d["out"]])  # a deep floor's mouth is on a floor above it
+    inside = lambda f, g: ([d for d in doors if d["floor"] == f and d.get("on")], [d for d in doors if d["group"] == g and d.get("on")])
+    apart = lambda f: any(d.get("apart") for d in own(f, False))
+    if a and b and ga == gb and not apart(a) and not apart(b):  # up or down inside one cave
+        d = pick([d for d in doors if d["floor"] in (a, b) and not d["out"]], own(b, False))
+        return d and [d]
+    if a and not any(d.get("on") == a and d["group"] == gb for d in doors):  # out of the cave you're in first
+        d = pick(*mouths(a, ga), *inside(a, ga), own(a, False))
+        rest = d and through({"x": d["x"], "y": d["y"], "floor": d.get("on") or 0}, to, doors)
+        return rest if rest is None else [d, *rest]
+    d = pick(*mouths(b, gb)) if not a else None  # then into the pin's
+    if d:
+        return [d, *(through({"x": d["x"], "y": d["y"], "floor": d["floor"]}, to, doors) or [])]
+    d = pick(*inside(b, gb), own(b, False))  # its way in is inside another cave: first get there
+    first = d and through(here, {"x": d["x"], "y": d["y"], "floor": d.get("on") or 0}, doors)
+    return first if first is None else [*first, d, *(through({"x": d["x"], "y": d["y"], "floor": d["floor"]}, to, doors) or [])]
+
+
+def door(here: dict, to: dict, doors: list[dict]) -> dict | None:
+    """The door to take first when `to` is on another floor than you. None on the same floor, or when no way in is known.
+    "leave": you're behind it, on a floor drawn elsewhere on the map, so its place there says nothing about where you are."""
+    d = next(iter(through(here, to, doors) or []), None)
+    return {**d, "leave": True} if d and d.get("apart") and d["floor"] == here.get("floor") else d
 
 
 def walk_to(here: dict, to: dict, doors: list[dict] = ()) -> float:
-    """Like _d, but by way of the door between the two."""
-    d = door(here, to, doors) if doors else None
-    return _d(here, to) if not d else TELEPORT + hypot(d["x"] - here["x"], d["y"] - here["y"]) + hypot(d["x"] - to["x"], d["y"] - to["y"])
+    """Like _d, but by way of the doors between the two. Infinite when there's no known way on foot."""
+    ways = through(here, to, doors) if doors else []
+    if not ways:
+        return _d(here, to) if ways is not None else inf
+    path = [here, *ways, to]
+    if ways[-1].get("apart") and ways[-1]["floor"] == to.get("floor"):  # drawn elsewhere on the map: how far it is behind the door isn't known
+        path.pop()
+    if ways[0].get("apart") and ways[0]["floor"] == here.get("floor"):
+        path.pop(0)
+    return TELEPORT + sum(hypot(p["x"] - q["x"], p["y"] - q["y"]) for p, q in zip(path, path[1:]))
 
 
 def path_length(points: list[dict], start: dict | None = None) -> float:
@@ -99,9 +130,11 @@ def region_route(left: list[dict], waypoints: list[dict], start: dict | None = N
     if not waypoints:
         return shorter(left, start or left[0])
     xy = lambda ps: np.array([(p["x"], p["y"]) for p in ps], np.float64)
-    at, ways = xy(left), xy(waypoints)
+    behind = {d["floor"]: {"x": d["x"], "y": d["y"], "floor": d["on"]} for d in doors if d.get("apart")}
+    placed = [behind.get(p.get("floor"), p) for p in left]  # drawn elsewhere on the map: for planning they're at their door
+    at, ways = xy(placed), xy(waypoints)
     level = lambda ps: np.array([p.get("floor", 0) for p in ps])
-    on, floors = level(left), level(waypoints)
+    on, floors = level(placed), level(waypoints)
     deep = np.array([bool(w.get("ug")) for w in waypoints])  # an underground waypoint is no way to a pin on the surface
     pins, hop = [], np.empty(len(left))  # hop: what teleporting to a pin costs
     for i, p in enumerate(left):
@@ -112,6 +145,8 @@ def region_route(left: list[dict], waypoints: list[dict], start: dict | None = N
             near = np.argsort(d + TELEPORT * (floors != on[i]))[:12]  # shortcut: only the 12 nearest are measured by their door
             d[:] = np.inf
             d[near] = [walk_to(waypoints[k], p, doors) for k in near]
+            if np.isinf(d).all():  # no waypoint has a known way to it: the closest, as the crow flies
+                d[near] = [_d(waypoints[k], p) for k in near]
         pins.append({**p, "way": waypoints[int(d.argmin())]})
         hop[i] = TELEPORT + d.min()
     # Join pins into walks, the biggest saving over teleporting first (Clarke-Wright). -1 is you: only ever a beginning
@@ -162,3 +197,30 @@ def next_stop(stops: list[dict], left, at: dict | None = None, now: int = 0, doo
         return i, now < i and bool(i and stops[i - 1].get("waypoint"))
     # already walking there: only change our mind when it's clearly worse, not on every step across the line
     return i, walk_to(at, stops[i], doors) - walk_to(way, stops[i], doors) > TELEPORT * (2 if now == i else 1)
+
+
+def detour(stops: list[dict], i: int, left, at: dict, doors: list[dict] = ()) -> list[dict] | None:
+    """The route with what's around you first, when stop i is far (a teleport's worth or more) and something later on it is
+    less than half as far. Coming back for that would cost a teleport of its own. None: go on as planned."""
+    if i >= len(stops):
+        return None
+    way = stops[i].get("way")
+    cost = min(walk_to(at, stops[i], doors), TELEPORT + walk_to(way, stops[i], doors) if way else inf)
+    reach = min(TELEPORT, cost / 2) if cost >= TELEPORT else 0
+    near = [(d, k) for k, s in enumerate(stops) if k != i and not s.get("waypoint") and s.get("floor", 0) == at.get("floor", 0)
+            and abs(s["x"] - at["x"]) < reach and (d := hypot(s["x"] - at["x"], s["y"] - at["y"])) < reach and left(s)]
+    if not near:
+        return None
+    a = b = min(near)[1]
+    first = stops[a]
+    while a and not stops[a - 1].get("waypoint"):  # the whole walk it's in
+        a -= 1
+    while b < len(stops) and not stops[b].get("waypoint"):
+        b += 1
+    walk = [s for s in stops[a:b] if left(s) and s is not first]
+    a -= a > 0  # with its teleport: you're there already
+    gone = {id(s) for s in (first, *walk)}
+    rest = [s for s in stops[:a] + stops[a:b] + stops[b:] if id(s) not in gone and not (s.get("waypoint") and s is stops[a])]
+    i = next((k for k, s in enumerate(rest) if not s.get("waypoint") and left(s)), len(rest))
+    i -= bool(i and rest[i - 1].get("waypoint"))
+    return [*rest[:i], first, *(shorter(walk, first) if walk else []), *rest[i:]]
