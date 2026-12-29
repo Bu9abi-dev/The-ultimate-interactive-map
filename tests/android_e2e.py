@@ -111,6 +111,13 @@ def fixes() -> int:
     return len(re.findall(r"'fixes': [1-9]", adb("logcat", "-d", "-s", "python.stderr:V")))
 
 
+def ended() -> list[str]:
+    """What Android's log says about a process of ours that crashed, hung or was ended, if one did."""
+    ours = re.escape(PKG)
+    marks = rf"ANR in {ours}|Killing \d+:{ours}|Process {ours}\b.*has died|Fatal signal|FATAL EXCEPTION|>>> {ours}|Force stopping {ours}"
+    return [line[-230:] for line in adb("logcat", "-d", "-b", "main,system,crash").splitlines() if re.search(marks, line)][:24]
+
+
 def tap_text(*labels) -> bool:
     """Presses a button of another app's screen, by what it says: Android's own question about the screen."""
     shell("uiautomator dump /sdcard/ui.xml")
@@ -152,7 +159,7 @@ for i in range(90):  # east up to the chest, 3 map px a picture, and half a minu
 with tarfile.open(work / "files.tar", "w") as tar:
     tar.add(work / "files", "files")
 
-shell("settings put global overlay_display_devices null; wm user-rotation free; settings put global hide_error_dialogs 1")  # as a fresh device
+shell("settings put global overlay_display_devices null; wm user-rotation free; settings delete global hide_error_dialogs")  # as a fresh device
 say(adb("install", "-r", *([] if lite else ["-g"]), apk, timeout=300).strip())  # -g: yes to notifications ahead. Lite is asked
 for op in ("PROJECT_MEDIA", "SYSTEM_ALERT_WINDOW"):  # Android's two other questions, answered ahead: nobody is there to press yes
     shell(f"appops set {PKG} {op} allow")
@@ -280,6 +287,10 @@ time.sleep(3)
 call("stop")
 time.sleep(3)
 check("Stop ends the screen capture", "TrackService" not in shell(f"dumpsys activity services {PKG}"))
+check("the app ran through all of it in one piece", shell(f"pidof {PKG}").strip() == pid and not ended(), f"process {pid}, now {shell(f'pidof {PKG}').strip()}")
+if (why := ended()):
+    say("Android's log on that:", *why, sep="\n")
+    say(shell("dumpsys activity lastanr | head -70"))
 say("the app's own log:")
 say(shell(f"run-as {PKG} sh -c 'tail -n 25 files/catlas/logs/*.log'"))
 say("from Android's log:")
