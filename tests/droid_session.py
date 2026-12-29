@@ -260,5 +260,5 @@ wait("the answer", lambda: len(host.js_calls) > n)
 out["off"] = [host.screen, win().tracker is None, win().opts["track"]]
 out["settings"] = sorted(json.loads((home / "catlas" / "settings-ultimap-ultimap.json").read_text())["spot"].split())
 out["problems"] = problems
-print("RESULT " + json.dumps(out))
+print("RESULT " + json.dumps(out), flush=True)  # os._exit() below writes nothing out by itself
 os._exit(0)
