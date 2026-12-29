@@ -223,5 +223,10 @@
     "en": ["Much lighter on your PC", "The map only draws when something changes, and rests while the game covers it. Finding your place takes half the work, and the app is ready a second or two sooner."],
     "ar": ["أخف بكثير على جهازك", "لا تُرسم الخريطة إلا عند تغيّر شيء ما، وتتوقف عن الرسم حين تغطيها اللعبة. ويحتاج تحديد موقعك إلى نصف الجهد، ويصبح التطبيق جاهزًا أبكر بثانية أو ثانيتين."],
     "de": ["Viel leichter für deinen PC", "Die Karte zeichnet nur, wenn sich etwas ändert, und ruht, solange das Spiel sie verdeckt. Deinen Ort zu finden kostet halb so viel Arbeit, und die App ist ein bis zwei Sekunden früher bereit."]
+  },
+  {
+    "en": ["Routes find the real way in", "For places behind a mirror the route now sends you to the waypoint inside the palace, then to the mirror, with its name and photo. It also gets what's next to you before going far away."],
+    "ar": ["المسارات تعرف المدخل الحقيقي", "للأماكن التي خلف مرآة، يرسلك المسار الآن إلى نقطة الانتقال داخل القصر ثم إلى المرآة، مع اسمها وصورتها. كما يبدأ بما هو بجانبك قبل الذهاب بعيدًا."],
+    "de": ["Routen kennen den echten Eingang", "Zu Orten hinter einem Spiegel führt dich die Route jetzt erst zum Wegpunkt im Palast und dann zum Spiegel, mit Name und Foto. Und sie holt zuerst, was neben dir liegt, bevor es weit weg geht."]
   }
 ]

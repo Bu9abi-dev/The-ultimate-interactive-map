@@ -249,6 +249,32 @@ def test_doors_are_the_ways_underground(monkeypatch, tmp_path):
     assert [(d["floor"], d["group"], d["out"]) for d in importer.doors(str(tmp_path))] == [(1, 9, True), (2, 9, False)]
 
 
+def test_a_cave_without_a_mouth_is_entered_where_its_passage_stands(monkeypatch, tmp_path):
+    import json
+    import cv2
+    from ultimap import importer
+    x, y = importer.to_map_px(INFO, 0, 0)
+    pts = [{"id": i, "label_id": lid, "x_pos": 0, "y_pos": 0, "point_group": {"group_id": g, "floor_id": f}} for i, lid, g, f in ((11, 410, 9, 1), (12, 490, 9, 2), (13, 490, 8, 3))]
+    asked = []
+    monkeypatch.setattr(importer, "api", lambda path, **q: asked.append(path) or {"info": {"detail_v2": INFO}} if "info" in path else {"point_list": pts})
+    floor = lambda i, dy=0: {"id": i, "img": f"{i}.png", "x0": x - 50, "y0": y - 50 + dy, "x1": x + 50, "y1": y + 50 + dy}
+    (tmp_path / "floors.json").write_text(json.dumps([floor(3, -400), floor(6), floor(7), {"id": 1, "x0": None}]))
+    art = np.zeros((100, 100, 4), np.uint8)
+    cv2.imwrite(str(tmp_path / "6.png"), art)  # nothing drawn here
+    art[..., 3] = 255
+    cv2.imwrite(str(tmp_path / "7.png"), art)
+    (tmp_path / "routes").mkdir()
+    old = {"time": 9e9, "spots": [[410, x, y, 1, 9]]}  # from before the point ids: fetched again
+    (tmp_path / "routes" / "426.json").write_text(json.dumps(old))
+    mouth, down, mirror = importer.doors(str(tmp_path))
+    assert (mirror["on"], mirror["apart"], mirror["point"]) == (7, True, 13) and "on" not in mouth and "on" not in down
+    n = len(asked)
+    assert len(importer.doors(str(tmp_path))) == 3 and len(asked) == n  # saved
+    (tmp_path / "routes" / "426.json").write_text(json.dumps(old))
+    monkeypatch.setattr(importer, "api", lambda path, **q: 1 / 0)
+    assert [d["floor"] for d in importer.doors(str(tmp_path))] == [1]  # offline: the old ones still do
+
+
 def test_map_download_survives_lost_connections_and_resumes(monkeypatch, tmp_path):
     import json
     import urllib.error

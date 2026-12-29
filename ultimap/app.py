@@ -51,7 +51,7 @@ from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, cover
 from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
 from .markers import AutoCollect, MarkerDB, category, claimable, read_backup, skip_file, wanted, write_backup
 from .respawn import back_at
-from .routes import door, located, next_stop, region_route, teleport_to
+from .routes import detour, door, located, next_stop, region_route, teleport_to
 from .tiles import TILE, read_image, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, find_minimap, heading
 
@@ -2519,7 +2519,9 @@ class MainWindow(QMainWindow):
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
                 walk = takewhile(lambda s: not s.get("waypoint"), r["stops"][r["next"]:])  # up to the next teleport
                 ahead = [s for s in walk if self.to_get(s)]
-                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ([r["door"]] if r.get("door") else []) + ahead]
+                way = r.get("door") or {}  # behind a mirror the map is drawn elsewhere: the line ends at the mirror, and inside there's none
+                line_to = [] if way.get("leave") else [way] if way.get("apart") else [way] * bool(way) + ahead
+                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in line_to]
                 ahead = ahead[:3]
                 ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
                 steps = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
@@ -2691,6 +2693,14 @@ class MainWindow(QMainWindow):
             self.db.set_farmed(self.db.farmed | farmed)
             self.send_farmed()
         i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors)
+        if self.pos and math.dist(self.pos, r.get("looked", (-99, -99))) > 10:  # not with every fix: a route can have 10,000 stops
+            r["looked"] = self.pos
+            if new := detour(stops, i, self.to_get, self.here(), doors):  # you're next to something that comes much later: get it now
+                r["stops"] = new
+                r["next"] = next_stop(new, self.to_get)[0]
+                self.send_route()
+                self.advance_route()
+                return
         if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
             stops.insert(i, teleport_to(stops[i]))
             r["next"] = i
@@ -2705,6 +2715,8 @@ class MainWindow(QMainWindow):
         way = self.pos and i < len(stops) and not stops[i].get("waypoint") and door(self.here(), stops[i], doors) or None
         if way != r.get("door"):  # the stop is underground and you aren't, or the other way round: through here first
             r["door"] = way
+            if way and way.get("point"):
+                self.info.want(f"hoyolab-{way['point']}")  # its photo
             self.js("setRouteDoor", way)
 
     def route_pin(self) -> tuple[dict, float] | None:

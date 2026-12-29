@@ -1,6 +1,6 @@
 import random
 
-from ultimap.routes import TELEPORT, door, located, nearest_neighbour, next_stop, path_length, plan_route, region_route
+from ultimap.routes import TELEPORT, detour, door, located, nearest_neighbour, next_stop, path_length, plan_route, region_route, through, walk_to
 
 
 def pts(n, seed=1, size=1000):
@@ -122,6 +122,45 @@ def test_a_waypoint_above_the_cave_is_not_the_closest():
     assert r[0]["x"] == 310
     assert next_stop(r, lambda s: True, {**above, "floor": 0}, 0, [MOUTH]) == (1, True)  # standing on top of it is far away
     assert next_stop(r, lambda s: True, {**by_mouth, "floor": 0}, 0, [MOUTH]) == (1, False)
+
+
+def test_a_mirror_inside_a_palace_with_no_known_way_in():
+    """Old Krezhgrad, 2026-12-29: standing on the cliff right above the mirror, the route called it a cave entrance."""
+    mirror = {"x": 100, "y": 0, "floor": 5, "group": 7, "out": False, "on": 4, "apart": True}  # stands in the palace (4), leads to 5, drawn 400 px north
+    second = {**mirror, "x": 130, "floor": 6}
+    at = lambda floor, x=0, y=0: {"x": x, "y": y, "floor": floor}
+    doors, cliff, seelie = [MOUTH, mirror, second], at(0, 100, 3), {"id": "s", **at(5, 100, -400), "ug": True}
+    assert door(cliff, seelie, doors) is None and walk_to(cliff, seelie, doors) == float("inf")
+    assert door(at(1, 90), seelie, doors) is None  # nor by leaving the cave you're in
+    assert door(at(4), seelie, doors) is mirror and walk_to(at(4), seelie, doors) == TELEPORT + 100
+    assert through(at(5, 100, -390), at(6, 130, -400), doors) == [mirror, second]  # out of one mirror, into the other
+    assert door(at(5, 100, -390), at(6), doors)["leave"] and "leave" not in mirror
+    near, palace = {**at(0, 100, 10), "ug": False}, {**at(4), "ug": True}
+    r = region_route([seelie], [near, palace], cliff, doors)
+    assert [s["floor"] for s in r] == [4, 5] and next_stop(r, lambda s: True, cliff, 1, doors) == (1, True)
+    assert next_stop(r, lambda s: True, at(4, 5), 1, doors) == (1, False)
+
+
+def test_a_cave_entered_from_another_cave():
+    inner = {"x": 340, "y": 0, "floor": 3, "group": 8, "out": False, "on": 1, "apart": False}
+    at = lambda floor: {"x": 0, "y": 0, "floor": floor}
+    assert through(at(0), at(3), [MOUTH, inner]) == [MOUTH, inner] and through(at(3), at(0), [MOUTH, inner]) == [inner, MOUTH]
+    assert through(at(0), at(78), [MOUTH]) == []  # open water
+
+
+def test_what_is_next_to_you_comes_before_a_stop_far_away():
+    way = lambda x: {"x": x, "y": 0}
+    pin = lambda i, x, w: {"id": i, "x": x, "y": 0, "way": way(w)}
+    stops = [{**way(0), "waypoint": True}, pin("a", 10, 0), {**way(900), "waypoint": True}, pin("b", 900, 900), pin("c", 940, 900), pin("d", 860, 900)]
+    done = set()
+    left, at = lambda s: s["id"] not in done, {"x": 942, "y": 0}
+    r = detour(stops, 1, left, at)
+    assert [s.get("id", "tp") for s in r] == ["c", "b", "d", "tp", "a"]  # the whole walk, without its teleport
+    assert detour(r, 0, left, at) is None and next_stop(r, left, at) == (0, False)
+    assert detour(stops, 1, left, {"x": 500, "y": 0}) is None  # nothing around you
+    assert detour(stops, 1, left, {**at, "floor": 2}) is None  # it's above you
+    done |= {"b", "c", "d"}
+    assert detour(stops, 1, left, at) is None and detour(stops, 6, left, at) is None
 
 
 def test_a_route_finishes_the_cave_before_it_leaves():

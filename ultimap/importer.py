@@ -27,7 +27,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
-from .tiles import make_tiles, top_zoom, write_image
+from .tiles import make_tiles, read_image, top_zoom, write_image
 
 log = _logger("importer")
 
@@ -569,27 +569,61 @@ def waypoints(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
     return _spots(out, 1, WAYPOINTS, map_id, lang)
 
 
+STANDS_ON = {54591: 61}  # passage -> floor, where three caves are drawn on top of each other: players' note on HoYoLAB says which
 MOUTHS, PASSAGES = {410, 521}, {488, 489, 490}  # label ids in group 426: cave and underwater cave; ways up, down or both between floors
 
 
 def doors(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
-    """Ways into the underground floors, in map px: [{x, y, floor (it leads to), group (of floors), out (to the surface)}]."""
-    return [{**d, "out": out_} for out_, ids in ((True, MOUTHS), (False, PASSAGES)) for d in _spots(out, 426, ids, map_id, lang) if d["floor"]]
+    """Ways into the underground floors, in map px: [{x, y, floor (it leads to), group (of floors), out (to the surface), point (HoYoLAB's id)}].
+    A cave with no mouth is entered from inside another one, which HoYoLAB doesn't say. Its passages also get on (the floor
+    they stand on, 0: unknown) and apart (the floor behind is drawn somewhere else on the map, like those behind the mirrors)."""
+    ways = [{**d, "out": out_} for out_, ids in ((True, MOUTHS), (False, PASSAGES)) for d in _spots(out, 426, ids, map_id, lang) if d["floor"]]
+    try:
+        with open(os.path.join(out, "floors.json"), encoding="utf-8") as f:
+            floors = {f["id"]: f for f in json.load(f) if f.get("x0") is not None}
+    except (OSError, ValueError):
+        floors = {}
+    open_ = {d["group"] for d in ways if d["out"]}
+    for d in ways:
+        if d["group"] not in open_:
+            own, f = {w["floor"] for w in ways if w["group"] == d["group"]}, floors.get(d["floor"])
+            d["on"] = STANDS_ON.get(d.get("point")) or _floor_at(out, [f for f in floors.values() if f["id"] not in own], d["x"], d["y"])
+            d["apart"] = bool(d["on"] and f and max(f["x0"] - d["x"], d["x"] - f["x1"], f["y0"] - d["y"], d["y"] - f["y1"]) > 100)
+    return ways
+
+
+def _floor_at(out: str, floors: list[dict], x: float, y: float) -> int:
+    """The first of these floors whose drawing covers this place, 0 if none."""
+    for f in floors:
+        if f["x0"] <= x < f["x1"] and f["y0"] <= y < f["y1"]:
+            path = os.path.join(out, f["img"])
+            art = read_image(path, cv2.IMREAD_UNCHANGED) if os.path.exists(path) else None
+            if art is not None and art.ndim == 3 and art.shape[2] == 4:
+                u, v = int((x - f["x0"]) / (f["x1"] - f["x0"]) * art.shape[1]), int((y - f["y0"]) / (f["y1"] - f["y0"]) * art.shape[0])
+                if art[max(0, v - 3):v + 4, max(0, u - 3):u + 4, 3].mean() > 127:
+                    return f["id"]
+    return 0
 
 
 def _spots(out: str, group: int, label_ids: set[int], map_id: int, lang: str) -> list[dict]:
     path = os.path.join(out, "routes", f"{group}.json")
     hit = _cached(path)
     if not hit or "spots" not in hit:  # "points" in files from before floors were kept
-        q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
-        info = api("/v3/map/info", **q)["info"]["detail_v2"]
-        pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])),
-                *([g.get("floor_id") or 0, g.get("group_id") or 0] if (g := p.get("point_group")) else [])]
-               for p in api("/v3/map/point/list", **q, label_ids=group)["point_list"]]
-        hit = {"time": time.time(), "spots": pts}
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        _write_json(path, hit)
-    return [{"x": x, "y": y, "ug": bool(g), "floor": g[0] if g else 0, "group": g[1] if g else 0}
+        hit = None
+    if not hit or any(len(s) == 5 for s in hit["spots"]):  # 5: from before the underground ones kept their point id
+        try:
+            q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+            info = api("/v3/map/info", **q)["info"]["detail_v2"]
+            pts = [[p["label_id"], *(round(v, 1) for v in to_map_px(info, p["x_pos"], p["y_pos"])),
+                    *([g.get("floor_id") or 0, g.get("group_id") or 0, p.get("id") or 0] if (g := p.get("point_group")) else [])]
+                   for p in api("/v3/map/point/list", **q, label_ids=group)["point_list"]]
+            hit = {"time": time.time(), "spots": pts}
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            _write_json(path, hit)
+        except Exception:
+            if not hit:  # offline: the older file only lacks the photos
+                raise
+    return [{"x": x, "y": y, "ug": bool(g), "floor": g[0] if g else 0, "group": g[1] if g else 0, **({"point": g[2]} if len(g) > 2 else {})}
             for lid, x, y, *g in hit["spots"] if lid in label_ids]
 
 
