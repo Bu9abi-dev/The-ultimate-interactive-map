@@ -213,8 +213,9 @@ droid.event("shown", '["beside"]')
 before = len(host.js_calls)
 walk(30, lambda: found() and sum(f == "setPlayer" for f, _ in host.js_calls[before:]) > 3)
 droid.call("setOption", '["popout", "%s"]' % ("true" if lite else "false"))
-wait("the switch", lambda: win().opts["popout"] is lite)
-out["floats_after"] = [a[0] for n, a in host.other if n == "pip"][-1]
+floats = lambda: [a[0] for n, a in host.other if n == "pip"][-1]
+wait("the switch", lambda: win().opts["popout"] is lite and floats() is lite)  # the host is told a moment after the option is set
+out["floats_after"] = floats()
 
 # a copy of the claims goes where the person picked; diagnostics too, with the minimap's corner and never the whole screen
 droid.call("exportClaims", "[]")
