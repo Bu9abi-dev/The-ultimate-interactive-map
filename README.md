@@ -62,7 +62,7 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Near me**: in every mode, a card in the corner of the map shows the nearest unclaimed thing: its photo, how to get it, *Claim* and *Skip*. When two things overlap it shows both. *Show all* lists what else is near. Esc or ✕ hides it: then it only comes up when you reach something, until you press *Near me*.
 - **Auto-collect** (on by default, a switch in *Settings*): stand on a chest, oculus or puzzle for two seconds, or walk up to it and away, and it's claimed, with an Undo button for a few seconds. It goes by where you stand and can't see whether you opened it.
 - **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
-- **Undo** (~, the key left of 1): take back the last claim or skip.
+- **Undo** (~, the key left of 1): take back the last claim or skip. Auto-collect never claims a pin again that you unclaimed: it stays until you claim or skip it yourself.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
 - **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the card. It stays unclaimed, but the app stops leading you to it until you bring it back.

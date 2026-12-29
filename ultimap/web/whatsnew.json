@@ -228,5 +228,10 @@
     "en": ["Routes find the real way in", "For places behind a mirror the route now sends you to the waypoint inside the palace, then to the mirror, with its name and photo. It also gets what's next to you before going far away."],
     "ar": ["المسارات تعرف المدخل الحقيقي", "للأماكن التي خلف مرآة، يرسلك المسار الآن إلى نقطة الانتقال داخل القصر ثم إلى المرآة، مع اسمها وصورتها. كما يبدأ بما هو بجانبك قبل الذهاب بعيدًا."],
     "de": ["Routen kennen den echten Eingang", "Zu Orten hinter einem Spiegel führt dich die Route jetzt erst zum Wegpunkt im Palast und dann zum Spiegel, mit Name und Foto. Und sie holt zuerst, was neben dir liegt, bevor es weit weg geht."]
+  },
+  {
+    "en": ["What you undo stays", "Undo a claim and auto-collect leaves that pin alone from then on, also after a restart. It stays on the map and on your route until you claim or skip it yourself."],
+    "ar": ["ما تتراجع عنه يبقى", "إذا تراجعت عن تحديد عنصر، فلن يحدّده الجمع التلقائي مرة أخرى، حتى بعد إعادة تشغيل التطبيق. ويبقى على الخريطة وفي مسارك حتى تحدّده أو تتخطّاه بنفسك."],
+    "de": ["Was du rückgängig machst, bleibt", "Nimmst du ein Abhaken zurück, lässt das automatische Abhaken diesen Pin von da an in Ruhe, auch nach einem Neustart. Er bleibt auf der Karte und in deiner Route, bis du ihn selbst abhakst oder überspringst."]
   }
 ]
