@@ -255,6 +255,10 @@ shell(f"am start -n {PKG}/dev.bu9abi.catlas.MainActivity")
 check("Catlas opens again", wait("the page", lambda: ev("typeof cfg === 'object' && !!cfg && document.getElementById('loader').classList.contains('done')"), 90))
 shell("settings put global overlay_display_devices 1240x1080/320")
 time.sleep(4)
+# The emulator shows its second screen as a window at half size in the main screen's top left corner, over the game's
+# minimap: dragged to the bottom right, where a second screen never is anyway
+shell(f"input swipe 300 300 {W - 300} {H - 180} 800")
+time.sleep(1)
 call("setOption", "twoScreens", "true")
 moved = wait("the move", lambda: [line for line in logcat("shown beside on screen") if not line.rstrip().endswith("screen 0")], 20)
 check("Catlas moves to the second screen", moved, str(logcat("shown|other screen")[-3:]))
