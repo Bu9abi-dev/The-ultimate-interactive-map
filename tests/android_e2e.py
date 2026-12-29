@@ -140,8 +140,8 @@ game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
 size, left, top = round(276 * s), round(161 * s), round(17 * s)  # a phone's minimap, see droid.RECT
-for i in range(40):  # east, up to the chest and past it, 3 map px a picture; then from the start again
-    at = (800 + 3 * i, 700)
+for i in range(90):  # east up to the chest, 3 map px a picture, and half a minute beside it; then from the start again
+    at = (800 + 3 * min(i, 35), 700)
     mm = fake_minimap(MAP, *at, 182 / 218)
     cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
     cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
@@ -232,10 +232,11 @@ if not lite:
     time.sleep(3)
     pinned = lambda: shell("dumpsys activity activities | grep -i -E 'mode=pinned|pinned.*Rect|mBounds=Rect' | head -8")
     say("the floating window, as Android lists it:", pinned())
-    if (m := re.search(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys activity activities | grep -A 12 'mode=pinned' | grep -m 1 'Rect('"))):
-        x1, y1, x2, y2 = map(int, m.groups())
-        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")  # its buttons come up
-        shot("7a-floating-window-buttons")
+    rects = [tuple(map(int, r)) for r in re.findall(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys activity activities | grep -A 14 'mode=pinned'"))]
+    if (small := [r for r in rects if 0 < r[2] - r[0] < W // 2 and abs((r[2] - r[0]) - (r[3] - r[1])) < 4]):  # ours is square
+        x1, y1, x2, y2 = small[0]
+        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")  # its buttons come up, for a few seconds
+        time.sleep(1)
         shell(f"input tap {x2 - round(24 * density)} {y1 + round(24 * density)}")  # the X in its corner
         time.sleep(5)
         before = fixes()
