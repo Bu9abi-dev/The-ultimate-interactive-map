@@ -224,6 +224,8 @@ if not lite:
     shell(f"am start -n {PKG}/dev.bu9abi.catlas.MainActivity")
     time.sleep(3)
     check("Catlas opens to full size again from the floating window", not ev("document.body.classList.contains('pip')"), str(logcat("shown")[-1:]))
+    check("and the page is its own size, not zoomed", ev("visualViewport.scale === 1 && Math.abs(innerWidth - visualViewport.width) < 1"),
+          str(ev("JSON.stringify([visualViewport.scale, innerWidth, innerHeight, screen.width, devicePixelRatio])")))
     shot("7-back-in-catlas")
     # the floating window closed with its X: the game should still be followed, for the badge
     shell("input keyevent KEYCODE_HOME")
@@ -263,6 +265,8 @@ call("setOption", "twoScreens", "true")
 moved = wait("the move", lambda: [line for line in logcat("shown beside on screen") if not line.rstrip().endswith("screen 0")], 20)
 check("Catlas moves to the second screen", moved, str(logcat("shown|other screen")[-3:]))
 check("the switch stays on", ev("cfg.opts.twoScreens"))
+check("the page is as wide as the second screen, not zoomed", ev("visualViewport.scale === 1 && Math.abs(innerWidth - visualViewport.width) < 1"),
+      str(ev("JSON.stringify([visualViewport.scale, innerWidth, innerHeight, screen.width, devicePixelRatio])")))
 before = fixes()
 shell(f"am start --display 0 -n {GAME}")
 check("it goes on following from there", wait("a fix", lambda: fixes() > before and ev("last.status && last.status[0] === 'tracking'"), 90), str(ev("JSON.stringify(last.status)")))

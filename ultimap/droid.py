@@ -266,7 +266,8 @@ class Droid(MainWindow):
         me = json.dumps({"lite": self.lite})
         html = ((HERE / "web" / "index.html").read_text(encoding="utf-8")
                 .replace("<head>", f'<head>\n<base href="{SITE}{HERE / "web"}/">', 1)
-                .replace("initial-scale=1", "initial-scale=1, viewport-fit=cover", 1)
+                # one size, always: back from the small window over the game, the WebView once kept the page 1.4 times too large
+                .replace("initial-scale=1", "initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover", 1)
                 .replace("</head>", '<link rel="stylesheet" href="phone.css">\n<link rel="stylesheet" href="android.css">\n</head>', 1)
                 .replace(phone.QT_SCRIPT, f'<script>window.I18N = {strings}; window.ANDROID = {me};</script>\n'
                                           '<script src="phone.js"></script>\n<script src="android.js"></script>', 1))

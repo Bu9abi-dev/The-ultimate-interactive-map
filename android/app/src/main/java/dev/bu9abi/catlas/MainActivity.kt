@@ -56,6 +56,7 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
+        web.settings.useWideViewPort = true  // the page's own viewport line counts: as wide as the screen, and never zoomed
         web.settings.allowFileAccess = false  // the page gets the app's files through serve(), and no others
         web.settings.allowContentAccess = false
         if (Build.VERSION.SDK_INT in 29..32) @Suppress("DEPRECATION") web.settings.forceDark = WebSettings.FORCE_DARK_OFF  // it has a dark look of its own
