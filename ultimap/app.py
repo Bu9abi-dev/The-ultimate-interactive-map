@@ -614,6 +614,7 @@ class TrackWorker(QThread):
     STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
     SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
     EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
+    PERIOD = 0.1  # seconds from one frame to the next: 10 a second is plenty for walking speed
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -761,7 +762,7 @@ class TrackWorker(QThread):
                     log.info("tracking: %s", st)
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
-            time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
+            time.sleep(max(0.0, self.PERIOD - (time.perf_counter() - t0)))
         cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)

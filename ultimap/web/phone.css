@@ -140,7 +140,8 @@ body.guiding .toast, .guiding .awake-hint { top: auto; bottom: calc(var(--sheet)
 [dir=rtl] .awake-hint { left: auto; right: 12px; }
 .awake-hint[hidden] { display: none; }
 
-@media (orientation: landscape) {  /* --notch: the same on both sides */
+/* side by side: a phone on its side, or a tablet. Not a small screen that is nearly square, like a handheld's second one */
+@media (orientation: landscape) and (min-aspect-ratio: 3/2), (orientation: landscape) and (min-width: 700px) {  /* --notch: the same on both sides */
   :root { --notch: env(safe-area-inset-right); --sheet: 0px; --side: calc(340px + var(--notch)); }
   body.small { --sheet: var(--row); --side: 0px; }
   body.isnear, body.ispin { --sheet: 0px; --side: calc(340px + var(--notch)); }
