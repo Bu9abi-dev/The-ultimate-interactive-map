@@ -87,10 +87,12 @@ class MarkerDB:
     def _load(path: str, backup: str | None) -> tuple[set[str], int]:
         ids, restored = set(), 0
         for p in (path, backup):
-            try:
-                with open(p, encoding="utf-8") as f:
-                    got = set(json.load(f))
-            except (TypeError, OSError, ValueError):  # no backup set, file missing or unreadable
+            got = _ids(p)
+            if got is None and p == path:  # missing or damaged (a power cut mid-save can empty it): the list from before the last change
+                got = _ids(path + ".bak")
+                if got is not None:
+                    log.warning("unreadable, went back one change: %s", path)
+            if got is None:  # no backup set, file missing or unreadable
                 continue
             if p == backup:
                 restored = len(got - ids)
@@ -152,6 +154,11 @@ class MarkerDB:
         _write(self._side("farmed"), spots)
 
     def save(self):
+        if _ids(self.claimed_path) is not None:  # only a list that reads: a damaged one must not replace the good spare
+            try:
+                os.replace(self.claimed_path, self.claimed_path + ".bak")
+            except OSError as e:  # held open by another program: the older spare stays
+                log.warning("no spare copy of the claims: %s", e)
         _write(self.claimed_path, sorted(self.claimed))
         self.imported &= self.claimed  # one you unclaim and claim again is your own
         if self.imported or os.path.exists(self._side("imported")):
@@ -173,6 +180,15 @@ def skip_file(claimed_path: str, kind: str = "skipped") -> str:
     """claimed.json -> skipped.json, claimed-alt.json -> skipped-alt.json, in the same folder."""
     folder, name = os.path.split(claimed_path)
     return os.path.join(folder, kind + name.removeprefix("claimed"))
+
+
+def _ids(path: str | None) -> set[str] | None:
+    """The ids saved in a file. None: there is none, or it can't be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return set(json.load(f))
+    except (TypeError, OSError, ValueError):
+        return None
 
 
 def _write(path: str, data):

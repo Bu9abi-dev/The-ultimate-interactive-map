@@ -39,10 +39,10 @@ MAPS = {2: "Teyvat", 7: "Enkanomiya", 9: "The Chasm: Underground Mines", 34: "Se
 TILE, LEVEL = 256, 1  # N1 tiles: what map.png, pins and tracking use
 SCALE = 0.5 ** LEVEL
 EMPTY = (35, 15, 15)
-# act.hoyoverse.com (some icons) refuses bare clients: look like the map page in a browser
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                         "Chrome/131.0.0.0 Safari/537.36",
-           "Referer": "https://act.hoyolab.com/", "Origin": "https://act.hoyolab.com"}
+# Under its own name, not a browser's. The API and the image hosts answer it the same (tried 2026-12-29; not tried:
+# upload-static.hoyoverse.com, 31 item icons). A refused picture is only skipped (get() below), and the page then
+# loads it itself.
+HEADERS = {"User-Agent": "Catlas"}
 
 
 # The points you marked as found, one list per map. Only a browser signed in to HoYoLAB gets it; the app never asks for it itself.
@@ -514,11 +514,11 @@ ROUTE_MAX_AGE = 7 * 24 * 3600  # re-download a cached list after a week
 UNNAMED = {878: "Wavebinder"}  # labels HoYoLAB left without a name
 
 
-def _cached(path: str):
+def _cached(path: str, max_age: float = ROUTE_MAX_AGE):
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        return data if time.time() - data.get("time", 0) < ROUTE_MAX_AGE else None
+        return data if time.time() - data.get("time", 0) < max_age else None
     except (OSError, ValueError, AttributeError):
         return None
 
@@ -532,7 +532,14 @@ def route_items(out: str, map_id: int = 2, lang: str = "en-us") -> list[dict]:
         return hit["items"]
     q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
     items = []
-    for top in api("/v2/map/label/tree", **q)["tree"]:
+    try:
+        tree = api("/v2/map/label/tree", **q)["tree"]
+    except Exception:
+        old = _cached(path, float("inf"))  # offline: the list from over a week ago still lets you farm
+        if not old or "items" not in old:
+            raise
+        return old["items"]
+    for top in tree:
         if top["id"] not in ROUTE_GROUPS:
             continue
         for c in top.get("children") or []:
@@ -621,7 +628,8 @@ def _spots(out: str, group: int, label_ids: set[int], map_id: int, lang: str) ->
             os.makedirs(os.path.dirname(path), exist_ok=True)
             _write_json(path, hit)
         except Exception:
-            if not hit:  # offline: the older file only lacks the photos
+            hit = hit or _cached(path, float("inf"))  # offline: a list from over a week ago still leads you there
+            if not hit or "spots" not in hit:  # an older file only lacks the photos
                 raise
     return [{"x": x, "y": y, "ug": bool(g), "floor": g[0] if g else 0, "group": g[1] if g else 0, **({"point": g[2]} if len(g) > 2 else {})}
             for lid, x, y, *g in hit["spots"] if lid in label_ids]

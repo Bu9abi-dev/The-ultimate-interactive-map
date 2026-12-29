@@ -148,6 +148,21 @@ def test_a_cave_entered_from_another_cave():
     assert through(at(0), at(78), [MOUTH]) == []  # open water
 
 
+def test_a_floor_without_doors_is_not_another_caves():
+    """Araumi Ruins B2 is floor 18 and HoYoLAB has no door for it; cave group 18 is Old Vanarana, 1,700 px away."""
+    at = lambda floor: {"x": 0, "y": 0, "floor": floor}
+    assert through(at(0), at(9), [MOUTH]) is None and through(at(9), at(0), [MOUTH]) is None  # 9 is MOUTH's group, no floor of it
+
+
+def test_the_way_into_a_cave_is_not_the_way_down_in_it():
+    """Hangeh Afrasiyab: right after you came in, the route sent you back through the passage you had just taken."""
+    way_in = {"x": 340, "y": 0, "floor": 3, "group": 8, "out": False, "on": 1, "apart": False}  # stands in cave 9, leads into 8
+    down = {"x": 500, "y": 100, "floor": 4, "group": 8, "out": False, "on": 0, "apart": False}
+    doors, top, deep = [MOUTH, way_in, down], {"x": 340, "y": 0, "floor": 3}, {"x": 520, "y": 0, "floor": 4}
+    assert through(top, deep, doors) == [down] and through(deep, top, doors) == [down]
+    assert through({"x": 0, "y": 0, "floor": 0}, deep, doors) == [MOUTH, way_in, down]
+
+
 def test_what_is_next_to_you_comes_before_a_stop_far_away():
     way = lambda x: {"x": x, "y": 0}
     pin = lambda i, x, w: {"id": i, "x": x, "y": 0, "way": way(w)}

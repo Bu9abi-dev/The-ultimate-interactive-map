@@ -58,6 +58,7 @@ from .tracker import MINIMAP_RECT_1080P, MinimapTracker, find_minimap, heading
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
+MAP_OLD = 30  # days after which the app offers "Update map": a Genshin version with new pins comes every 6 weeks
 HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own keys in
 CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> what draws over the game in it. "safe" (the default): nothing. "custom": those of these that are switched on.
@@ -1621,9 +1622,11 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(NAME)
-        # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
-        self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
         self.settings = QSettings(*SETTINGS)
+        geo = self.settings.value("geometry")  # where you left the window; Qt moves it back onto a screen that is there
+        if not (geo and self.restoreGeometry(geo)):
+            # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
+            self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
         i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
         self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)  # Qt dialogs
         global MAP_ID
@@ -1907,7 +1910,17 @@ class MainWindow(QMainWindow):
             return
         if updated:
             self.js("toast", msg("update.done", v=VERSION))
+        else:
+            self.map_old()
         self.start_tour()
+
+    def map_old(self):
+        """Offers "Update map" when the map was downloaded over MAP_OLD days ago, once a week at most."""
+        now = time.time()
+        days = int((now - (map_dir() / "tiles" / "meta.json").stat().st_mtime) / 86400)  # written when the map was downloaded
+        if days > MAP_OLD and now - float(self.settings.value("mapOldTold", 0)) > 7 * 86400:
+            self.settings.setValue("mapOldTold", now)
+            self.js("toastOld", days)
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
@@ -3046,6 +3059,7 @@ class MainWindow(QMainWindow):
             self.js("recenter")
 
     def closeEvent(self, e):
+        self.settings.setValue("geometry", self.saveGeometry())
         self.stop()
         self.phone.stop()
         self.badge.close()

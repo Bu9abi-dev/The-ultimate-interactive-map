@@ -99,6 +99,25 @@ def test_item_list_from_a_version_with_fewer_groups_is_fetched_again(monkeypatch
     assert len(importer.route_items(str(tmp_path))) == 2  # now from the cache
 
 
+def test_route_lists_older_than_a_week_still_work_offline(monkeypatch, tmp_path):
+    import pytest
+    from ultimap import importer
+
+    def offline(path, **q):
+        raise OSError("no internet")
+    monkeypatch.setattr(importer, "api", offline)
+    (tmp_path / "routes").mkdir()
+    old = importer.time.time() - importer.ROUTE_MAX_AGE - 60
+    item = {"id": 3, "name": "Teleport Waypoint", "group": "Waypoints", "parent": 1, "count": 1}
+    importer._write_json(str(tmp_path / "routes" / "items.json"), {"time": old, "groups": len(importer.ROUTE_GROUPS), "items": [item]})
+    importer._write_json(str(tmp_path / "routes" / "1.json"), {"time": old, "spots": [[3, 10.0, 20.0]]})
+    assert importer.route_items(str(tmp_path)) == [item]
+    assert importer.waypoints(str(tmp_path)) == [{"x": 10.0, "y": 20.0, "ug": False, "floor": 0, "group": 0}]
+    (tmp_path / "routes" / "1.json").unlink()
+    with pytest.raises(OSError):  # nothing saved: still an error
+        importer.waypoints(str(tmp_path))
+
+
 def test_ensure_floors_tags_markers_and_writes_floors(monkeypatch, tmp_path):
     import json
     from ultimap import importer

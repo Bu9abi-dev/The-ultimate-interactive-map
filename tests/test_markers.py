@@ -39,6 +39,26 @@ def test_backup_mirror_and_restore(tmp_path):
     assert db3.claimed == set()
 
 
+def test_a_damaged_claims_file_goes_back_one_change(tmp_path):
+    """A power cut mid-save can leave claimed.json full of zeros: that read as "nothing claimed", and the next save made it so."""
+    import json
+    from ultimap.markers import MarkerDB
+
+    mk, local = tmp_path / "markers.json", tmp_path / "claimed.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": 0, "y": 0} for i in "abc"]))
+    db = MarkerDB(str(mk), str(local))
+    db.set_claimed("a"), db.set_claimed("b")
+    local.write_bytes(b"\0" * 9)
+    db = MarkerDB(str(mk), str(local))
+    assert db.claimed == {"a"}  # the list from before the last change
+    db.set_claimed("c")
+    assert json.loads(local.read_text()) == ["a", "c"] and MarkerDB(str(mk), str(local)).claimed == {"a", "c"}
+    local.write_bytes(b"")  # damaged again: the damaged file had not replaced the spare
+    assert MarkerDB(str(mk), str(local)).claimed == {"a"}
+    local.unlink()  # closed between the two steps of a save
+    assert MarkerDB(str(mk), str(local)).claimed == {"a"}
+
+
 def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
     from ultimap.markers import AutoCollect
 
