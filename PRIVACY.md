@@ -1,6 +1,6 @@
 # Privacy policy: Catlas
 
-Last updated: 23 December 2026
+Last updated: 29 December 2026
 
 Catlas, in the Microsoft Store *Catlas Interactive Map*, has no account, no sign-in, no ads and no analytics. The
 developer (Bu9abi-dev on GitHub, Bu9'dabi Dev in the Microsoft Store) receives no data from it.
@@ -34,6 +34,15 @@ window loads directly carry the name of Qt WebEngine, the browser part built int
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
 on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never
 sent.
+
+**The Android app (beta).** The same holds for it, with these differences. Tracking uses Android's screen capture:
+Android asks you each time you start it, and shows its own sign while it runs. Android then gives the app the picture of
+the whole main screen, including other apps and notifications that show on it. The app copies only the top left corner
+out of it, where the game's minimap is, uses it in memory and throws it away. The rest is never copied, saved or sent.
+It has no hotkeys, so it never listens to key presses, and it doesn't read the names of your other apps. The diagnostics
+file holds that corner at most, never the whole screen: the corner as it last was with another app in front of Catlas,
+which is the game's unless you had left the game. Look at the picture before you send the file. What it keeps is in the app's own storage on the device, which
+Android deletes when you uninstall the app.
 
 **Tips.** *Support the app* only opens the developer's [Ko-fi](https://ko-fi.com/bu9abidev) page in your browser. If you
 tip, Ko-fi and the payment service (such as PayPal) handle it under their own privacy policies, and they tell the

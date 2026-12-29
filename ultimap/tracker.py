@@ -659,6 +659,7 @@ def crop_minimap(frame: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray
 
 
 CORNER_1080P = (0, 0, 460, 360)  # the part of the screen the minimap is in, whatever the layout
+SIZES = range(140, 241, 4)  # the widths find_minimap() tries. A phone draws it larger: droid.py has its own
 
 
 def find_minimap(corner: np.ndarray) -> tuple[float, float, float] | None:
@@ -674,11 +675,12 @@ def find_minimap(corner: np.ndarray) -> tuple[float, float, float] | None:
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     fine = np.maximum(gray - cv2.GaussianBlur(gray, (0, 0), 1.5), 0)  # like n_signature()
     best = 0.45, None  # without an N, chance gets this far
+    most = SIZES[-1] // 7  # the player arrow, at the largest of them: 34 px in a minimap 240 wide
     for x, y, bw, bh, area in cv2.connectedComponentsWithStats((cyan > 90).astype(np.uint8))[2][1:]:
-        if not (10 <= bw <= 34 and 10 <= bh <= 34 and area >= 60):
+        if not (10 <= bw <= most and 10 <= bh <= most and area >= 60):
             continue
         cx, cy = x + bw / 2, y + bh / 2
-        for size in range(140, 241, 4):
+        for size in SIZES:
             nw, nh = round((N_BOX[2] - N_BOX[0]) * size), round((N_BOX[3] - N_BOX[1]) * size)
             x0, y0 = round(cx - nw / 2) - 5, max(round(cy - (0.5 - N_BOX[1]) * size) - 5, 0)
             part = fine[y0:y0 + nh + 10, max(x0, 0):x0 + nw + 10]

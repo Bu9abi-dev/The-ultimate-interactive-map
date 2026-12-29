@@ -1,0 +1,290 @@
+"""A session of the Android app without Android: ultimap.droid on the stand-in for PySide6 that the APK brings, a made-up
+map, and a host that plays the Kotlin side and a phone's screen. tests/test_droid.py runs it and reads what it prints.
+
+Usage: python tests/droid_session.py <empty folder> <full|lite>, with android/app/src/main/python first on PYTHONPATH."""
+import json
+import logging
+import os
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import PySide6  # noqa: E402
+
+assert PySide6.__version__ == "android", "the stand-in must come before the real PySide6 on the path"
+from tools.make_demo import fake_map, fake_minimap  # noqa: E402
+from ultimap import droid, tiles  # noqa: E402
+from ultimap.tracker import _ARROW  # noqa: E402
+
+home, lite = Path(sys.argv[1]), sys.argv[2] == "lite"
+data = home / "catlas" / "data"
+data.mkdir(parents=True)
+(home / "cache").mkdir()
+MAP = fake_map()
+cv2.imwrite(str(data / "map.png"), MAP)
+tiles.make_tiles(str(data / "map.png"), str(data / "tiles"))
+(data / "markers.json").write_text(json.dumps(
+    [{"id": "near", "type": "Common Chest", "icon": "icons/17.png", "x": 905.0, "y": 705.0}, {"id": "far", "type": "Anemoculus", "x": 2000.0, "y": 1500.0}]))
+
+
+def offline(*args, **kwargs):
+    raise OSError("no network in this test")
+
+
+urllib.request.urlopen = offline
+problems = []
+handler = logging.Handler(logging.ERROR)
+handler.emit = lambda r: problems.append(r.getMessage() + (f": {r.exc_info[1]!r}" if r.exc_info else ""))
+logging.getLogger("ultimap").addHandler(handler)
+
+
+class Frame:
+    def __init__(self, corner, screen):
+        self.data = cv2.cvtColor(corner, cv2.COLOR_BGR2RGBA).tobytes()
+        self.h, self.w = corner.shape[:2]
+        self.width, self.height = screen
+
+
+class Host:
+    """What the Kotlin object Host is to droid.py."""
+
+    def __init__(self):
+        self.js_calls, self.other, self.shown, self.files = [], [], None, {}  # shown: the badge over the game
+        self.screen, self.at, self.layout, self.url, self.screens = False, None, (276, (161, 17)), None, 1
+        self.badges, self.blank = [], False  # every badge as it was sent; blank: another app is on the screen
+
+    def __getattr__(self, name):
+        return lambda *args: self.other.append((name, args))
+
+    def js(self, code):
+        fn = code.partition("(")[0]
+        self.js_calls.append((fn, json.loads("[" + code[len(fn) + 1:-1] + "]")))
+
+    def load(self, url):
+        self.url = url
+        return True
+
+    def night(self):
+        return False
+
+    def device(self):
+        return "Android 14, test phone"
+
+    def clipboard(self):
+        return ""
+
+    def capturing(self):
+        return self.screen
+
+    def askScreen(self, overlay, *texts):
+        self.other.append(("askScreen", (overlay,)))
+        self.screen = True
+        droid.event("screen", "[true]")
+
+    def stopScreen(self):
+        self.other.append(("stopScreen", ()))
+        self.screen = False
+
+    def grab(self):
+        """The top left of a phone's screen, a third of its height: the minimap with its arrow and N, where this phone has it."""
+        if not self.screen or self.at is None:
+            return None
+        size, (left, top) = self.layout
+        mm = fake_minimap(MAP, *self.at, 182 / 218)
+        cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
+        cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
+        img = np.full((360, 648, 3), 60, np.uint8)
+        if not self.blank:
+            img[top:top + size, left:left + size] = cv2.resize(mm, (size, size), interpolation=cv2.INTER_AREA)
+        if lite:  # it captures at 720 px of height
+            img = cv2.resize(img, (432, 240), interpolation=cv2.INTER_AREA)
+        return Frame(img, (1600, 720) if lite else (2400, 1080))
+
+    def badge(self, text):
+        self.badges.append(text)
+        self.shown = json.loads(text)
+
+    def displays(self):
+        return self.screens
+
+    def otherScreen(self):
+        self.other.append(("otherScreen", ()))
+        return self.screens > 1
+
+    def saveAs(self, what, name, mime):
+        droid.event("created", json.dumps([what, "content://picked/" + name, name]))
+
+    def deliver(self, path, uri):
+        self.files[uri] = Path(path).read_bytes()
+        return True
+
+    def last(self, fn):
+        return next((a for f, a in reversed(self.js_calls) if f == fn), None)
+
+
+def wait(what, check, seconds=30):
+    end = time.monotonic() + seconds
+    while not check():
+        if time.monotonic() > end:
+            raise SystemExit(f"timed out waiting for {what}; problems: {problems}; last calls: {host.js_calls[-8:]} {host.other[-8:]}")
+        time.sleep(0.02)
+
+
+def walk(steps, check):
+    """Go east, a few map px a frame, until check() holds."""
+    for _ in range(steps):
+        host.at = (host.at[0] + 3, host.at[1])
+        time.sleep(0.25 if lite else 0.12)
+        if check():
+            return
+    raise SystemExit(f"walked {steps} steps in vain; {win().opts['mode']} {win().nearby} {win().closest} {win().stale} {host.shown} {win().badge.slots} {win().badge.up}; problems: {problems}; at: {host.at} {win().pos} {win().cap['state']}; rect: {win().worker and win().worker.source.rect}")
+
+
+win = lambda: droid.WINDOW
+player = lambda: win().pos
+found = lambda: player() and abs(player()[0] - host.at[0]) < 6 and abs(player()[1] - host.at[1]) < 6 and win().cap["state"] == "tracking"
+out, host = {}, Host()
+threading.Thread(target=droid.main, args=(host, str(home), str(home / "cache"), "de_DE", lite), daemon=True).start()
+
+# the page: made for the WebView, in the phone's language, and told everything once it says it is ready
+wait("the page", lambda: host.url)
+page = (home / "catlas" / "index.html").read_text(encoding="utf-8")
+out["url"], out["page"] = host.url, [s in page for s in ("phone.js", "android.js", "android.css", "window.ANDROID", droid.SITE, '"lang": "de"')]
+out["qt_left"] = "qwebchannel" in page
+droid.call("ready", "[]")
+droid.call("noSuchSlot", "[]")
+droid.call("setPhone", "[true]")  # the PC's: the map for a phone on the same Wi-Fi. Not from here
+droid.call("__init__", "[]")
+wait("the map", lambda: host.last("init") and host.last("setMarkers"))
+out["tiles"] = host.last("init")[0]["tileUrl"]
+out["hello"] = bool(host.last("showHello"))
+wait("the index", lambda: host.last("setProgress") and host.last("setProgress")[1] == 1.0)
+
+# tracking: Android is asked for the screen, the minimap is where the one measured phone has it
+droid.call("setOption", '["mode", "nearby"]')
+droid.call("setOption", '["autoCollect", "false"]')  # the chest is claimed on the badge below, not by walking past it
+droid.call("helloDone", "[]")
+host.at = (800, 700)
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen", lambda: host.screen)
+droid.event("shown", '["gone"]')  # the person goes over to the game
+walk(40, found)
+out["found"], out["size"] = True, win().cap["stats"].get("size") or wait("stats", lambda: win().cap["stats"].get("size")) or win().cap["stats"]["size"]
+out["asked_overlay"] = [a for n, a in host.other if n == "askScreen"][-1][0]
+out["held"] = sorted(win().held)  # the page isn't on the screen: it is told nothing, the last of each waits
+
+# the badge over the game, with buttons: walk up to the chest and claim it there
+walk(40, lambda: (host.shown or {}).get("slots"))
+out["badge"] = {k: host.shown[k] for k in ("claim", "skip", "spot")} | {"ids": [s["id"] for s in host.shown["slots"]]}
+for _ in range(6):  # more fixes beside it: the badge is not sent again, or a finger on it would lose its touch
+    walk(1, lambda: True)
+out["badge_sent_once"] = all(a != b for a, b in zip(host.badges, host.badges[1:]))
+droid.event("badge", '["claim", "far"]')  # not what the badge shows: a touch claims only that
+droid.event("badge", '["claim", "near"]')
+wait("the claim", lambda: "near" in win().db.claimed)
+out["only_the_shown"] = "far" not in win().db.claimed
+out["badge_done"] = [s["done"] for s in host.shown["slots"]]
+wait("the badge to go", lambda: not host.shown, 5)
+out["modes"] = sorted(droid.MODES["full"])
+
+# another phone: a camera cutout pushes the minimap right, and it is larger
+host.layout = (300, (236, 30))
+walk(60, lambda: found() and abs(win().worker.source.rect[2] - 300) < 12)
+out["layout"] = [round(v) for v in win().worker.source.rect]
+
+# back in the app: what waited arrives, in order, and tracking rests while our own page covers the screen
+before = len(host.js_calls)
+droid.event("shown", '["full"]')
+wait("the page to catch up", lambda: len(host.js_calls) > before and not win().held)
+late = [f for f, _ in host.js_calls[before:]]
+out["caught_up"] = ["setClaimed" in late, "toastUndo" in late, late.index("setClaimed") < late.index("setPlayer"), late.count("setPlayer")]
+
+# the map over the game: the page itself floats there, small. Full does that unless switched off, Lite only when switched on.
+# It is told where you are as you walk, and the game behind it is still tracked
+out["floats"] = [a[0] for n, a in host.other if n == "pip"][-1]
+droid.event("shown", '["beside"]')
+before = len(host.js_calls)
+walk(30, lambda: found() and sum(f == "setPlayer" for f, _ in host.js_calls[before:]) > 3)
+droid.call("setOption", '["popout", "%s"]' % ("true" if lite else "false"))
+floats = lambda: [a[0] for n, a in host.other if n == "pip"][-1]
+wait("the switch", lambda: win().opts["popout"] is lite and floats() is lite)  # the host is told a moment after the option is set
+out["floats_after"] = floats()
+
+# a copy of the claims goes where the person picked; diagnostics too, with the minimap's corner and never the whole screen
+droid.call("exportClaims", "[]")
+wait("the copy", lambda: len(host.files) == 1)
+out["copy"] = json.loads(next(iter(host.files.values())))
+droid.call("saveDiagnostics", "[true]")
+wait("diagnostics", lambda: len(host.files) == 2)
+import io, zipfile  # noqa: E402,E401
+z = zipfile.ZipFile(io.BytesIO(list(host.files.values())[1]))
+frame = cv2.imdecode(np.frombuffer(z.read("frame.jpg"), np.uint8), 1)
+out["diag"] = [sorted(n for n in z.namelist() if not n.startswith("logs/")), list(frame.shape[:2]), json.loads(z.read("diagnostics.json"))["android"]]
+out["toasts"] = [a[0]["k"] for f, a in host.js_calls if f == "toast" and isinstance(a[0], dict)][-2:]
+
+# a file comes back in, under its name
+back = home / "cache" / "skipped.json"
+back.write_text('["far"]')
+droid.event("opened", json.dumps(["claims", [str(back)]]))
+wait("the import", lambda: "far" in win().db.skipped)
+out["picked_file_gone"] = not back.exists()
+
+# another app is on the screen: after a minute Catlas looks less often, and after half an hour it stops by itself
+droid.event("shown", '["gone"]')
+host.blank = True
+wait("the game to go", lambda: win().cap["state"] in ("paused", "searching"))
+win().seen -= 100
+wait("the rest", lambda: win().worker.source.rare)
+time.sleep(1)  # it goes on looking, less often: nothing may raise meanwhile (problems)
+win().seen -= droid.GIVE_UP
+wait("giving up", lambda: not win().worker and not host.screen, 15)
+out["gave_up"] = [win().cap["state"], json.loads(win().cap["shown"][1])["k"]]  # the page isn't on the screen: it is told once it is
+host.blank = False
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen again", lambda: host.screen and win().worker)
+
+# Android takes the screen away: tracking ends and says so. Stop ends the capture
+droid.event("screen_gone", "[]")
+wait("the end", lambda: not win().worker and not host.screen)
+out["ended"] = win().cap["state"]
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen again", lambda: host.screen and win().worker)
+droid.call("stop", "[]")
+wait("stop", lambda: not host.screen and not win().worker)
+out["after_stop"] = [win().title, droid.app.is_foreground(win().title)]  # no badge now: what is on the screen may be anything
+
+# two screens: a phone has no other one, and says so. On a Thor Catlas goes over to it, and nothing floats
+droid.event("shown", '["full"]')
+droid.call("setOption", '["popout", "true"]')
+droid.call("setOption", '["twoScreens", "true"]')
+wait("the answer", lambda: any(f == "toast" and a[0].get("k") == "android.oneScreen" for f, a in host.js_calls[-4:]))
+out["one_screen"] = win().opts["twoScreens"]
+host.screens = 2
+droid.call("setOption", '["twoScreens", "true"]')
+wait("the other screen", lambda: win().opts["twoScreens"])
+moves = len([1 for n, _ in host.other if n == "otherScreen"])
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen once more", lambda: host.screen and win().worker)
+out["two_screens"] = [len([1 for n, _ in host.other if n == "otherScreen"]) > moves, [a[0] for n, a in host.other if n == "pip"][-1]]
+droid.call("stop", "[]")
+wait("stop", lambda: not host.screen and not win().worker)
+
+# tracking switched off: no start, no index
+droid.call("setOption", '["track", "false"]')
+droid.call("startWindow", '["Genshin Impact"]')
+droid.call("captureInfo", "[]")
+n = len(host.js_calls)
+wait("the answer", lambda: len(host.js_calls) > n)
+out["off"] = [host.screen, win().tracker is None, win().opts["track"]]
+out["settings"] = sorted(json.loads((home / "catlas" / "settings-ultimap-ultimap.json").read_text())["spot"].split())
+out["phone_server"] = bool(win().phone.server)
+out["problems"] = problems
+print("RESULT " + json.dumps(out), flush=True)  # os._exit() below writes nothing out by itself
+os._exit(0)

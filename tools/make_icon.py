@@ -1,5 +1,5 @@
 """Draws the app's icons from the logo: tools/logo.svg, and below 40 px tools/logo-small.svg (the head alone, with a
-heavier outline, or it blurs away). Writes ultimap/web/icon.ico, the violet one of Catlas Beta (installer/beta.ico), the phone's home screen icon, the pictures on the
+heavier outline, or it blurs away). Writes ultimap/web/icon.ico, the violet one of Catlas Beta (installer/beta.ico), the phone's home screen icon, the Android app's icon, the pictures on the
 installer's pages (installer/*.png) and the Microsoft Store icons (installer/store).
 
     python tools/make_icon.py
@@ -42,12 +42,12 @@ def to_png(img: QImage) -> bytes:
     return bytes(buf.data())
 
 
-def framed(w: int, h: int, size: int, back) -> QImage:
+def framed(w: int, h: int, size: int, back, recolour: dict = {}) -> QImage:
     """The logo in the middle of a bigger picture."""
     img = QImage(w, h, QImage.Format_ARGB32)
     img.fill(back)
     p = QPainter(img)
-    p.drawImage((w - size) // 2, (h - size) // 2, draw(size))
+    p.drawImage((w - size) // 2, (h - size) // 2, draw(size, recolour))
     p.end()
     return img
 
@@ -71,6 +71,9 @@ def main():
     framed(534, 1022, 320, PAPER).save(str(ROOT / "installer" / "wizard-side.png"))  # left side of the last page
     for name, s in STORE.items():
         (ROOT / "installer" / "store" / f"{name}.png").write_bytes(to_png(draw(s)))
+
+    # Android's launcher cuts its own shape out of 108 dp and shows the middle 72: the cat stays inside 66. Violet: beta only for now
+    framed(324, 324, 190, Qt.transparent, BETA).save(str(ROOT / "android" / "app" / "src" / "main" / "res" / "drawable-xxhdpi" / "ic_logo.png"))
 
 
 if __name__ == "__main__":

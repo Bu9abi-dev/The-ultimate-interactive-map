@@ -1,0 +1,24 @@
+/* index.html inside the Android app (android.js), on top of phone.css */
+.android .no-droid { display: none !important; }
+
+/* Start and Stop, in the sheet's top row. Where you are is picked from "Not finding you?" instead: the row is full */
+.android .status .go-top { display: block; flex: none; min-width: 72px; height: 44px; margin-inline: 2px 8px; border-radius: 22px; font-size: 15px; }
+.android.no-track .go-top, .android #pickSpot { display: none; }
+
+/* the fourth tab: one page of the PC's settings at a time */
+.android .panel:not([data-page=more]) > [data-phone=more],
+.android .panel[data-page=more] > [data-in]:not(.on),
+.android .panel[data-page=more] > #nearBox,
+.android .panel:not([data-sub]) > .page-head, .android .panel[data-sub=settings] > .page-head { display: none; }
+.android .page-head h2 { font-size: 18px; }
+.android .nav-row:active, .android .ptabs button:active { background: var(--hover); }
+.android .seg label { min-height: 48px; }
+
+.android .notices { display: flex; inset: 12px 12px auto; width: auto; }  /* a new version is out */
+.android .setup { padding: 12px; }
+.android .setup .dlg { max-height: calc(100dvh - 24px); padding: 18px; }
+.android .dlg-grip { display: none; }
+
+/* floating over the game, as Android's picture-in-picture: only the map around you. It can't be touched there */
+.pip :is(.panel, .near, #pin, .fabs, .toast, .notices, .loader, .setup, .gps, .leaflet-control-container) { display: none !important; }
+.pip #map { inset: 0 !important; }
