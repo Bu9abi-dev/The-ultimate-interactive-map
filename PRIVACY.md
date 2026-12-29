@@ -28,7 +28,8 @@ such as OneDrive, that service's own privacy policy covers the copy.
 a pin's hint and photo when you open that pin or come near it in the game. The version from GitHub (not the one from the
 Microsoft Store) also asks GitHub for the number of the newest version once per start, which you can switch off under
 *About & safety*, and when you press *Check for updates*. When you press *Update now*, it downloads that version from
-GitHub. Like any website, those servers see your IP address. The app adds nothing about you to these requests.
+GitHub. Like any website, those servers see your IP address. Downloads carry the app's own name, Catlas; pictures that its
+window loads directly carry the name of Qt WebEngine, the browser part built into the app. Neither adds anything about you.
 
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
 on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never

@@ -74,6 +74,7 @@ class MarkerDB:
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back
         self.imported = self._load(self._side("imported"), None)[0]  # claims that came from HoYoLAB, so they can be taken out again
+        self.undone = self._load(self._side("undone"), None)[0]  # pins you unclaimed one by one: auto-collect never claims these again, only you do
         try:  # farmed spots that are still growing back: {"map/item/x/y": when they're back}
             with open(self._side("farmed"), encoding="utf-8") as f:
                 self.farmed = {k: t for k, t in json.load(f).items() if t > time.time()}
@@ -86,10 +87,12 @@ class MarkerDB:
     def _load(path: str, backup: str | None) -> tuple[set[str], int]:
         ids, restored = set(), 0
         for p in (path, backup):
-            try:
-                with open(p, encoding="utf-8") as f:
-                    got = set(json.load(f))
-            except (TypeError, OSError, ValueError):  # no backup set, file missing or unreadable
+            got = _ids(p)
+            if got is None and p == path:  # missing or damaged (a power cut mid-save can empty it): the list from before the last change
+                got = _ids(path + ".bak")
+                if got is not None:
+                    log.warning("unreadable, went back one change: %s", path)
+            if got is None:  # no backup set, file missing or unreadable
                 continue
             if p == backup:
                 restored = len(got - ids)
@@ -137,6 +140,9 @@ class MarkerDB:
 
     def set_claimed(self, marker_id: str, claimed: bool = True):
         (self.claimed.add if claimed else self.claimed.discard)(marker_id)
+        if not claimed and marker_id not in self.undone:
+            self.undone.add(marker_id)
+            _write(self._side("undone"), sorted(self.undone))
         self.save()
 
     def set_skipped(self, ids, skipped: bool = True):
@@ -148,6 +154,11 @@ class MarkerDB:
         _write(self._side("farmed"), spots)
 
     def save(self):
+        if _ids(self.claimed_path) is not None:  # only a list that reads: a damaged one must not replace the good spare
+            try:
+                os.replace(self.claimed_path, self.claimed_path + ".bak")
+            except OSError as e:  # held open by another program: the older spare stays
+                log.warning("no spare copy of the claims: %s", e)
         _write(self.claimed_path, sorted(self.claimed))
         self.imported &= self.claimed  # one you unclaim and claim again is your own
         if self.imported or os.path.exists(self._side("imported")):
@@ -169,6 +180,15 @@ def skip_file(claimed_path: str, kind: str = "skipped") -> str:
     """claimed.json -> skipped.json, claimed-alt.json -> skipped-alt.json, in the same folder."""
     folder, name = os.path.split(claimed_path)
     return os.path.join(folder, kind + name.removeprefix("claimed"))
+
+
+def _ids(path: str | None) -> set[str] | None:
+    """The ids saved in a file. None: there is none, or it can't be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return set(json.load(f))
+    except (TypeError, OSError, ValueError):
+        return None
 
 
 def _write(path: str, data):
@@ -208,7 +228,7 @@ class AutoCollect:
     def __init__(self, hits: int = 2, dwell: float = 2.0):
         self.hits, self.dwell = hits, dwell
         self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first, had company]
-        self.spared: set[str] = set()  # claims you undid: left alone until you walk away
+        self.spared: set[str] = set()  # a whole region's or import's claims you undid: left alone until you walk away. For single ones see MarkerDB.undone
 
     def reset(self):
         self.seen.clear()

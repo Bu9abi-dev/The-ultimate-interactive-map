@@ -25,6 +25,11 @@ def test_listens_to_the_keyboard_only_with_the_game_or_the_app_in_front(monkeypa
     assert MainWindow.keys_on(win) is listens
 
 
+def test_hoyolab_is_asked_under_the_apps_own_name():
+    from ultimap import importer
+    assert importer.HEADERS == {"User-Agent": "Catlas"}  # no browser's name, no HoYoLAB page as Referer
+
+
 def test_relay_starts_and_stops_the_listener():
     made = []
 

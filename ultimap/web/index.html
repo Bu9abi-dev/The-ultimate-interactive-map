@@ -367,7 +367,7 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.act { display: flex; align-items: center; gap: 12px; padding-block: 4px; padding-inline: 14px 4px; pointer-events: auto; }
   .toast:not(.show) { visibility: hidden; transition: opacity .25s, transform .25s var(--ease), visibility 0s .25s; }
-  .toast button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600;
+  .toast button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; white-space: nowrap;
     background: var(--ink); color: var(--on-ink); }
 
   /* what's near you: one card in the lower corner, as wide as you like (--card: click the photo, or Settings > Sizes). What
@@ -897,7 +897,7 @@
   <section data-in="track">
     <label class="switch"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
     <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
-    <p class="hint" data-i18n="opt.autoCollectHint">Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which.</p>
+    <p class="hint" data-i18n="opt.autoCollectHint">Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which. One you undo stays until you claim or skip it yourself.</p>
   </section>
   <section data-in="track">
     <p class="label" data-i18n="preview.label">Minimap the app sees</p>
@@ -2569,13 +2569,21 @@ function toast(text) {
   const el = $("toast"); el.textContent = msg(text); el.classList.remove("act"); el.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 60));
 }
-// auto-collect: "Claimed X · Undo", clickable for 5 s
-function toastUndo(text) {
+// a message with one button, clickable for ms
+function toastAct(text, label, act, ms) {
   const el = $("toast"), b = document.createElement("button"), s = document.createElement("span");
-  s.textContent = msg(text); b.textContent = t("toast.undo");
-  b.addEventListener("click", () => { bridge.undo(); el.classList.remove("show"); });
+  s.textContent = text; b.textContent = label;
+  b.addEventListener("click", () => { act(); el.classList.remove("show"); });
   el.replaceChildren(s, b); el.classList.add("show", "act");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+function toastUndo(text) { toastAct(msg(text), t("toast.undo"), () => bridge.undo(), 5000); }  // auto-collect: "Claimed X · Undo"
+// "Map data is 45 days old · Update map": after the messages of the start, which would take its place
+function toastOld(days) {
+  setTimeout(function show() {
+    if ($("toast").classList.contains("show")) return setTimeout(show, 3000);
+    toastAct(t("msg.mapOld", {n: days}), t("tools.update"), () => bridge.updateMap(), 12000);
+  }, 5000);
 }
 
 // ---------- first start: the language, then what the app reads and never touches, while the map downloads ----------

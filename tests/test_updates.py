@@ -143,6 +143,24 @@ def test_tour_starts_by_itself_once(tmp_path):
     assert start(True) == 2
 
 
+def test_an_old_map_is_offered_an_update_once_a_week(tmp_path, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    from PySide6.QtCore import QSettings
+    meta = tmp_path / "tiles" / "meta.json"
+    meta.parent.mkdir()
+    meta.write_text("{}")
+    monkeypatch.setattr(app, "map_dir", lambda: tmp_path)
+    sent = []
+    w = SimpleNamespace(settings=QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat), js=lambda *a: sent.append(a))
+    app.MainWindow.map_old(w)
+    assert sent == []  # downloaded just now
+    old = time.time() - 45.5 * 86400
+    os.utime(meta, (old, old))
+    app.MainWindow.map_old(w), app.MainWindow.map_old(w)
+    assert sent == [("toastOld", 45)]  # told once, not at every start
+
+
 def test_window_methods_are_not_overwritten():
     """A list once named self.close broke self.close(): the app stayed open next to the new version."""
     src = open(app.__file__, encoding="utf-8").read()

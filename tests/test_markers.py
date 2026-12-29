@@ -39,6 +39,26 @@ def test_backup_mirror_and_restore(tmp_path):
     assert db3.claimed == set()
 
 
+def test_a_damaged_claims_file_goes_back_one_change(tmp_path):
+    """A power cut mid-save can leave claimed.json full of zeros: that read as "nothing claimed", and the next save made it so."""
+    import json
+    from ultimap.markers import MarkerDB
+
+    mk, local = tmp_path / "markers.json", tmp_path / "claimed.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": 0, "y": 0} for i in "abc"]))
+    db = MarkerDB(str(mk), str(local))
+    db.set_claimed("a"), db.set_claimed("b")
+    local.write_bytes(b"\0" * 9)
+    db = MarkerDB(str(mk), str(local))
+    assert db.claimed == {"a"}  # the list from before the last change
+    db.set_claimed("c")
+    assert json.loads(local.read_text()) == ["a", "c"] and MarkerDB(str(mk), str(local)).claimed == {"a", "c"}
+    local.write_bytes(b"")  # damaged again: the damaged file had not replaced the spare
+    assert MarkerDB(str(mk), str(local)).claimed == {"a"}
+    local.unlink()  # closed between the two steps of a save
+    assert MarkerDB(str(mk), str(local)).claimed == {"a"}
+
+
 def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
     from ultimap.markers import AutoCollect
 
@@ -82,6 +102,49 @@ def test_auto_collect_leaves_overlapping_ones_to_you():
         assert [ac.update([(a, 5)], 20, 13.0 + t) for t in range(5)] == [[]] * 5 and ac.update([], 20, 19.0) == []
         ac.update([(a, 5)], 20, 20.0)
         assert ac.update([(a, 5)], 20, 22.5) == [a]
+
+
+def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
+    from unittest.mock import MagicMock
+    from ultimap.app import CATS, MainWindow as W
+    from ultimap.markers import AutoCollect
+    mk = tmp_path / "m.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "area": "Mondstadt", "x": x, "y": 0} for i, x in (("a", 0), ("b", 300), ("c", 600))]))
+
+    def start():
+        w = MagicMock(floor=0, route=None, setup_open=False, undo_stack=[], db=MarkerDB(str(mk), str(tmp_path / "claimed-alt.json")), auto=AutoCollect(),
+                      opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "autoCollect": True})
+        for name in ("only", "offered", "set_claimed", "set_skipped"):
+            setattr(w, name, getattr(W, name).__get__(w))
+        return w
+
+    def visit(w, *xs):
+        for x in xs:
+            for at in (x, x, x + 100):  # up to it and away
+                W.on_fix(w, at, 0, 1, 9, False, None)
+        return w.db.claimed
+
+    w = start()
+    assert visit(w, 0) == {"a"}
+    W.undo_claim(w)
+    assert visit(w, 0, 0) == set() and w.db.left(w.db.markers[0])  # still to get, however often you pass by
+    assert visit(w, 300) == {"b"}
+    w.set_claimed("b", False)  # the pin's own button does the same as Undo
+    w = start()  # the app was closed
+    assert visit(w, 0, 300, 600) == {"c"}
+    w.set_claimed("a", True)
+    assert w.db.claimed == {"a", "c"}  # you can still claim it yourself
+
+    w = start()
+    w.db.claimed.clear()
+    w.db.undone.clear()
+    W.mark_regions(w, ["Mondstadt|*"], True)
+    W.undo_claim(w)  # the wrong nation: that says nothing about each of its pins
+    assert visit(w, 900, 0, 300) == {"a", "b"}
+    for _ in range(2):
+        W.on_fix(w, 600, 0, 1, 9, False, None)
+    w.set_skipped(["c"], True)  # skipped while standing at it: gone from the list, but not because you walked away
+    assert visit(w, 900) == {"a", "b"}
 
 
 def test_claim_keys_stay_put_while_tracking_jitters():

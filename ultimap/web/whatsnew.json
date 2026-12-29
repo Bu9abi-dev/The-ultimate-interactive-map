@@ -228,5 +228,20 @@
     "en": ["Routes find the real way in", "For places behind a mirror the route now sends you to the waypoint inside the palace, then to the mirror, with its name and photo. It also gets what's next to you before going far away."],
     "ar": ["المسارات تعرف المدخل الحقيقي", "للأماكن التي خلف مرآة، يرسلك المسار الآن إلى نقطة الانتقال داخل القصر ثم إلى المرآة، مع اسمها وصورتها. كما يبدأ بما هو بجانبك قبل الذهاب بعيدًا."],
     "de": ["Routen kennen den echten Eingang", "Zu Orten hinter einem Spiegel führt dich die Route jetzt erst zum Wegpunkt im Palast und dann zum Spiegel, mit Name und Foto. Und sie holt zuerst, was neben dir liegt, bevor es weit weg geht."]
+  },
+  {
+    "en": ["What you undo stays", "Undo a claim and auto-collect leaves that pin alone from then on, also after a restart. It stays on the map and on your route until you claim or skip it yourself."],
+    "ar": ["ما تتراجع عنه يبقى", "إذا تراجعت عن تحديد عنصر، فلن يحدّده الجمع التلقائي مرة أخرى، حتى بعد إعادة تشغيل التطبيق. ويبقى على الخريطة وفي مسارك حتى تحدّده أو تتخطّاه بنفسك."],
+    "de": ["Was du rückgängig machst, bleibt", "Nimmst du ein Abhaken zurück, lässt das automatische Abhaken diesen Pin von da an in Ruhe, auch nach einem Neustart. Er bleibt auf der Karte und in deiner Route, bis du ihn selbst abhakst oder überspringst."]
+  },
+  {
+    "en": ["Routes that never ended", "Routes no longer send you to a cave far away for a few underground places, or back through the passage you just took. Crystal Core, Starshroom and the Fontaine and Natlan routes finish again."],
+    "ar": ["مسارات لم تكن تنتهي", "لم تعد المسارات ترسلك إلى كهف بعيد من أجل بعض الأماكن تحت الأرض، ولا تعيدك عبر الممر الذي عبرته للتو. مسارات Crystal Core و Starshroom ومسارات Fontaine و Natlan تكتمل من جديد."],
+    "de": ["Routen, die nie endeten", "Routen schicken dich für ein paar unterirdische Orte nicht mehr zu einer weit entfernten Höhle und auch nicht zurück durch den Durchgang, den du gerade genommen hast. Crystal Core, Starshroom und die Routen in Fontaine und Natlan gehen wieder zu Ende."]
+  },
+  {
+    "en": ["A reminder when the map is old", "When your map was downloaded over 30 days ago, Catlas offers Update map, so new chests and regions are not missing. The window also opens where and how large you left it."],
+    "ar": ["تذكير عندما تصبح الخريطة قديمة", "إذا مرّ أكثر من 30 يومًا على تنزيل خريطتك، يعرض عليك Catlas «تحديث الخريطة» حتى لا تنقصك صناديق ومناطق جديدة. كما تُفتح النافذة في المكان والحجم اللذين تركتها عليهما."],
+    "de": ["Ein Hinweis, wenn die Karte alt ist", "Wurde deine Karte vor über 30 Tagen heruntergeladen, bietet Catlas „Karte aktualisieren“ an, damit keine neuen Truhen und Gebiete fehlen. Außerdem öffnet sich das Fenster dort und so groß, wie du es verlassen hast."]
   }
 ]
