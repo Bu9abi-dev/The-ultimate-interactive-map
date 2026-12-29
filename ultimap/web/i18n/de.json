@@ -254,6 +254,7 @@
   "msg.switched": "Zu {map} gewechselt",
   "msg.hdStart": "Schärfere Kartengrafik wird im Hintergrund geladen…",
   "msg.hdReady": "Schärfere Kartengrafik ist bereit",
+  "msg.mapOld": "Die Kartendaten sind {n} Tage alt. Neue Markierungen können fehlen.",
   "msg.recovered": "{n} Haken aus deinem Sicherungsordner wiederhergestellt",
   "msg.profileExists": "Es gibt bereits ein Profil namens {name}",
   "msg.backupOn": "Abgehakte werden jetzt bei jeder Änderung in diesem Ordner gesichert",

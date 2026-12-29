@@ -27,7 +27,7 @@ def through(here: dict, to: dict, doors: list[dict]) -> list[dict] | None:
     if a == b:
         return []
     group = {d["floor"]: d["group"] for d in doors}
-    ga, gb = group.get(a, a), group.get(b, b)
+    ga, gb = group.get(a, -a), group.get(b, -b)  # a floor without doors is a cave of its own: its id is no cave's group id
 
     def pick(*tiers):
         ways = next(filter(None, tiers), None)
@@ -37,7 +37,8 @@ def through(here: dict, to: dict, doors: list[dict]) -> list[dict] | None:
     inside = lambda f, g: ([d for d in doors if d["floor"] == f and d.get("on")], [d for d in doors if d["group"] == g and d.get("on")])
     apart = lambda f: any(d.get("apart") for d in own(f, False))
     if a and b and ga == gb and not apart(a) and not apart(b):  # up or down inside one cave
-        d = pick([d for d in doors if d["floor"] in (a, b) and not d["out"]], own(b, False))
+        # a passage that stands on a third floor is the cave's way in, not a way between these two
+        d = pick([d for d in doors if d["floor"] in (a, b) and not d["out"] and d.get("on") in (None, 0, a, b)], own(b, False))
         return d and [d]
     if a and not any(d.get("on") == a and d["group"] == gb for d in doors):  # out of the cave you're in first
         d = pick(*mouths(a, ga), *inside(a, ga), own(a, False))
