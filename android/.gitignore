@@ -1,3 +1,5 @@
 .gradle/
 local.properties
 *.jks
+*.keystore
+!test.keystore

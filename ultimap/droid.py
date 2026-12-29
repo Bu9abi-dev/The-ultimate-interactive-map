@@ -38,7 +38,9 @@ LATEST = ("setPlayer", "setNearby", "setStatus", "setCapInfo", "setPreview", "se
 EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night")  # what the Kotlin side may tell us
 HOST = None  # the Kotlin object Host; main() sets both
 WINDOW: "Droid | None" = None
-GIVE_UP = 900  # seconds without seeing the game after which tracking stops: the capture shows every app, and costs battery
+GIVE_UP = 1800  # seconds without a fix after which tracking stops: the capture shows every app, and costs battery
+# The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys, the map for a phone)
+PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "setPhone", "newPhoneCode", "recordKey", "setHotkey", "resetHotkeys"}
 
 # A phone's minimap is larger than the PC's and further from the corner, more so beside a camera cutout
 tracker.SIZES = range(140, 345, 4)
@@ -75,11 +77,14 @@ class AndroidSource(Source):
         self.rare = False  # the game hasn't been seen for a minute: look only every 3 seconds
         self._corner, self._looked = None, 0.0
 
-    def corner(self) -> np.ndarray | None:
+    def read(self) -> np.ndarray | None:
         now = time.monotonic()
         if not self.away() or self.rare and now - self._looked < 3:  # our own page is on the screen: nothing to find there
             return None
         self._looked = now
+        return super().read()
+
+    def corner(self) -> np.ndarray | None:
         f = self.host.grab()  # None: the picture hasn't changed
         if f is not None:
             self.size = (f.width, f.height)
@@ -108,12 +113,13 @@ class View(QObject):
     settings = page
 
     def load(self, url):
-        self.url = SITE + str(Path(PySide6.FOLDERS["cache"]) / "index.html") + "?" + url.toString().partition("?")[2]
+        self.url = SITE + str(Path(PySide6.FOLDERS["data"]) / "index.html") + "?" + url.toString().partition("?")[2]
         HOST.load(self.url)
 
     def reload(self):
         WINDOW.install_i18n()
-        HOST.load(self.url)
+        if not HOST.load(self.url) and app.map_ready():
+            WINDOW.load_map()  # no screen of ours is up, as its floating window was closed: the game is followed without the page
 
 
 class Badge(QObject):
@@ -125,7 +131,7 @@ class Badge(QObject):
         super().__init__()
         self.slots: list[dict] = []
         self.minimap, self.keys, self._icons = RECT, False, {}
-        self.sizes, self.spot, self.up = (100, 100), "", False
+        self.sizes, self.spot, self.up, self.sent = (100, 100), "", False, "null"
 
     def set_sizes(self, badge, photo):
         self.sizes = (badge, photo)
@@ -180,10 +186,12 @@ class Badge(QObject):
             self.push()
 
     def push(self):
-        show = self.up and self.slots
-        HOST.badge(json.dumps({
+        said = json.dumps({
             "slots": self.slots, "spot": app.BADGE_SPOTS.get(self.spot) or app.BADGE_SPOTS["Top centre"], "minimap": self.minimap,
-            "badge": self.sizes[0], "photo": self.sizes[1], "claim": tr("popup.claim"), "skip": tr("setup.skip")}) if show else "null")
+            "badge": self.sizes[0], "photo": self.sizes[1], "claim": tr("popup.claim"), "skip": tr("setup.skip")}) if self.up and self.slots else "null"
+        if said != self.sent:  # every fix comes here: drawn anew, the badge would lose the finger that is on it
+            self.sent = said
+            HOST.badge(said)
 
 
 class Nothing(QObject):
@@ -206,8 +214,9 @@ class Droid(MainWindow):
         self.held: dict[str, str] = {}  # the last call of each LATEST function while it wasn't
         self.queue: list[str] = []  # and every other call, in order
         self.mute = self.keep = False  # no toasts for a moment; stop() leaves the screen capture running
-        self.seen = 0.0  # when the game was last on the screen: a fix, or its menu
+        self.seen = 0.0  # when the game was last found on the screen
         super().__init__()
+        self.title = "Genshin Impact"  # there is always one game to follow, and no window to name
         self.key_timer.stop()  # no keyboard, no window to rest
         self.auto_timer.stop()  # and no game window to wait for: Android asks for the screen each time
         self.opts["track"] = self.settings.value("track", "true") == "true"
@@ -229,6 +238,8 @@ class Droid(MainWindow):
         """"full": our page covers the game's screen. "beside": both can be seen, as the page floats over the game or
         is on the other screen. "gone": the page can't be seen."""
         self.shown, covered, self.covers = how != "gone", self.covers, how == "full"
+        if covered and not self.covers:
+            self.seen = time.monotonic()  # the game's screen is free again: time in Catlas isn't time without the game
         if self.covers != covered and self.pos:
             self.update_nearby()  # the badge: over the game, never over our own page
         if self.shown:
@@ -259,7 +270,7 @@ class Droid(MainWindow):
                 .replace("</head>", '<link rel="stylesheet" href="phone.css">\n<link rel="stylesheet" href="android.css">\n</head>', 1)
                 .replace(phone.QT_SCRIPT, f'<script>window.I18N = {strings}; window.ANDROID = {me};</script>\n'
                                           '<script src="phone.js"></script>\n<script src="android.js"></script>', 1))
-        (Path(PySide6.FOLDERS["cache"]) / "index.html").write_text(html, encoding="utf-8")
+        (Path(PySide6.FOLDERS["data"]) / "index.html").write_text(html, encoding="utf-8")  # not the cache: Android may empty that
 
     def apply_theme(self):
         choice = self.opts["theme"]
@@ -323,6 +334,7 @@ class Droid(MainWindow):
             else:
                 self.stop()
                 self.tracker = None
+                app.TRACKERS.clear()  # the memory is what it was switched off for
         if key in ("mode", *MODES["custom"]) and any(self.shows(k) for k in MODES["custom"]):
             self.host.askOverlay(tr("android.overlayAsk"), tr("android.overlayYes"), tr("update.cancel"))  # only if it isn't allowed yet
         if key == "twoScreens" and self.opts[key] and not self.host.otherScreen():
@@ -350,7 +362,6 @@ class Droid(MainWindow):
         if not ok:
             self.set_state("error", msg("android.noScreen"))
             return
-        self.title = "Genshin Impact"  # there is a game to follow: other maps of it are tried, see start()
         if self.opts["twoScreens"]:
             self.host.otherScreen()  # the game is on the main screen: Android lets an app read only that one
         self.start(AndroidSource(self.host, lambda: not self.covers))
@@ -361,25 +372,27 @@ class Droid(MainWindow):
             self.worker.source.closed = True  # the worker ends, then on_capture_ended() says so
 
     def on_fix(self, *fix):
-        self.game_seen()
-        super().on_fix(*fix)
-
-    def on_paused(self):
-        self.game_seen()
-        super().on_paused()
-
-    def game_seen(self):
         self.seen = time.monotonic()
         if self.worker:
             self.worker.source.rare = False
+        super().on_fix(*fix)
+
+    def on_paused(self):
+        super().on_paused()
+        self.no_fix()
 
     def on_lost(self, checking):
         super().on_lost(checking)
+        self.no_fix()
+
+    def no_fix(self):
+        """A menu, a loading screen, or another app on the screen: the capture can't tell which. Look less often after
+        a minute, and stop after half an hour."""
         gone = time.monotonic() - self.seen
         if self.worker and gone > GIVE_UP:
             self.stop()
             self.set_state("error", msg("android.gaveUp"))
-        elif self.worker and not self.covers:
+        elif self.worker:
             self.worker.source.rare = gone > 60
 
     def start(self, source):
@@ -393,7 +406,6 @@ class Droid(MainWindow):
     def stop(self):
         super().stop()
         if not self.keep:
-            self.title = None
             self.host.stopScreen()
             self.float_map()
 
@@ -405,6 +417,8 @@ class Droid(MainWindow):
             self.keep = False
 
     def on_badge(self, action: str, marker_id: str):
+        if marker_id not in [m["id"] for m in self.closest]:
+            return  # the sample, or a badge that has changed under the finger
         if action == "claim":
             self.claim_from_panel(marker_id)
         elif action == "skip":
@@ -476,7 +490,7 @@ def event(name: str, args: str):
         PySide6.post(lambda: getattr(WINDOW, "on_" + name)(*json.loads(args)))
 
 
-SLOTS = {n for n, f in vars(app.Bridge).items() if callable(f) and not n.startswith("_")}
+SLOTS = {n for n, f in vars(app.Bridge).items() if callable(f) and not n.startswith("_")} - PC_ONLY
 
 
 def main(host, home: str, cache: str, locale: str, lite: bool):
@@ -495,7 +509,8 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
     threading.excepthook = lambda a: log.critical("uncaught exception in %s", a.thread, exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
     app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, Nothing, Nothing, View
-    app.is_foreground = lambda title: not WINDOW.covers  # "the game is in front": our page isn't over its screen
+    # "the game is in front": it is followed and our page isn't over its screen. After Stop, anything may be there
+    app.is_foreground = lambda title: bool(WINDOW.worker) and not WINDOW.covers
     if lite:  # lighter: half as many pictures a second, no full-size map art, and the map doesn't float unless you switch it on
         TrackWorker.PERIOD = 0.2
         app.HdArt.load = lambda self, map_id: None

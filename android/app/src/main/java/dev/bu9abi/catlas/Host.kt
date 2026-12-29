@@ -48,6 +48,7 @@ object Host {
     @Volatile var note = ""  // the notification's words while the screen is read, in the app's language
     @Volatile var stop = ""
     var overlayAsked = false  // once per start is enough
+    var notifyAsked = false
 
     fun start(context: Context) {
         if (::app.isInitialized) return
@@ -91,9 +92,12 @@ object Host {
     // ---------- what droid.py calls ----------
     fun js(code: String) = ui { activity?.web?.evaluateJavascript(code, null) }
 
-    fun load(url: String) {
+    /** False: there is no screen of ours to load it. The next one will, see MainActivity.onCreate. */
+    fun load(url: String): Boolean {
         this.url = url
-        ui { activity?.web?.loadUrl(url) }
+        val a = activity
+        ui { a?.web?.loadUrl(url) }
+        return a != null
     }
 
     fun night(): Boolean = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -165,7 +169,7 @@ object Host {
 
     /** Copies a file the app wrote in its own folder to where the person said, see saveAs. */
     fun deliver(path: String, uri: String): Boolean = try {
-        app.contentResolver.openOutputStream(Uri.parse(uri))!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+        app.contentResolver.openOutputStream(Uri.parse(uri), "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
         true
     } catch (e: Exception) {
         Log.w(TAG, "could not save $uri", e)

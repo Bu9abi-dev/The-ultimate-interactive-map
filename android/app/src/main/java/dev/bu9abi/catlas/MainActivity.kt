@@ -1,11 +1,13 @@
 package dev.bu9abi.catlas
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
@@ -76,6 +78,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         own = false
+        floats()
     }
 
     override fun onStop() {
@@ -105,7 +108,7 @@ class MainActivity : Activity() {
 
     override fun onPictureInPictureModeChanged(pip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(pip, config)
-        web.evaluateJavascript("window.ANDROID && ANDROID.pip && ANDROID.pip($pip)", null)
+        small(pip)
         if (!pip && !started) Host.floatClosed = SystemClock.elapsedRealtime()  // closed, not opened to full size
         shown()
     }
@@ -121,6 +124,9 @@ class MainActivity : Activity() {
         Host.event("shown", "[\"$how\"]")
     }
 
+    /** The page lays itself out as the small window over the game, or as the whole screen again. */
+    private fun small(pip: Boolean) = web.evaluateJavascript("window.ANDROID && ANDROID.pip && ANDROID.pip($pip)", null)
+
     /** The screen this is on. The game must be on the device's first one: Android lets an app read only that. */
     @Suppress("DEPRECATION")
     fun screen(): Int = windowManager.defaultDisplay.displayId
@@ -130,7 +136,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun call(name: String, args: String) {
             Host.call(name, args)
-            if (name == "ready") runOnUiThread { shown() }  // Python may have come up after this screen did
+            if (name == "ready") runOnUiThread {
+                shown()  // Python may have come up after this screen did
+                if (isInPictureInPictureMode) small(true)  // a page loaded anew doesn't know
+            }
         }
     }
 
@@ -153,13 +162,18 @@ class MainActivity : Activity() {
     /** The app's own files for the page, at https://SITE/fs/<path>. Only from the app's own folders. Null: not ours. */
     private fun serve(url: Uri): WebResourceResponse? {
         if (url.host != Host.SITE) return null
-        val path = url.path.orEmpty()
-        val file = File(path.removePrefix("/fs")).canonicalFile
-        if (!path.startsWith("/fs/") || roots.none { file.path.startsWith(it) } || !file.isFile)
-            return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-        val ext = file.extension.lowercase()
-        val type = TYPES[ext] ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-        return WebResourceResponse(type, if (ext in TEXT) "utf-8" else null, file.inputStream())
+        try {
+            val path = url.path.orEmpty()
+            val file = File(path.removePrefix("/fs")).canonicalFile
+            if (path.startsWith("/fs/") && roots.any { file.path.startsWith(it) } && file.isFile) {
+                val ext = file.extension.lowercase()
+                val type = TYPES[ext] ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+                return WebResourceResponse(type, if (ext in TEXT) "utf-8" else null, file.inputStream())
+            }
+        } catch (e: java.io.IOException) {  // gone in between, or a path Android can't make sense of
+            Log.w(TAG, "$url", e)
+        }
+        return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
     @Deprecated("Deprecated in Java")
@@ -172,12 +186,12 @@ class MainActivity : Activity() {
     // ---------- the map over the game ----------
     private fun params() = PictureInPictureParams.Builder().setAspectRatio(Rational(1, 1)).apply {
         if (Build.VERSION.SDK_INT >= 31) {
-            setAutoEnterEnabled(Host.floats && screen() == Display.DEFAULT_DISPLAY)
+            setAutoEnterEnabled(Host.floats && !own && screen() == Display.DEFAULT_DISPLAY)
             setSeamlessResizeEnabled(false)
         }
     }.build()
 
-    /** Host.floats changed. */
+    /** Host.floats changed, or whether we are leaving for a screen we opened ourselves. */
     fun floats() {
         try {
             setPictureInPictureParams(params())
@@ -204,6 +218,7 @@ class MainActivity : Activity() {
     /** To the other screen, see Host.otherScreen(). Android moves the screen that is there instead of making a second. */
     fun moveTo(display: Int): Boolean = try {
         own = true
+        floats()
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle())
         true
@@ -215,6 +230,7 @@ class MainActivity : Activity() {
     // ---------- Android's own screens: they answer in onActivityResult ----------
     fun leave(intent: Intent, request: Int = 0) {
         own = true
+        floats()  // or newer Androids make the small window by themselves
         try {
             startActivityForResult(intent, request)
         } catch (e: RuntimeException) {  // no app for it
@@ -244,7 +260,21 @@ class MainActivity : Activity() {
             leave(if (Build.VERSION.SDK_INT >= 34) manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
                   else manager.createScreenCaptureIntent(), SCREEN)
         }
-        if (overlay) askOverlay(text, yes, no, ask) else ask()
+        // Android 13 and later show the notification, with its Stop button, only after a yes. Asked once: tracking works without
+        val notify = {
+            if (Build.VERSION.SDK_INT >= 33 && !Host.notifyAsked && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                Host.notifyAsked = true
+                after = ask
+                own = true
+                floats()
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+            } else ask()
+        }
+        if (overlay) askOverlay(text, yes, no, notify) else notify()
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        if (request == NOTIFY) after.also { after = null }?.invoke()
     }
 
     fun saveAs(what: String, name: String, mime: String) {
@@ -306,6 +336,7 @@ class MainActivity : Activity() {
         const val SCREEN = 2
         const val SAVE = 3
         const val OPEN = 4
+        const val NOTIFY = 5
         val TEXT = setOf("html", "js", "css", "json", "svg", "txt")
         val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "css" to "text/css", "json" to "application/json",
             "svg" to "image/svg+xml", "png" to "image/png", "jpg" to "image/jpeg", "jpeg" to "image/jpeg", "webp" to "image/webp",

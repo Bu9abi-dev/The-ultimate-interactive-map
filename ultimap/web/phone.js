@@ -125,7 +125,7 @@ if (!window.ANDROID) {
 // The Wake Lock API needs https, which a PC on your Wi-Fi can't offer. A playing video keeps the screen on too, so a
 // silent clip plays behind the map. Safari only counts one with sound switched on (the clip's is silent), started by a
 // tap and not looping; the others count a muted one as long as it is big, and muted leaves your music alone.
-if (!window.ANDROID) {  // there the app keeps the screen on itself
+if (!window.ANDROID) {  // there the game is on the same device, and keeps it awake
   const clip = document.createElement("video"), hint = document.createElement("button"), apple = /Apple/.test(navigator.vendor);
   clip.className = "awake"; clip.playsInline = true; clip.muted = !apple; clip.setAttribute("aria-hidden", "true");
   if (navigator.audioSession) navigator.audioSession.type = "ambient";  // Safari: don't stop your music either

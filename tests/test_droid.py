@@ -24,12 +24,15 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     out = json.loads(result[0][7:])
     lite = flavor == "lite"
     assert out["problems"] == []  # nothing raised anywhere: every part of Qt the logic touches is stood in for
-    assert all(out["page"]) and not out["qt_left"] and out["url"].startswith("https://appassets.androidplatform.net/fs/") and out["url"].endswith("/cache/index.html?")
+    assert all(out["page"]) and not out["qt_left"] and out["url"].startswith("https://appassets.androidplatform.net/fs/") and out["url"].endswith("/catlas/index.html?")
     assert out["tiles"].startswith("https://appassets.androidplatform.net/fs/") and out["tiles"].endswith("/tiles/{z}/{x}_{y}.jpg") and out["hello"]
     assert out["found"] and out["size"] == ([1600, 720] if lite else [2400, 1080])
     assert out["asked_overlay"] is True and "setPlayer" in out["held"]
     assert out["badge"] == {"claim": "Abhaken", "skip": "Überspringen", "spot": ["center", 960, 70], "ids": ["near"]}  # German: the phone's language
     assert out["badge_done"] == [True] and out["modes"] == ["explore", "gamePhoto"]
+    assert out["badge_sent_once"] and out["only_the_shown"]  # a finger on the badge keeps its touch, and claims only what it shows
+    assert out["gave_up"] == ["error", "android.gaveUp"]  # another app on the screen for half an hour: reading it ends
+    assert out["after_stop"] == ["Genshin Impact", False] and not out["phone_server"]
     assert out["floats"] is not lite and out["floats_after"] is lite  # the map over the game: Full's default, Lite's choice
     assert out["one_screen"] is False and out["two_screens"] == [True, False]  # on the other screen nothing needs to float
     assert max(abs(a - b) for a, b in zip(out["layout"], (236, 30, 300, 300))) < 12

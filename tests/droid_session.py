@@ -58,6 +58,7 @@ class Host:
     def __init__(self):
         self.js_calls, self.other, self.shown, self.files = [], [], None, {}  # shown: the badge over the game
         self.screen, self.at, self.layout, self.url, self.screens = False, None, (276, (161, 17)), None, 1
+        self.badges, self.blank = [], False  # every badge as it was sent; blank: another app is on the screen
 
     def __getattr__(self, name):
         return lambda *args: self.other.append((name, args))
@@ -68,6 +69,7 @@ class Host:
 
     def load(self, url):
         self.url = url
+        return True
 
     def night(self):
         return False
@@ -99,12 +101,14 @@ class Host:
         cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
         cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
         img = np.full((360, 648, 3), 60, np.uint8)
-        img[top:top + size, left:left + size] = cv2.resize(mm, (size, size), interpolation=cv2.INTER_AREA)
+        if not self.blank:
+            img[top:top + size, left:left + size] = cv2.resize(mm, (size, size), interpolation=cv2.INTER_AREA)
         if lite:  # it captures at 720 px of height
             img = cv2.resize(img, (432, 240), interpolation=cv2.INTER_AREA)
         return Frame(img, (1600, 720) if lite else (2400, 1080))
 
     def badge(self, text):
+        self.badges.append(text)
         self.shown = json.loads(text)
 
     def displays(self):
@@ -151,11 +155,12 @@ threading.Thread(target=droid.main, args=(host, str(home), str(home / "cache"), 
 
 # the page: made for the WebView, in the phone's language, and told everything once it says it is ready
 wait("the page", lambda: host.url)
-page = (home / "cache" / "index.html").read_text(encoding="utf-8")
+page = (home / "catlas" / "index.html").read_text(encoding="utf-8")
 out["url"], out["page"] = host.url, [s in page for s in ("phone.js", "android.js", "android.css", "window.ANDROID", droid.SITE, '"lang": "de"')]
 out["qt_left"] = "qwebchannel" in page
 droid.call("ready", "[]")
 droid.call("noSuchSlot", "[]")
+droid.call("setPhone", "[true]")  # the PC's: the map for a phone on the same Wi-Fi. Not from here
 droid.call("__init__", "[]")
 wait("the map", lambda: host.last("init") and host.last("setMarkers"))
 out["tiles"] = host.last("init")[0]["tileUrl"]
@@ -178,8 +183,13 @@ out["held"] = sorted(win().held)  # the page isn't on the screen: it is told not
 # the badge over the game, with buttons: walk up to the chest and claim it there
 walk(40, lambda: (host.shown or {}).get("slots"))
 out["badge"] = {k: host.shown[k] for k in ("claim", "skip", "spot")} | {"ids": [s["id"] for s in host.shown["slots"]]}
+for _ in range(6):  # more fixes beside it: the badge is not sent again, or a finger on it would lose its touch
+    walk(1, lambda: True)
+out["badge_sent_once"] = all(a != b for a, b in zip(host.badges, host.badges[1:]))
+droid.event("badge", '["claim", "far"]')  # not what the badge shows: a touch claims only that
 droid.event("badge", '["claim", "near"]')
 wait("the claim", lambda: "near" in win().db.claimed)
+out["only_the_shown"] = "far" not in win().db.claimed
 out["badge_done"] = [s["done"] for s in host.shown["slots"]]
 wait("the badge to go", lambda: not host.shown, 5)
 out["modes"] = sorted(droid.MODES["full"])
@@ -225,8 +235,21 @@ droid.event("opened", json.dumps(["claims", [str(back)]]))
 wait("the import", lambda: "far" in win().db.skipped)
 out["picked_file_gone"] = not back.exists()
 
-# Android takes the screen away: tracking ends and says so. Stop ends the capture
+# another app is on the screen: after a minute Catlas looks less often, and after half an hour it stops by itself
 droid.event("shown", '["gone"]')
+host.blank = True
+wait("the game to go", lambda: win().cap["state"] in ("paused", "searching"))
+win().seen -= 100
+wait("the rest", lambda: win().worker.source.rare)
+time.sleep(1)  # it goes on looking, less often: nothing may raise meanwhile (problems)
+win().seen -= droid.GIVE_UP
+wait("giving up", lambda: not win().worker and not host.screen, 15)
+out["gave_up"] = [win().cap["state"], json.loads(win().cap["shown"][1])["k"]]  # the page isn't on the screen: it is told once it is
+host.blank = False
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen again", lambda: host.screen and win().worker)
+
+# Android takes the screen away: tracking ends and says so. Stop ends the capture
 droid.event("screen_gone", "[]")
 wait("the end", lambda: not win().worker and not host.screen)
 out["ended"] = win().cap["state"]
@@ -234,6 +257,7 @@ droid.call("startWindow", '["Genshin Impact"]')
 wait("the screen again", lambda: host.screen and win().worker)
 droid.call("stop", "[]")
 wait("stop", lambda: not host.screen and not win().worker)
+out["after_stop"] = [win().title, droid.app.is_foreground(win().title)]  # no badge now: what is on the screen may be anything
 
 # two screens: a phone has no other one, and says so. On a Thor Catlas goes over to it, and nothing floats
 droid.event("shown", '["full"]')
@@ -259,6 +283,7 @@ n = len(host.js_calls)
 wait("the answer", lambda: len(host.js_calls) > n)
 out["off"] = [host.screen, win().tracker is None, win().opts["track"]]
 out["settings"] = sorted(json.loads((home / "catlas" / "settings-ultimap-ultimap.json").read_text())["spot"].split())
+out["phone_server"] = bool(win().phone.server)
 out["problems"] = problems
 print("RESULT " + json.dumps(out), flush=True)  # os._exit() below writes nothing out by itself
 os._exit(0)

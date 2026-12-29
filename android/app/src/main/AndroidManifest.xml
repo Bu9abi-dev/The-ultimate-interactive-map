@@ -17,6 +17,10 @@
         android:supportsRtl="true"
         android:theme="@style/Catlas">
 
+        <!-- The page is the app's own and every other address opens in the browser: nothing for Google to check or count -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+
         <!-- configChanges: the page must not load anew when the phone turns, the window floats or moves to the other screen -->
         <activity
             android:name=".MainActivity"

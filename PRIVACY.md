@@ -39,7 +39,8 @@ Android asks you each time you start it, and shows its own sign while it runs. A
 the whole main screen, including other apps and notifications that show on it. The app copies only the top left corner
 out of it, where the game's minimap is, uses it in memory and throws it away. The rest is never copied, saved or sent.
 It has no hotkeys, so it never listens to key presses, and it doesn't read the names of your other apps. The diagnostics
-file holds that corner at most, never the whole screen. What it keeps is in the app's own storage on the device, which
+file holds that corner at most, never the whole screen: the corner as it last was with another app in front of Catlas,
+which is the game's unless you had left the game. Look at the picture before you send the file. What it keeps is in the app's own storage on the device, which
 Android deletes when you uninstall the app.
 
 **Tips.** *Support the app* only opens the developer's [Ko-fi](https://ko-fi.com/bu9abidev) page in your browser. If you

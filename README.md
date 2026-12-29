@@ -115,14 +115,14 @@ New things are tried in **Catlas Beta** first. Expect bugs, and now and then a v
 Catlas as an Android app, for playing Genshin on the same device. It runs the PC app's own code, and it has been tried on very few devices: expect bugs.
 
 - Download it from the [Android beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta), which always has the newest build. It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
-- **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, leaves out the full-size map art, and has a switch that turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
+- **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
 - **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
 - **On a device with two screens** (an AYN Thor, for one) Catlas sits on the second screen and follows you there. The game has to be on the device's main screen, the only one Android lets an app read. After you touch the map, tap the game's screen once so your controls go back to it.
 - Not in it yet: hotkeys, icons on the game's minimap, the tour, a backup folder (there is *Save a copy*), the phone as a second screen, and updating by itself (it tells you and opens the download page).
 
 What it touches on Android:
 
-- **The screen, read only, and only while you track.** Android asks you each time you press *Start*, and shows its own sign while it runs. Android then gives the app the picture of the whole main screen, other apps and notifications included. The app copies only the top left corner out of it, where the game's minimap is, finds you with it and throws it away. Nothing is saved or sent. *Stop*, in the app or on its notification, ends it.
+- **The screen, read only, and only while you track.** Android asks you each time you press *Start*, and shows its own sign while it runs. Android then gives the app the picture of the whole main screen, other apps and notifications included. The app copies only the top left corner out of it, where the game's minimap is, finds you with it and throws it away. Nothing is saved or sent. *Stop*, in the app or on its notification, ends it (Android 13 and newer ask you first whether Catlas may show notifications), and it ends by itself when the game hasn't been found for 30 minutes.
 - **Over the game:** the floating map is the app's own page, made small by Android. The badge is a window over other apps, which you allow in Android's settings, or not: tracking works without it.
 - **The clipboard, only when you press *Import what I copied***. Android 12 and newer tell you when an app does that.
 - **Never the game itself.** It never reads or writes game memory, and never sends touches or key presses to it.

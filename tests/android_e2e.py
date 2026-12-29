@@ -1,6 +1,7 @@
 """The debug APK on an Android emulator, with a made-up map and pictures in the place of the game (FakeGameActivity).
 Does the page come up in Android's WebView, does the screen capture reach the tracker, does the page float over the game,
 does the badge show there and claim at a touch, does Catlas move to a second screen and go on following from there.
+Lite is installed as a person installs it, so Android's question about notifications comes up and is answered there.
 
 .github/workflows/android.yml runs it after the build and prints the screenshots into the job's log.
 
@@ -104,6 +105,12 @@ def logcat(pattern: str) -> list[str]:
     return [line for line in adb("logcat", "-d", "-s", "Catlas:V").splitlines() if re.search(pattern, line)]
 
 
+def fixes() -> int:
+    """How often the app's own log says it found the player: once every ten seconds while it does. The page can't be
+    asked: where nothing floats, it isn't on the screen and is told nothing."""
+    return len(re.findall(r"'fixes': [1-9]", adb("logcat", "-d", "-s", "python.stderr:V")))
+
+
 def tap_text(*labels) -> bool:
     """Presses a button of another app's screen, by what it says: Android's own question about the screen."""
     shell("uiautomator dump /sdcard/ui.xml")
@@ -128,7 +135,7 @@ MAP = fake_map()
 cv2.imwrite(str(data / "map.png"), MAP)
 tiles.make_tiles(str(data / "map.png"), str(data / "tiles"))
 (data / "markers.json").write_text(json.dumps(
-    [{"id": "near", "type": "Common Chest", "x": 905.0, "y": 705.0}, {"id": "far", "type": "Anemoculus", "x": 2000.0, "y": 1500.0}]))
+    [{"id": "near", "type": "Common Chest", "icon": "icons/17.png", "x": 905.0, "y": 705.0}, {"id": "far", "type": "Anemoculus", "x": 2000.0, "y": 1500.0}]))
 game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
@@ -145,8 +152,9 @@ for i in range(40):  # east, up to the chest and past it, 3 map px a picture; th
 with tarfile.open(work / "files.tar", "w") as tar:
     tar.add(work / "files", "files")
 
-say(adb("install", "-r", "-g", apk, timeout=300).strip())
-for op in ("PROJECT_MEDIA", "SYSTEM_ALERT_WINDOW"):  # Android's two questions, answered ahead: nobody is there to press yes
+shell("settings put global overlay_display_devices null; wm user-rotation free; settings put global hide_error_dialogs 1")  # as a fresh device
+say(adb("install", "-r", *([] if lite else ["-g"]), apk, timeout=300).strip())  # -g: yes to notifications ahead. Lite is asked
+for op in ("PROJECT_MEDIA", "SYSTEM_ALERT_WINDOW"):  # Android's two other questions, answered ahead: nobody is there to press yes
     shell(f"appops set {PKG} {op} allow")
 shell("settings put secure immersive_mode_confirmations confirmed")  # or Android explains full screen, over the game's corner
 with open(work / "files.tar", "rb") as f:
@@ -180,6 +188,9 @@ call("setOption", "autoCollect", "false")  # the chest is claimed by a touch bel
 time.sleep(1)
 ev("document.getElementById('goTop').click()")
 time.sleep(3)
+if lite:
+    check("Android asks whether Catlas may show notifications", tap_text("Allow"))
+    time.sleep(3)
 if not logcat("screen capture:"):  # this Android asks all the same
     say("Android's question about the screen:", tap_text("Start now", "Start", "Share screen", "Share entire screen", "Start recording"))
 capture = wait("the capture", lambda: logcat("screen capture:"), 30)
@@ -193,8 +204,7 @@ if lite:
 else:
     check("Full: leaving makes the page a floating window", floating, str(logcat("shown")[-2:]))
 shell(f"am start -n {GAME}")
-tracking = wait("a fix", lambda: ev("last.status && last.status[0] === 'tracking'"), 120)
-check("the tracker finds you on the captured screen", tracking, str(ev("JSON.stringify(last.status)")))
+check("the tracker finds you on the captured screen", wait("a fix", fixes, 120), str(ev("JSON.stringify(last.status)")))
 time.sleep(4)
 shot("5-over-the-game")
 if not lite:
@@ -215,37 +225,46 @@ if not lite:
     time.sleep(3)
     check("Catlas opens to full size again from the floating window", not ev("document.body.classList.contains('pip')"), str(logcat("shown")[-1:]))
     shot("7-back-in-catlas")
-    # the floating window dragged off the screen: the game should still be followed, for the badge. Told, not checked:
-    # where Android puts that window differs
+    # the floating window closed with its X: the game should still be followed, for the badge
     shell("input keyevent KEYCODE_HOME")
     time.sleep(3)
     shell(f"am start -n {GAME}")
     time.sleep(3)
-    pinned = shell("dumpsys activity activities | grep -i -E 'pinned' | head -6")
-    say("the floating window, as Android lists it:", pinned)
-    if (m := re.search(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", pinned)):
+    pinned = lambda: shell("dumpsys activity activities | grep -i -E 'mode=pinned|pinned.*Rect|mBounds=Rect' | head -8")
+    say("the floating window, as Android lists it:", pinned())
+    if (m := re.search(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys activity activities | grep -A 12 'mode=pinned' | grep -m 1 'Rect('"))):
         x1, y1, x2, y2 = map(int, m.groups())
-        shell(f"input swipe {(x1 + x2) // 2} {(y1 + y2) // 2} {(x1 + x2) // 2} {H - 2} 400")
+        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")  # its buttons come up
+        shot("7a-floating-window-buttons")
+        shell(f"input tap {x2 - round(24 * density)} {y1 + round(24 * density)}")  # the X in its corner
         time.sleep(5)
-        say("after dragging it off: shown", [line[-28:] for line in logcat("shown")[-2:]], "| capture still on:", "TrackService" in shell(f"dumpsys activity services {PKG}"),
-            "| app alive:", bool(shell(f"pidof {PKG}").strip()), "| page:", ev("JSON.stringify(last.status)"))
+        before = fixes()
+        if "mode=pinned" in pinned():
+            say("the test could not close the floating window: what follows that is not checked")
+        else:
+            check("with the floating window closed the screen is still read", "TrackService" in shell(f"dumpsys activity services {PKG}"), str([line[-28:] for line in logcat("shown")[-3:]]))
+            check("and the game is still followed", wait("a fix", lambda: fixes() > before, 40))
         shot("7b-floating-window-closed")
 
 # ---------- two screens: Catlas goes to the second one and follows from there ----------
+# As on an AYN Thor: the main screen is wide by nature, the second one is smaller. (With a main screen that has to turn
+# for the game, this emulator left it upright and drew the game on its side once a second screen was there.)
+shell("wm user-rotation lock 1")
 shell(f"am start -n {PKG}/dev.bu9abi.catlas.MainActivity")
-time.sleep(2)
+check("Catlas opens again", wait("the page", lambda: ev("typeof cfg === 'object' && !!cfg && document.getElementById('loader').classList.contains('done')"), 90))
 shell("settings put global overlay_display_devices 1240x1080/320")
 time.sleep(4)
 call("setOption", "twoScreens", "true")
 moved = wait("the move", lambda: [line for line in logcat("shown beside on screen") if not line.rstrip().endswith("screen 0")], 20)
 check("Catlas moves to the second screen", moved, str(logcat("shown|other screen")[-3:]))
 check("the switch stays on", ev("cfg.opts.twoScreens"))
+before = fixes()
 shell(f"am start --display 0 -n {GAME}")
-check("it goes on following from there", wait("a fix", lambda: ev("last.status && last.status[0] === 'tracking'"), 60), str(ev("JSON.stringify(last.status)")))
+check("it goes on following from there", wait("a fix", lambda: fixes() > before and ev("last.status && last.status[0] === 'tracking'"), 90), str(ev("JSON.stringify(last.status)")))
 shot("8-game-screen")
 shot("9-second-screen", page=True)
 say("screens:", re.findall(r"mDisplayId=\d+|mCurrentOrientation=\d|DisplayDeviceInfo\{\"[^\"]*\"", shell("dumpsys display"))[:12])
-shell("settings put global overlay_display_devices null")
+shell("settings put global overlay_display_devices null; wm user-rotation free")
 time.sleep(3)
 
 # ---------- Stop ends the capture ----------
