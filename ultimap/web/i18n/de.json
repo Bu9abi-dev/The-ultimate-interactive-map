@@ -89,7 +89,7 @@
   "opt.overlay": "Symbole auf der Minimap im Spiel",
   "opt.path": "Routenlinie auf der Minimap im Spiel",
   "opt.autoCollect": "Beim Tracking automatisch abhaken",
-  "opt.autoCollectHint": "Hakt eine Truhe, ein Oculus oder ein Rätsel ab, sobald du darauf gestanden hast oder hin- und wieder weggegangen bist – mit Rückgängig-Hinweis. Nur auf deiner Ebene, also nicht die Truhe über deiner Höhle. Liegen zwei nah beieinander, wählst du aus, welches.",
+  "opt.autoCollectHint": "Hakt eine Truhe, ein Oculus oder ein Rätsel ab, sobald du darauf gestanden hast oder hin- und wieder weggegangen bist – mit Rückgängig-Hinweis. Nur auf deiner Ebene, also nicht die Truhe über deiner Höhle. Liegen zwei nah beieinander, wählst du aus, welches. Was du rückgängig machst, bleibt, bis du es selbst abhakst oder überspringst.",
   "opt.hideClaimed": "Abgehakte auf der Karte ausblenden",
   "opt.floors": "Beim Zoomen alle unterirdischen Karten zeigen",
   "opt.popout": "Schwebende Karte",

@@ -2031,7 +2031,7 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
-        for kind in ("skipped", "imported", "farmed"):
+        for kind in ("skipped", "imported", "farmed", "undone"):
             if (side := Path(skip_file(str(src), kind))).exists():
                 os.replace(side, skip_file(str(dst), kind))
         if self.backup_dir:
@@ -2444,7 +2444,7 @@ class MainWindow(QMainWindow):
                     if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
             mine = [n for n in near if wanted(n[0], **offer)]  # on a route: only its stops...
             near = mine if mine[:1] == near[:1] else []  # ...and not while you stand at something else
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            got = [m for m in self.auto.update(near, r, time.monotonic()) if self.db.left(m) and m["id"] not in self.db.undone]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
@@ -2856,7 +2856,7 @@ class MainWindow(QMainWindow):
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
-            self.auto.spared |= {mid} if isinstance(mid, str) else set(mid) if isinstance(mid, list) else set()
+            self.auto.spared |= set(mid) if isinstance(mid, list) else set()
             if mid[0] == "skip":
                 self.set_skipped(mid[1], False)
             elif mid[0] == "import":

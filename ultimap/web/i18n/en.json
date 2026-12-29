@@ -89,7 +89,7 @@
   "opt.overlay": "Icons on in-game minimap",
   "opt.path": "Route path on in-game minimap",
   "opt.autoCollect": "Auto-collect while tracking",
-  "opt.autoCollectHint": "Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which.",
+  "opt.autoCollectHint": "Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which. One you undo stays until you claim or skip it yourself.",
   "opt.hideClaimed": "Hide claimed on map",
   "opt.floors": "Show all underground maps when zoomed in",
   "opt.popout": "Pop-out map",

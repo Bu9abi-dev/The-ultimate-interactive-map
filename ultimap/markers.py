@@ -74,6 +74,7 @@ class MarkerDB:
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back
         self.imported = self._load(self._side("imported"), None)[0]  # claims that came from HoYoLAB, so they can be taken out again
+        self.undone = self._load(self._side("undone"), None)[0]  # pins you unclaimed one by one: auto-collect never claims these again, only you do
         try:  # farmed spots that are still growing back: {"map/item/x/y": when they're back}
             with open(self._side("farmed"), encoding="utf-8") as f:
                 self.farmed = {k: t for k, t in json.load(f).items() if t > time.time()}
@@ -137,6 +138,9 @@ class MarkerDB:
 
     def set_claimed(self, marker_id: str, claimed: bool = True):
         (self.claimed.add if claimed else self.claimed.discard)(marker_id)
+        if not claimed and marker_id not in self.undone:
+            self.undone.add(marker_id)
+            _write(self._side("undone"), sorted(self.undone))
         self.save()
 
     def set_skipped(self, ids, skipped: bool = True):
@@ -208,7 +212,7 @@ class AutoCollect:
     def __init__(self, hits: int = 2, dwell: float = 2.0):
         self.hits, self.dwell = hits, dwell
         self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first, had company]
-        self.spared: set[str] = set()  # claims you undid: left alone until you walk away
+        self.spared: set[str] = set()  # a whole region's or import's claims you undid: left alone until you walk away. For single ones see MarkerDB.undone
 
     def reset(self):
         self.seen.clear()
