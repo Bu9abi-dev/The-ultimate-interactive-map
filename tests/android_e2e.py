@@ -5,6 +5,7 @@ does the badge show there and claim at a touch, does Catlas move to a second scr
 .github/workflows/android.yml runs it after the build and prints the screenshots into the job's log.
 
 Usage: python tests/android_e2e.py <debug apk> <full|lite> <folder for screenshots>, with one emulator on adb."""
+import base64
 import json
 import re
 import subprocess
@@ -52,28 +53,38 @@ def check(name: str, ok, detail=""):
     say(("ok   " if ok else "MISS ") + name, detail)
 
 
-def shot(name: str, display: str = ""):
-    png = subprocess.run(["adb", "exec-out", "screencap", "-p", *(["-d", display] if display else [])], capture_output=True, timeout=60).stdout
-    img = cv2.imdecode(np.frombuffer(png, np.uint8), 1)
+def shot(name: str, page=False):
+    """The device's first screen, or with page=True the app's page as the WebView draws it, wherever that is."""
+    time.sleep(1.5)  # the emulator draws slowly
+    if page:
+        data = base64.b64decode((cdp("Page.captureScreenshot", format="png") or {}).get("data", ""))
+    else:
+        data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), 1) if data else None
     if img is None:
         return say("no screenshot for", name)
     scale = 720 / max(img.shape[:2])
     cv2.imwrite(str(out / f"{'lite' if lite else 'full'}-{name}.jpg"), cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 60])
 
 
-def ev(expr: str):
-    """Runs JavaScript in the app's page, through the WebView's debugging port (debug builds only)."""
+def cdp(method: str, **params):
+    """Asks the app's page something through the WebView's debugging port (debug builds only)."""
     try:
         pages = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=5))
         page = next(p for p in pages if p["type"] == "page" and "appassets" in p["url"])
-        ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=10, suppress_origin=True)
-        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expr, "returnByValue": True}}))
+        ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
+        ws.send(json.dumps({"id": 1, "method": method, "params": params}))
         while (m := json.loads(ws.recv())).get("id") != 1:
             pass
         ws.close()
-        return m["result"]["result"].get("value")
+        return m["result"]
     except Exception:
         return None
+
+
+def ev(expr: str):
+    """Runs JavaScript in the app's page."""
+    return ((cdp("Runtime.evaluate", expression=expr, returnByValue=True) or {}).get("result") or {}).get("value")
 
 
 def wait(what: str, look, seconds=90):
@@ -122,8 +133,8 @@ game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
 size, left, top = round(276 * s), round(161 * s), round(17 * s)  # a phone's minimap, see droid.RECT
-for i in range(40):  # east, past the chest, and back: 3 map px a picture
-    at = (800 + 3 * (i if i < 20 else 40 - i), 700)
+for i in range(40):  # east, up to the chest and past it, 3 map px a picture; then from the start again
+    at = (800 + 3 * i, 700)
     mm = fake_minimap(MAP, *at, 182 / 218)
     cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
     cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
@@ -137,6 +148,7 @@ with tarfile.open(work / "files.tar", "w") as tar:
 say(adb("install", "-r", "-g", apk, timeout=300).strip())
 for op in ("PROJECT_MEDIA", "SYSTEM_ALERT_WINDOW"):  # Android's two questions, answered ahead: nobody is there to press yes
     shell(f"appops set {PKG} {op} allow")
+shell("settings put secure immersive_mode_confirmations confirmed")  # or Android explains full screen, over the game's corner
 with open(work / "files.tar", "rb") as f:
     say(adb("exec-in", "run-as", PKG, "tar", "-xf", "-", stdin=f).strip())
 check("the test's map is in the app's folder", "map.png" in shell(f"run-as {PKG} ls files/catlas/data"))
@@ -198,11 +210,26 @@ if badge:
     claimed = wait("the claim", lambda: "near" in shell(f"run-as {PKG} cat files/catlas/claimed.json"), 20)
     check("a touch on the badge claims the chest", claimed, shell(f"run-as {PKG} ls files/catlas"))
     check("the game stays in front", "FakeGameActivity" in shell("dumpsys activity activities | grep -E 'ResumedActivity|mFocusedApp'"))
-if not lite:  # close the floating window: tracking goes on for the badge
+if not lite:
     shell(f"am start -n {PKG}/dev.bu9abi.catlas.MainActivity")
     time.sleep(3)
-    check("a touch on the floating window opens Catlas again", not ev("document.body.classList.contains('pip')"), str(logcat("shown")[-1:]))
+    check("Catlas opens to full size again from the floating window", not ev("document.body.classList.contains('pip')"), str(logcat("shown")[-1:]))
     shot("7-back-in-catlas")
+    # the floating window dragged off the screen: the game should still be followed, for the badge. Told, not checked:
+    # where Android puts that window differs
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    shell(f"am start -n {GAME}")
+    time.sleep(3)
+    pinned = shell("dumpsys activity activities | grep -i -E 'pinned' | head -6")
+    say("the floating window, as Android lists it:", pinned)
+    if (m := re.search(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", pinned)):
+        x1, y1, x2, y2 = map(int, m.groups())
+        shell(f"input swipe {(x1 + x2) // 2} {(y1 + y2) // 2} {(x1 + x2) // 2} {H - 2} 400")
+        time.sleep(5)
+        say("after dragging it off: shown", [line[-28:] for line in logcat("shown")[-2:]], "| capture still on:", "TrackService" in shell(f"dumpsys activity services {PKG}"),
+            "| app alive:", bool(shell(f"pidof {PKG}").strip()), "| page:", ev("JSON.stringify(last.status)"))
+        shot("7b-floating-window-closed")
 
 # ---------- two screens: Catlas goes to the second one and follows from there ----------
 shell(f"am start -n {PKG}/dev.bu9abi.catlas.MainActivity")
@@ -214,11 +241,10 @@ moved = wait("the move", lambda: [line for line in logcat("shown beside on scree
 check("Catlas moves to the second screen", moved, str(logcat("shown|other screen")[-3:]))
 check("the switch stays on", ev("cfg.opts.twoScreens"))
 shell(f"am start --display 0 -n {GAME}")
-time.sleep(6)
-check("it goes on following from there", ev("last.status && last.status[0] === 'tracking'"), str(ev("JSON.stringify(last.status)")))
+check("it goes on following from there", wait("a fix", lambda: ev("last.status && last.status[0] === 'tracking'"), 60), str(ev("JSON.stringify(last.status)")))
 shot("8-game-screen")
-if moved:
-    shot("9-second-screen", re.search(r"screen (\d+)", moved[-1]).group(1))
+shot("9-second-screen", page=True)
+say("screens:", re.findall(r"mDisplayId=\d+|mCurrentOrientation=\d|DisplayDeviceInfo\{\"[^\"]*\"", shell("dumpsys display"))[:12])
 shell("settings put global overlay_display_devices null")
 time.sleep(3)
 

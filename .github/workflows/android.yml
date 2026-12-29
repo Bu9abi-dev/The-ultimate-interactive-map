@@ -83,9 +83,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            python tests/android_e2e.py android/app/build/outputs/apk/full/debug/app-full-debug.apk full shots
-            python tests/android_e2e.py android/app/build/outputs/apk/lite/debug/app-lite-debug.apk lite shots
+          script: python tests/android_e2e.py android/app/build/outputs/apk/full/debug/app-full-debug.apk full shots; a=$?; python tests/android_e2e.py android/app/build/outputs/apk/lite/debug/app-lite-debug.apk lite shots; b=$?; exit $((a + b))
       - name: Screenshots, as text in this log
         if: always()
         run: for f in shots/*.jpg; do [ -f "$f" ] && echo "SHOT $(basename "$f") $(base64 -w0 "$f")"; done; true
