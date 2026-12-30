@@ -45,7 +45,7 @@
   "row.faqSub": "Bans, your progress, HoYoLAB",
   "faq.lost.a": "Keep the game on the main screen and its minimap free: no floating map, chat bubble or notification over it. Lock the minimap's direction in the game's settings so the N stays at the top. Then press Find me. The small round picture on the map shows what the app sees: tap it for more fixes.",
   "faq.devices.q": "Is there a version for iPhone or PlayStation?",
-  "faq.devices.a": "No. Catlas is there for Android and for computers, not for iPhone, PlayStation or Xbox.",
+  "faq.devices.a": "No. Catlas is there for Android and for computers, not for iPhone, PlayStation or Xbox. An iPhone can show the map in its browser, though: More, then Second phone as the map.",
   "faq.missing.a": "Press Update map under More, Help and safety. The pins come from HoYoLAB, so new ones show once HoYoLAB has them. Also check that no filter hides it.",
   "faq.known.a": "No, it only sees your minimap. Under More, My progress you can import what you marked on the HoYoLAB map, or mark whole regions as done. After that, Auto-collect ticks things off as you walk up to them.",
   "msg.pickHere": "Tap where you are on the map",
