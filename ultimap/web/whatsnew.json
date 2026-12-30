@@ -271,5 +271,10 @@
     "en": ["Feedback, and answers to common questions", "The new Feedback button at the bottom left opens a short form for bugs, ideas and questions. For a bug, attach the full log and a screenshot. Settings now has an FAQ too."],
     "ar": ["ملاحظاتك، وإجابات عن الأسئلة الشائعة", "يفتح زر «ملاحظات» الجديد في أسفل الشريط الجانبي نموذجًا قصيرًا للمشكلات والأفكار والأسئلة. إذا كانت مشكلة، فأرفق السجل الكامل ولقطة شاشة. وفي «الإعدادات» صفحة جديدة للأسئلة الشائعة."],
     "de": ["Feedback und Antworten auf häufige Fragen", "Der neue Knopf „Feedback“ unten am Rand öffnet ein kurzes Formular für Fehler, Ideen und Fragen. Häng bei einem Fehler das volle Protokoll und einen Screenshot an. In den Einstellungen gibt es jetzt auch häufige Fragen."]
+  },
+  {
+    "en": ["Catlas for Android (beta)", "Catlas is now an Android app too, for playing Genshin on the same device. The map floats over the game, sits on a second screen, or opens on a second phone. It is new and has been tried on very few devices. Get it from the Releases page on GitHub."],
+    "ar": ["Catlas لنظام Android (تجريبي)", "أصبح Catlas تطبيقًا لنظام Android أيضًا، لمن يلعب Genshin على الجهاز نفسه. الخريطة تطفو فوق اللعبة، أو تستقر على شاشة ثانية، أو تُفتح على هاتف ثانٍ. التطبيق جديد وجُرّب على أجهزة قليلة جدًا. نزّله من صفحة الإصدارات على GitHub."],
+    "de": ["Catlas für Android (Beta)", "Catlas gibt es jetzt auch als Android-App, wenn du Genshin auf demselben Gerät spielst. Die Karte schwebt über dem Spiel, liegt auf einem zweiten Bildschirm oder öffnet sich auf einem zweiten Handy. Sie ist neu und wurde auf sehr wenigen Geräten ausprobiert. Du bekommst sie auf der Releases-Seite bei GitHub."]
   }
 ]
