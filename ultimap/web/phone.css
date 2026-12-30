@@ -7,23 +7,25 @@ button, select, label { touch-action: manipulation; }
 #map { inset: 0 0 calc(var(--sheet) - 20px) 0; }  /* runs on under the sheet's round corners */
 :is(.half, .tall) #map { transition: bottom 0s .25s; }  /* gets smaller once the sheet covers it */
 
-.panel { inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 0 12px; gap: 16px; background: var(--solid); transition: height .25s var(--ease);
+.rail, .topbar, .notices, .pc, .then { display: none; }  /* the PC's buttons and pages */
+.panel { display: flex; inset: auto 0 0 0; width: auto; height: var(--sheet); padding: 0 12px; gap: 16px; background: var(--solid); transition: height .25s var(--ease);
   border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 24px rgba(22, 27, 39, .18); overscroll-behavior: contain; }
 .tall .panel { height: calc(100dvh - 72px - env(safe-area-inset-top)); }
 .small .panel { overflow: hidden; }
 .panel.drag { transition: none; }
 .panel > *, .panel .label { flex: none; }
-.panel > :not([data-phone]), .panel-grip, .status .preview, #keys, .tools > :not(#undo), #regDone, #regReset, kbd { display: none; }
+.panel > :not([data-phone]), .go-top, kbd { display: none; }
 .panel[data-page=near] > :is([data-phone=routes], [data-phone=show]),
 .panel[data-page=routes] > :is([data-phone=near], [data-phone=show]),
 .panel[data-page=show] > :is([data-phone=near], [data-phone=routes]) { display: none; }
 
 /* its top row: drag it, or tap it, to make the sheet bigger or smaller */
 .status, [dir=rtl] .status { position: sticky; top: 0; z-index: 2; height: var(--row); margin: 0 -12px -12px; padding: 10px 6px 0 18px; gap: 4px;
-  border: 0; border-radius: 0; background: var(--solid); touch-action: none; user-select: none; -webkit-user-select: none; }
+  border: 0; border-radius: 0; background: var(--solid); box-shadow: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 [dir=rtl] .status { padding: 10px 18px 0 6px; }
 .status::before { content: ""; position: absolute; top: 7px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: var(--line-hi); }
 .status .dot { margin-inline-end: 10px; }
+.status .say { flex: 1; min-width: 0; }
 .status b { font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status span { font-size: 14px; line-height: 1.25; }
 #statusSub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -58,11 +60,13 @@ button, select, label { touch-action: manipulation; }
 .nearby .claim svg { width: 22px; height: 22px; }
 .nearby .claim:active { color: var(--on-ink); background: var(--ink); }
 
-.foot { margin: 0; font-size: 14px; }
+.foot { font-size: 14px; }
+.claimed-count b { font-size: 20px; }
 .label { font-size: 13px; }
 .hint { font-size: 14px; }
-.link, .tools .link { min-height: 44px; padding: 0; font-size: 15px; }
-.ghost, .ghost.tall { min-height: 48px; font-size: 15px; }
+.link { min-height: 44px; padding: 0; font-size: 15px; }
+.ghost, .ghost.tall, .panel .primary { min-height: 48px; font-size: 15px; }
+.panel section > .row { margin-top: 8px; }
 .chips { gap: 8px; } .chip { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 15px; }
 .switch, summary { min-height: 48px; } summary { font-size: 15px; }
 select, .search, .setup .txt { height: 48px; font-size: 16px; }  /* below 16px iPhones zoom in on it */
@@ -79,10 +83,22 @@ select, .search, .setup .txt { height: 48px; font-size: 16px; }  /* below 16px i
 
 /* next to you, or a pin you tapped: a card in the sheet's place, a bit higher so the photo is large. The map stays free */
 body.isnear { --sheet: calc(50dvh + var(--tabs)); } body.ispin { --sheet: 56dvh; }
-.near, body.isnear.guiding .near { inset: auto 0 0 0; height: var(--sheet); max-height: none; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+.near, body.isnear.guiding .near { inset: auto 0 0 0; width: auto; height: var(--sheet); max-height: none; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); overflow: visible;
   border-width: 1px 0 0; border-radius: 20px 20px 0 0; background: var(--solid); box-shadow: 0 -8px 24px rgba(22, 27, 39, .18); }
+.near article { min-height: 0; display: flex; flex-direction: column; align-items: stretch; }
+.near article::before { display: none; }
+.near header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; }
+.near .ask[hidden] ~ .two header { padding-inline-end: 52px; }  /* room for the close button */
+.near header img { flex: none; }
+.near header b { flex: 999; min-width: min-content; max-height: none; }  /* no room for its longest word: the button gets its own row */
+.near .ug { flex: none; }
+.near article .take { flex: 1 1 auto; margin: 0; min-height: 44px; }
+.near .ask { display: flex; align-items: center; min-height: 44px; padding-inline-end: 52px; }
+.near .two { min-height: 0; }
+.near .photo { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; }
+body.isnear .gps[data-s=here] { display: none; }  /* the card says the same, bigger */
 #near { bottom: var(--tabs); height: calc(var(--sheet) - var(--tabs)); padding-bottom: 12px; }  /* the tabs stay in reach below it */
-.near .icon-btn { top: 12px; inset-inline-end: 12px; }
+.near .icon-btn { top: 12px; inset-inline-end: 12px; width: 44px; height: 44px; }
 .near .two { flex: 1; overflow-y: auto; }  /* a small phone: scrolls, never runs over the tabs */
 .near .ask { font-size: 14px; line-height: 1.35; }
 .near header { flex: none; }
@@ -124,7 +140,8 @@ body.guiding .toast, .guiding .awake-hint { top: auto; bottom: calc(var(--sheet)
 [dir=rtl] .awake-hint { left: auto; right: 12px; }
 .awake-hint[hidden] { display: none; }
 
-@media (orientation: landscape) {  /* --notch: the same on both sides */
+/* side by side: a phone on its side, or a tablet. Not a small screen that is nearly square, like a handheld's second one */
+@media (orientation: landscape) and (min-aspect-ratio: 3/2), (orientation: landscape) and (min-width: 700px) {  /* --notch: the same on both sides */
   :root { --notch: env(safe-area-inset-right); --sheet: 0px; --side: calc(340px + var(--notch)); }
   body.small { --sheet: var(--row); --side: 0px; }
   body.isnear, body.ispin { --sheet: 0px; --side: calc(340px + var(--notch)); }

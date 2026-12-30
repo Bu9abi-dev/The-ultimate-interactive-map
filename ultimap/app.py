@@ -22,13 +22,13 @@ import urllib.request
 import zipfile
 from collections import Counter, OrderedDict
 from dataclasses import replace
-from itertools import takewhile
+from itertools import islice, takewhile
 from pathlib import Path
 from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -39,40 +39,48 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsOpacityEffect
 from . import hotkeys, i18n, importer, phone
 from . import log as applog
 from .i18n import msg, tr
-from .version import VERSION
+from .version import BETA, VERSION
 
 try:
     import segno
 except ImportError:  # running from source without the new requirement: the phone dialog shows the link without its QR code
     segno = None
 
-from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, find_window, is_foreground, list_windows,
+from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, covers, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
 from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
-from .markers import AutoCollect, MarkerDB, category, claimable, skip_file, wanted
+from .markers import AutoCollect, MarkerDB, category, claimable, read_backup, skip_file, wanted, write_backup
 from .respawn import back_at
-from .routes import door, located, next_stop, region_route, teleport_to
+from .routes import _d, detour, door, located, next_stop, region_route, teleport_to
+from .terrain import Terrain, ahead, curve
 from .tiles import TILE, read_image, tile_level, to_view, view_tiles
 from .tracker import MINIMAP_RECT_1080P, MinimapTracker, find_minimap, heading
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"  # dev checkout; the installed app points this at AppData in main()
 MAP_ID = 2  # HoYoLAB map shown now (importer.MAPS); MainWindow sets it from settings
+MAP_OLD = 30  # days after which the app offers "Update map": a Genshin version with new pins comes every 6 weeks
 HOTKEYS = dict(hotkeys.DEFAULTS)  # action -> combo; MainWindow puts your own keys in
 CATS = ("chests", "oculi", "puzzles", "other")
 # Overlay mode -> what draws over the game in it. "safe" (the default): nothing. "custom": those of these that are switched on.
 MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "overlay", "path"),
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
-SIZES = {"panelW": 316, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the panel in px, the rest in % of the original
+SIZES = {"panelW": 380, "cardW": 400, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the page and the photo card in px, the rest in % of the original
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
 REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
-LINKS = {"repo": REPO, "releases": REPO + "/releases", "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new"}
-LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
-SETUP = Path(tempfile.gettempdir()) / "UltimateMap-Setup.exe"  # an update waits here to be run; clean_up() deletes it
+# Catlas Beta is an app of its own next to Catlas. Whatever it reads or writes needs a name of its own here.
+NAME = "Catlas Beta" if BETA else "Catlas"
+FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
+SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
+LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
+         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
+         "feedback": "https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform"}
+# "latest" is never a pre-release, which the beta is: one release that every beta build replaces
+LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
+SETUP = Path(tempfile.gettempdir()) / ("Catlas-Beta-Setup.exe" if BETA else "UltimateMap-Setup.exe")  # an update waits here to be run; clean_up() deletes it
 
 
 def newer(tag: str, current: str) -> bool:
@@ -213,6 +221,22 @@ def colours(view) -> int:
     return len({img.pixel(x, y) for x in range(0, img.width(), 50) for y in range(0, img.height(), 50)})
 
 
+def start_beta(settings: QSettings, catlas: QSettings):
+    """First start of Catlas Beta: copy the settings and claims of Catlas, which stay as they are. Not its backup folder,
+    or both apps would keep their claims in the same files."""
+    if settings.contains("version"):  # saved once the first start got as far as the page
+        return
+    for k in catlas.allKeys():
+        if k not in ("version", "backupDir") and not settings.contains(k):  # the language may be there: picked in the installer
+            settings.setValue(k, catlas.value(k))
+    settings.sync()  # it may start itself again as administrator now
+    mine = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    mine.mkdir(parents=True, exist_ok=True)
+    for f in mine.with_name("UltimateMap").glob("*.json"):
+        if not (mine / f.name).exists():
+            shutil.copy2(f, mine)
+
+
 def claims_dir() -> Path:
     """Claims live in the user's AppData, so re-cloning the repo or re-importing the map keeps them."""
     d = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
@@ -232,7 +256,7 @@ def profile_file(name: str) -> str:
 def onedrive_dir() -> str:
     """Suggested backup folder: OneDrive syncs it to the cloud, so a dead PC loses nothing."""
     od = os.environ.get("OneDrive") or os.environ.get("OneDriveConsumer")
-    return str(Path(od) / "UltimateMap") if od else ""
+    return str(Path(od) / FOLDER) if od else ""
 
 
 def map_dir(map_id: int | None = None) -> Path:
@@ -294,11 +318,31 @@ class ImportWorker(QThread):
     def run(self):
         from .importer import run_import
         try:
+            if BETA and not map_ready(self.map_id) and self.copy_map():
+                self.ok = True
+                return
             run_import(str(map_dir(self.map_id)), map_id=self.map_id, lang=self.lang, progress=lambda s, f: self.progress.emit(s, f))
             self.ok = True
         except Exception as e:  # network down, API changed...: show it, keep the app usable for a retry
             log.exception("map download failed")
             self.failed.emit(importer.error_kind(e), f"{type(e).__name__}: {e}")
+
+    def copy_map(self) -> bool:
+        """Catlas Beta: take the map that Catlas has downloaded, if there is one, instead of downloading it again."""
+        new = map_dir(self.map_id)
+        old = DATA.parent.with_name("UltimateMap") / "data" / new.relative_to(DATA)
+        if not (old / "markers.json").exists():
+            return False
+        self.progress.emit("Copying the map from Catlas", 0.1)
+        later = ("markers.json", "maps")  # markers.json says the map is complete, so it goes last; maps: the other maps
+        try:
+            shutil.copytree(old, new, ignore=lambda d, names: later if Path(d) == old else (), dirs_exist_ok=True)
+            shutil.copy2(old / "markers.json", new)
+        except OSError as e:  # shutil.Error too
+            log.warning("can't copy the map: %s", e)
+            return False
+        self.lang = QSettings("ultimap", "ultimap").value(f"dataLang/{self.map_id}", "en-us")
+        return map_ready(self.map_id)
 
 
 class UpdateWorker(QThread):
@@ -471,10 +515,12 @@ class RouteData(QObject):
     icons = Signal(int)  # map id: item icons downloaded (or their links saved)
     spots = Signal(int, list, list)  # map id, label ids, [{x, y, ug, item}]
     guide = Signal(int, str, list, int)  # map id, route name, stops (see region_route), the item it's for (0: what's left)
+    line = Signal(int, list)  # which one was asked for, the line on the map: points per leg (see terrain.py)
     failed = Signal(str)
 
     def __init__(self):
         super().__init__()
+        self.terrain: dict[int, Terrain | None] = {}  # map id -> what its picture says about the ground
         self.lock = threading.Lock()  # one download at a time: they share cache files, and the next one then finds it cached
         self.doors: dict[int, list[dict]] = {}  # map id -> ways underground (importer.doors), there once a route has loaded
 
@@ -494,6 +540,31 @@ class RouteData(QObject):
             except Exception as e:  # offline, or a map without any: the line goes straight to underground pins
                 log.warning("cave entrances failed: %s", e)
         return self.doors.get(map_id, [])
+
+    def land(self, map_id) -> Terrain | None:
+        if map_id not in self.terrain:
+            try:
+                self.terrain[map_id] = Terrain(str(map_dir(map_id)), map_id, read_floors(map_id))
+            except Exception as e:  # routes work without it: straight over everything
+                log.warning("terrain failed: %s", e)
+                self.terrain[map_id] = None
+        return self.terrain[map_id]
+
+    def far(self, map_id):
+        """How far it is from one place to another, as routes.py takes it."""
+        land = self.terrain.get(map_id)
+        return land.walk if land else _d
+
+    def plan_line(self, map_id, n, stops):
+        threading.Thread(target=self._line, args=(map_id, n, stops), daemon=True).start()
+
+    def _line(self, map_id, n, stops):
+        try:
+            legs = self.land(map_id).line(stops, self.doors.get(map_id, []))
+        except Exception as e:
+            log.warning("route line failed: %s", e)
+            legs = curve([(s["x"], s["y"]) for s in stops])
+        self.line.emit(n, legs)
 
     def load_spots(self, map_id, label_ids):
         threading.Thread(target=self._run, args=(self.spots, map_id, importer.spots_of, (label_ids,), i18n.hoyolab_lang()),
@@ -521,7 +592,7 @@ class RouteData(QObject):
             ways = importer.waypoints(str(map_dir(map_id)), map_id=map_id, lang=lang)
         except Exception as e:  # offline: the route still works, it just can't say where to teleport
             log.warning("waypoints failed: %s", e)
-        self.guide.emit(map_id, name, region_route(left, ways, start, self._doors(map_id, lang), best_first=bool(item)), item)
+        self.guide.emit(map_id, name, region_route(left, ways, start, self._doors(map_id, lang), best_first=bool(item), terrain=self.land(map_id)), item)
 
     def _run(self, signal, map_id, fn, args, lang="en-us"):
         try:
@@ -573,6 +644,7 @@ class TrackWorker(QThread):
     STRONG = 25  # inliers of a local match that prove the minimap is there, whatever the menu check says
     SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
     EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
+    PERIOD = 0.1  # seconds from one frame to the next: 10 a second is plenty for walking speed
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -637,6 +709,7 @@ class TrackWorker(QThread):
         win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
         logged, errors = time.perf_counter(), 0
         seen, state, fix, shown = None, None, None, False  # the last crop that was matched, what came of it, and is the preview up to date
+        previewed = 0.0  # when the page last got one
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             cmd, self.cmd = self.cmd, None
@@ -663,7 +736,8 @@ class TrackWorker(QThread):
                     still = state == "fix" and same and fix[-1] == self.tracker.floor_seen  # else a new floor still has to prove itself
                     slow = (state == "paused" and self.gate.visible(mm) is False
                             or state == "lost" and t0 - lost_since > 3 and not self.guard.pending)
-                    matched = bool(cmd) or not (still or slow and n % self.EVERY)
+                    # (a source that already reads only now and then, as Android's does without the game in sight, has every picture matched)
+                    matched = bool(cmd) or not (still or slow and n % self.EVERY and not getattr(self.source, "rare", False))
                     if matched:
                         seen = mm
                         state, f = self.step(mm)
@@ -695,8 +769,8 @@ class TrackWorker(QThread):
                         win["paused"] += 1
                         self.paused.emit()
                     n += 1
-                    if n % 3 == 1 and not shown:  # preview at ~3 Hz is enough to see what the app sees
-                        shown = True
+                    if not shown and t0 - previewed >= 1:  # once a second is enough to see what the app sees
+                        shown, previewed = True, t0
                         jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                         self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
                 errors = 0
@@ -720,7 +794,7 @@ class TrackWorker(QThread):
                     log.info("tracking: %s", st)
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
-            time.sleep(max(0.0, 0.1 - (time.perf_counter() - t0)))  # ~10 Hz is plenty for walking speed
+            time.sleep(max(0.0, self.PERIOD - (time.perf_counter() - t0)))
         cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)
@@ -1192,21 +1266,24 @@ def paint_arrow(p: QPainter, tip: QPointF, ux: float, uy: float, col: QColor):
     p.drawPolygon(QPolygonF([tip, back + side, back - side]))
 
 
-def paint_path(p: QPainter, pts: list[QPointF], gap: float):
-    """The walk ahead: from you (pts[0]) through the next stops. Starts gap px out, so your own arrow stays clear."""
-    if len(pts) < 2:
+def paint_path(p: QPainter, you: QPointF, legs: list[list[tuple[float, float]]], scale: float, gap: float):
+    """The walk ahead: from you through the next stops, a leg to each (px from you, scale px of them in one here).
+    Starts gap px out, so your own arrow stays clear."""
+    if not legs:
         return
-    d = pts[1] - pts[0]
+    pts = [you + QPointF(x / scale, y / scale) for leg in legs for x, y in leg]
+    d = pts[0] - you
     n = (d.x() ** 2 + d.y() ** 2) ** 0.5
-    line = QPolygonF(([pts[0] + d * (gap / n)] if n > gap else []) + pts[1:])
+    out = next((k for k, q in enumerate(pts) if (q.x() - you.x()) ** 2 + (q.y() - you.y()) ** 2 > gap ** 2), len(pts))
+    line = QPolygonF(([you + d * (gap / n)] if n > gap else []) + pts[out:])
     p.setBrush(Qt.NoBrush)
     for col, w in ((QColor(7, 8, 12, 170), 5.5), (ROUTE_COLOR, 3)):  # dark edge: shows on snow and sea alike
         p.setPen(QPen(col, w, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.drawPolyline(line)
     p.setPen(QPen(QColor(7, 8, 12, 170), 1.5))
     p.setBrush(ROUTE_COLOR)
-    for stop in pts[1:]:  # under the icons: with those switched off, this is where to stop
-        p.drawEllipse(stop, 4, 4)
+    for leg in legs:  # under the icons: with those switched off, this is where to stop
+        p.drawEllipse(you + QPointF(*leg[-1]) / scale, 4, 4)
 
 
 def paint_teleport(p: QPainter, bottom: QPointF):
@@ -1238,7 +1315,7 @@ class MinimapOverlay(QWidget):
         self.items: list[tuple[dict, float, float]] = []  # marker, dx, dy in map px from the player
         self.scale = 0.83  # map px per minimap screen px (physical); updated from every fix
         self.near_id = None
-        self.path: list[tuple[float, float]] = []  # the route's stops up to the next teleport, like items' dx, dy
+        self.path: list[list[tuple[float, float]]] = []  # the route's line up to the next teleport, a leg per stop, like items' dx, dy
         self.hop = False  # the route says to teleport now
         self.pct = 100  # icon size
         self._icons = {}
@@ -1271,7 +1348,7 @@ class MinimapOverlay(QWidget):
         p.save()
         p.setClipPath(clip)
         k = self.scale * self.dpr
-        paint_path(p, [c] + [c + QPointF(dx / k, dy / k) for dx, dy in self.path], size * 0.07)
+        paint_path(p, c, self.path, k, size * 0.07)
         p.restore()
         for m, dx, dy in self.items:  # nearest first
             # map px -> minimap physical px -> our logical px
@@ -1445,7 +1522,7 @@ class PopoutMap(QWidget):
                          self._floor[1], QRectF(self._floor[1].rect()))
         p.setRenderHint(QPainter.Antialiasing)
         c, ico, view = QPointF(w / 2, h / 2), 20, QRectF(0, 0, w, h)
-        paint_path(p, [c] + [c + QPointF(dx / s, dy / s) for dx, dy in self.path], 14)
+        paint_path(p, c, self.path, s, 14)
         for m, dx, dy in reversed(self.items):  # nearest first in the list: draw it last, on top
             pt = c + QPointF(dx / s, dy / s)
             if view.adjusted(-ico, -ico, ico, ico).contains(pt):
@@ -1571,13 +1648,20 @@ class HotkeyRelay(QObject):
         return self.keyboard.Listener(on_press=down, on_release=up)
 
 
+class PageView(QWebEngineView):
+    def event(self, e):
+        return e.type() == QEvent.ToolTip or super().event(e)  # the page draws its own hint boxes: Qt's blinked at every small move of the pointer
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Catlas")
-        # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
-        self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
-        self.settings = QSettings("ultimap", "ultimap")
+        self.setWindowTitle(NAME)
+        self.settings = QSettings(*SETTINGS)
+        geo = self.settings.value("geometry")  # where you left the window; Qt moves it back onto a screen that is there
+        if not (geo and self.restoreGeometry(geo)):
+            # never larger than the screen (1080p at 150% is 1280x720 to Qt), or its edges and buttons end up outside it
+            self.resize(QSize(1440, 900).boundedTo(QGuiApplication.primaryScreen().availableSize() * 0.9))
         i18n.CURRENT = i18n.pick(self.settings.value("lang"), QLocale.system().name())
         self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)  # Qt dialogs
         global MAP_ID
@@ -1615,7 +1699,7 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
-        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) or ("reset", [ids], imported ids)
+        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids) or ("import", [claimed], [skipped])
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -1655,6 +1739,9 @@ class MainWindow(QMainWindow):
         self.routes.spots.connect(self.on_spots)
         self.routes.guide.connect(self.on_guide)
         self.routes.icons.connect(self.on_route_icons)
+        self.routes.line.connect(self.on_line)
+        self.line: list[list] = []  # drawn from you to where you're going, points per leg: along the route, or to the nearest pin
+        self.line_for, self.line_n, self.line_busy = None, 0, False  # what for, the last one asked for, whether it's still being worked out
         self.routes.failed.connect(lambda msg: self.js("routeFailed", msg))
         self.route_item = int(self.settings.value("routeItem", 0))  # last farmed item, kept between runs
         # {"id", "name", "icon", "stops", "next": index, "farm"}. Stops are pins with their own id, type and icon, with a
@@ -1676,7 +1763,7 @@ class MainWindow(QMainWindow):
         if flag("phone", "false"):
             self.phone.start()
 
-        self.view = QWebEngineView()
+        self.view = PageView()
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         self.view.page().setBackgroundColor(Qt.black)
         self.bridge = Bridge(self)
@@ -1699,7 +1786,7 @@ class MainWindow(QMainWindow):
         self.admin, self.store = is_admin(), from_store()
         self.badge.keys = self.keys_reach_game()
         self.key_timer = QTimer(self)
-        self.key_timer.timeout.connect(lambda: self.hotkeys.listen(self.keys_on()))
+        self.key_timer.timeout.connect(lambda: (self.hotkeys.listen(self.keys_on()), self.rest()))
         self.key_timer.start(250)
 
         self.auto_ok = True  # may start tracking by itself; see auto_start
@@ -1754,12 +1841,18 @@ class MainWindow(QMainWindow):
         self.update_nearby()
 
     # ---------- page setup ----------
+    def rest(self):
+        """Playing on one screen, the game covers this window: don't draw a map nobody sees, the game needs the graphics
+        card. What the page is told still arrives, so it is right the moment you're back."""
+        if self.isVisible() and not self.isMinimized():  # else Qt has stopped the page itself
+            self.view.page().setVisible(not (self.title and covers(self.title, int(self.winId()))))
+
     def check_drawn(self, again=False):
         """On some PCs, most likely ones with two graphics cards, the page runs but never shows: a black window. Blank
         twice, seconds apart: start over without the graphics card, and stay that way."""
         if self.opts["software"] or not self.isVisible():
             return
-        if self.isMinimized():
+        if self.isMinimized() or not self.view.page().isVisible():
             QTimer.singleShot(5000, self.check_drawn)
         elif colours(self.view) < 4:
             log.warning("the page is blank%s", ", restarting without the graphics card" if again else "")
@@ -1811,7 +1904,7 @@ class MainWindow(QMainWindow):
         self.update_worker.start()
 
     def on_update(self, release, manual):
-        tag = release.get("tag_name") or ""
+        tag = (release.get("name" if BETA else "tag_name") or "").split(" ")[-1]  # "Catlas Beta 0.1.20": its tag never changes
         if newer(tag, VERSION):
             self.upd_file = setup_file(release)
             self.show_update(v=tag.lstrip("v"), mb=round(self.upd_file["size"] / 1e6) if self.upd_file else 0, state="new", pct=0)
@@ -1855,13 +1948,23 @@ class MainWindow(QMainWindow):
             return
         if updated:
             self.js("toast", msg("update.done", v=VERSION))
+        else:
+            self.map_old()
         self.start_tour()
+
+    def map_old(self):
+        """Offers "Update map" when the map was downloaded over MAP_OLD days ago, once a week at most."""
+        now = time.time()
+        days = int((now - (map_dir() / "tiles" / "meta.json").stat().st_mtime) / 86400)  # written when the map was downloaded
+        if days > MAP_OLD and now - float(self.settings.value("mapOldTold", 0)) > 7 * 86400:
+            self.settings.setValue("mapOldTold", now)
+            self.js("toastOld", days)
 
     def send_about(self):
         """Version for About & safety, and whether to show the "hotkeys need administrator" notice: on Windows
         when not elevated (the game always is), unless you've hidden it."""
         notice = sys.platform == "win32" and not self.admin and self.settings.value("adminNoticeHidden", "false") != "true"
-        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store, "report": self.report_info(),
+        self.js("setAbout", {"version": VERSION, "admin": self.admin, "adminNotice": notice, "store": self.store, "beta": BETA, "report": self.report_info(),
                              "updates": self.opts["updates"]})
 
     def restart_as_admin(self):
@@ -1871,13 +1974,14 @@ class MainWindow(QMainWindow):
             self.js("toast", msg("admin.failed"))
 
     def report_info(self) -> str:
-        """What "Report a problem" fills in on GitHub. The dialog shows it first, as opening the link already sends it."""
-        return f"Catlas {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
+        """What Feedback fills in, in the form or on GitHub. The dialog shows it first, as opening the link already sends it."""
+        return f"{NAME} {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
 
     def open_link(self, name):
         if name in LINKS:  # only our fixed links, never a URL from the page
-            form = "?" + urlencode({"body": tr("report.form") + "\n\n" + self.report_info()}) if name == "report" else ""
-            QDesktopServices.openUrl(QUrl(LINKS[name] + form))
+            fill = {"report": {"body": tr("report.form") + "\n\n" + self.report_info()},
+                    "feedback": {"usp": "pp_url", "entry.1807102158": self.report_info()}}.get(name)  # entry: the form's "Version and device"
+            QDesktopServices.openUrl(QUrl(LINKS[name] + ("?" + urlencode(fill) if fill else "")))
 
     def send_maps(self):
         self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
@@ -1933,6 +2037,7 @@ class MainWindow(QMainWindow):
         if w.ok:
             self.settings.setValue(f"dataLang/{w.map_id}", w.lang)
             self.popout.clear()  # the tiles were cut again
+            self.routes.terrain.pop(w.map_id, None)
         if map_ready():
             self.reload_page()
 
@@ -1979,7 +2084,7 @@ class MainWindow(QMainWindow):
             return
         if src.exists():
             os.replace(src, dst)
-        for kind in ("skipped", "imported", "farmed"):
+        for kind in ("skipped", "imported", "farmed", "undone"):
             if (side := Path(skip_file(str(src), kind))).exists():
                 os.replace(side, skip_file(str(dst), kind))
         if self.backup_dir:
@@ -2392,7 +2497,7 @@ class MainWindow(QMainWindow):
                     if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
             mine = [n for n in near if wanted(n[0], **offer)]  # on a route: only its stops...
             near = mine if mine[:1] == near[:1] else []  # ...and not while you stand at something else
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if m["id"] not in self.db.claimed]
+            got = [m for m in self.auto.update(near, r, time.monotonic(), (x, y)) if self.db.left(m) and m["id"] not in self.db.undone]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
@@ -2422,6 +2527,7 @@ class MainWindow(QMainWindow):
     def update_nearby(self):
         self.advance_route()
         if not self.pos:
+            self.update_line()
             return
         offer = self.offered()
         around = self.db.nearby_unclaimed(*self.pos, 700, n=60, deep=bool(self.floor), **offer)
@@ -2434,6 +2540,7 @@ class MainWindow(QMainWindow):
         if stop:  # at the route's stop: that's what the badge, the claim key and the skip key mean, even if something else is closer
             around = [stop] + [n for n in around if n[0]["id"] != stop[0]["id"]]
         self.nearby = [] if self.stale else around[:4]
+        self.update_line()
         self.closest = claimable([m["id"] for m in self.closest], self.nearby, self.opts["radius"], stop and stop[0]["id"])
         ids = [m["id"] for m in self.closest]
         self.js("setNearby", [{"id": m["id"], "type": m["type"], "icon": m.get("icon"), "d": d,
@@ -2466,13 +2573,13 @@ class MainWindow(QMainWindow):
                 r = self.route
                 hop = r["next"] < len(r["stops"]) and bool(r["stops"][r["next"]].get("waypoint"))
                 walk = takewhile(lambda s: not s.get("waypoint"), r["stops"][r["next"]:])  # up to the next teleport
-                ahead = [s for s in walk if self.to_get(s)]
-                path = [(s["x"] - self.pos[0], s["y"] - self.pos[1]) for s in ([r["door"]] if r.get("door") else []) + ahead]
-                ahead = ahead[:3]
-                ids = {s["id"] for s in ahead}  # these pins are drawn as stops, not twice
+                first = list(islice(filter(self.to_get, walk), 3))
+                if first and self.line:
+                    path = [[(x - self.pos[0], y - self.pos[1]) for x, y in leg] for leg in ahead(self.line, self.pos)[:30]]
+                ids = {s["id"] for s in first}  # these pins are drawn as stops, not twice
                 steps = [({"id": s["id"], "type": s.get("type", r["name"]), "icon": s.get("icon", r["icon"]),
                            "floorId": s["ug"], "route": k + 1}, s["x"] - self.pos[0], s["y"] - self.pos[1])
-                         for k, s in enumerate(ahead)]
+                         for k, s in enumerate(first)]
                 items, mini = (steps + [i for i in some if i[0]["id"] not in ids] for some in (items, mini))
         if icons or line:
             self.overlay.update_view(mini if icons else [], self.scale, near_id, rect, path if line else [], line and hop, self.opts["iconSize"], self.worker.source.rect)
@@ -2480,6 +2587,41 @@ class MainWindow(QMainWindow):
             self.overlay.hide()
         if self.shows("popout"):  # unlike the overlay, stays up when the game isn't in front: it's for a second screen
             self.popout.update_view(self.pos, self.heading, items, near_id, path, hop, self.floors.get(self.floor))
+
+    def update_line(self):
+        """Keep the line on the map going to where you're going: ask for another when that changes, or when you've left it."""
+        if self.stale:
+            return
+        r, here, way = self.route, self.here(), {}
+        if r and r["next"] < len(r["stops"]):
+            s, *rest = r["stops"][r["next"]:]
+            to = [s] + [o for o in takewhile(lambda o: not o.get("waypoint"), rest) if self.to_get(o)]
+            here = None if s.get("waypoint") else here
+            way = here and r.get("door") or {}  # behind a mirror the map is drawn elsewhere: the line ends at the mirror, and inside there's none
+            if way.get("apart"):
+                to = [] if way.get("leave") else [{**way, "floor": self.floor}]
+        else:
+            to = [{**m, "floor": m.get("floorId") or 0} for m, _ in self.nearby[:1]]
+        how, stops = (MAP_ID, here and here["floor"], way.get("point")), [(s["x"], s["y"]) for s in to]
+        if self.line_for == (how, stops):
+            if self.line_busy or not here or not self.line or min(math.dist(self.pos, p) for p in self.line[0]) < 25:
+                return
+        elif here and len(self.line) > 1 and not self.line_busy and self.line_for == (how, [self.line_for[1][0], *stops]):  # got one: on to the next
+            self.line_for = how, stops
+            self.on_line(self.line_n, self.line[1:])
+            return
+        self.line_for = how, stops
+        self.line_n += 1
+        self.line_busy = len(to) + bool(here) > 1
+        if self.line_busy:
+            self.routes.plan_line(MAP_ID, self.line_n, ([here] if here else []) + to)
+        elif self.line:
+            self.on_line(self.line_n, [])
+
+    def on_line(self, n, legs):
+        if n == self.line_n:  # not one you've changed your mind about since
+            self.line, self.line_busy = legs, False
+            self.js("setLine", legs)
 
     # ---------- farming routes ----------
     def on_route_items(self, map_id, items):
@@ -2594,6 +2736,7 @@ class MainWindow(QMainWindow):
             return
         self.route = {"id": item or "guide", "name": name, "icon": self.route_items.get(item, {}).get("icon"), "stops": stops, "next": 0,
                       "farm": bool(item)}
+        self.line = []  # that one led to the nearest pin, or along another route
         self.send_route(fit=not stops[0].get("waypoint"))  # a waypoint: the page goes there by itself
         self.update_nearby()
 
@@ -2638,7 +2781,16 @@ class MainWindow(QMainWindow):
         if farmed:  # saved on arrival, so it's kept however the route ends
             self.db.set_farmed(self.db.farmed | farmed)
             self.send_farmed()
-        i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors)
+        far = self.routes.far(MAP_ID)
+        i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors, far)
+        if self.pos and math.dist(self.pos, r.get("looked", (-99, -99))) > 10:  # not with every fix: a route can have 10,000 stops
+            r["looked"] = self.pos
+            if new := detour(stops, i, self.to_get, self.here(), doors, far):  # you're next to something that comes much later: get it now
+                r["stops"] = new
+                r["next"] = next_stop(new, self.to_get)[0]
+                self.send_route()
+                self.advance_route()
+                return
         if hop and not (i and stops[i - 1].get("waypoint")):  # strayed (or died): it's quicker to teleport back
             stops.insert(i, teleport_to(stops[i]))
             r["next"] = i
@@ -2653,6 +2805,8 @@ class MainWindow(QMainWindow):
         way = self.pos and i < len(stops) and not stops[i].get("waypoint") and door(self.here(), stops[i], doors) or None
         if way != r.get("door"):  # the stop is underground and you aren't, or the other way round: through here first
             r["door"] = way
+            if way and way.get("point"):
+                self.info.want(f"hoyolab-{way['point']}")  # its photo
             self.js("setRouteDoor", way)
 
     def route_pin(self) -> tuple[dict, float] | None:
@@ -2665,7 +2819,7 @@ class MainWindow(QMainWindow):
         return m and (m, d)
 
     def clear_route(self):
-        self.route = None
+        self.route, self.line = None, []
         self.js("setRoute", None)
         self.update_nearby()
 
@@ -2792,9 +2946,15 @@ class MainWindow(QMainWindow):
     def undo_claim(self):
         if self.undo_stack:
             mid = self.undo_stack.pop()
-            self.auto.spared |= {mid} if isinstance(mid, str) else set(mid) if isinstance(mid, list) else set()
+            self.auto.spared |= set(mid) if isinstance(mid, list) else set()
             if mid[0] == "skip":
                 self.set_skipped(mid[1], False)
+            elif mid[0] == "import":
+                self.auto.spared |= set(mid[1])
+                self.db.claimed -= set(mid[1])
+                self.db.skipped -= set(mid[2])
+                self.db.save()
+                self.send_markers()
             elif isinstance(mid, (list, tuple)):  # a whole region or nation, marked explored or reset
                 if isinstance(mid, tuple):
                     self.db.claimed |= set(mid[1])
@@ -2842,9 +3002,9 @@ class MainWindow(QMainWindow):
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("tools.export"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
-            shutil.copyfile(self.db.claimed_path, path)
+            write_backup(path, self.db)
             self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
 
     def send_hoyolab(self, note=None, add=False):
@@ -2899,21 +3059,24 @@ class MainWindow(QMainWindow):
     def import_claims(self, start=""):
         if not self.db:
             return
-        path, _ = QFileDialog.getOpenFileName(self, tr("qt.restoreDialog"), start, "JSON (*.json)")
-        if not path:
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("qt.restoreDialog"), start, "JSON (*.json)")  # several: the backup folder has claimed and skipped apart
+        if not paths:
             return
         try:
-            ids = json.loads(Path(path).read_text(encoding="utf-8"))
-            assert isinstance(ids, list) and all(isinstance(i, str) for i in ids)
-        except (OSError, ValueError, AssertionError):
+            files = [read_backup(p) for p in paths]
+        except (OSError, ValueError):
             self.js("toast", msg("msg.badBackup"))
             return
-        new = set(ids) - self.db.claimed  # merge: restoring never unclaims anything
+        new = set().union(*(c for c, _ in files)) - self.db.claimed  # merge: restoring never unclaims anything
+        skip = set().union(*(s for _, s in files)) - self.db.skipped
+        if new or skip:
+            self.undo_stack = (self.undo_stack + [("import", sorted(new), sorted(skip))])[-50:]
         self.db.claimed |= new
+        self.db.skipped |= skip
         self.db.save()
         self.send_markers()
-        here = len(new & {m["id"] for m in self.db.markers})  # the rest belong to other maps
-        self.js("toast", msg("msg.restored", n=len(new), m=here))
+        here = len((new | skip) & {m["id"] for m in self.db.markers})  # the rest belong to other maps
+        self.js("toastUndo" if new or skip else "toast", msg("msg.restored", n=len(new), s=len(skip), m=here))
         self.update_nearby()
 
     def show_hotkeys(self, keys):
@@ -2973,6 +3136,7 @@ class MainWindow(QMainWindow):
             self.js("recenter")
 
     def closeEvent(self, e):
+        self.settings.setValue("geometry", self.saveGeometry())
         self.stop()
         self.phone.stop()
         self.badge.close()
@@ -2996,12 +3160,14 @@ def selftest(w, app):
 
 def main():
     global DATA
-    settings = QSettings("ultimap", "ultimap")
+    QCoreApplication.setApplicationName(FOLDER)
+    settings = QSettings(*SETTINGS)
+    if BETA:
+        start_beta(settings, QSettings("ultimap", "ultimap"))
     draw_in_software(settings)
     if start_as_admin(settings):
         return
     app = QApplication(sys.argv)
-    app.setApplicationName("UltimateMap")
     app.setWindowIcon(QIcon(str(HERE / "web" / "icon.ico")))
     if sys.platform == "win32" and not getattr(sys, "frozen", False):  # from source the taskbar would show Python's icon
         import ctypes

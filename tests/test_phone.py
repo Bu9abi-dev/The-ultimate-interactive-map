@@ -46,11 +46,16 @@ def test_every_call_is_a_bridge_slot():
     assert set(phone.CALLS) <= slots and set(phone.MARKER_CALLS) <= set(phone.CALLS)
 
 
-def test_panel_sections_have_a_tab():
-    panel = (ROOT / "web" / "index.html").read_text(encoding="utf-8").split('<aside class="panel"')[1].split("</aside>")[0]
-    sections = re.findall(r"\n  <section([^>]*)>", panel)
-    assert sections and all(re.search(r'data-in="(map|routes|show|settings)"', s) for s in sections), "a panel section goes in one of the four tabs"
-    assert not [s for s in sections if "data-phone" in s and 'data-in="settings"' in s], "the phone has pages of its own and no settings"
+def test_panel_sections_have_a_page():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    sections = re.findall(r"\n  <section([^>]*)>", html.split('<aside class="panel"')[1].split("</aside>")[0])
+    pages = [re.search(r'data-in="(\w+)"', s) for s in sections]
+    assert sections and all(pages), "a panel section goes on a page: data-in"
+    titles = json.loads((ROOT / "web" / "i18n" / "en.json").read_text(encoding="utf-8"))
+    for page in {m[1] for m in pages}:
+        assert f"page.{page}" in titles and f'data-go="{page}"' in html, f"{page} has a title and a button that opens it"
+    under_settings = {"settings", *re.findall(r'(\w+): "settings"', re.search(r"const PARENT = .*", html)[0])}
+    assert not [s for s, m in zip(sections, pages) if "data-phone" in s and m[1] in under_settings], "the phone has pages of its own and no settings"
 
 
 def test_page_and_files_need_the_code(served):

@@ -23,7 +23,8 @@
     --note: #FFF6E0; --note-line: #E9CE8E; --info: #EDF2FB; --info-line: #BCCDEB;  /* notices: heads-up, news */
     --shade: rgba(22, 27, 39, .5); --shadow: 0 1px 2px rgba(22, 27, 39, .08), 0 10px 28px rgba(22, 27, 39, .14);
     --ease: cubic-bezier(.2, .8, .2, 1);
-    --panel: min(var(--panelW, 332px), 100vw - 64px);  /* panel width: drag its edge, or Widget sizes */
+    --rail: 116px;  /* the big buttons; beside them one page at a time, over the map (--page: drag its edge, or Settings > Sizes) */
+    --page: min(var(--panelW, 380px), 100vw - var(--rail) - 64px); --panel: var(--rail);  /* --panel: how far they reach over the map */
   }
   /* Settings > Appearance. The same plain app in the dark: solid slate, no glass, no glow. Raised is lighter, wells are
      darker, and what you press is a pale blue with dark text. Text is 4.5:1 or better here too. */
@@ -45,56 +46,105 @@
   /* Arabic: Segoe UI / Tahoma carry Arabic on Windows; letter-spacing would break the joined letters */
   html[lang=ar] body { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
   html[dir=ltr] [dir=auto] { text-align: left; }  /* Arabic in the left-to-right layout: lines up with the rest */
-  html[lang=ar] .label, html[lang=ar] .brand h1 { letter-spacing: 0; text-transform: none; }
+  html[lang=ar] .label { letter-spacing: 0; text-transform: none; }
   #map { position: absolute; inset: 0; background: #10181E;  /* the art's own colour past the map's edge */ direction: ltr; }  /* Leaflet lays out in ltr */
   [dir=rtl] .leaflet-popup-content { direction: rtl; }
   button, select, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-  /* the panel: a sidebar along the window's edge, the map shows beside it */
-  .panel { position: absolute; z-index: 1000; top: 0; inset-inline-start: 0; bottom: 0; width: var(--panel);
-    display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable;  /* same width in a short tab as in a long one */
+  .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* the big buttons along the window's edge: always there, always the same */
+  .rail { position: absolute; z-index: 1001; inset-block: 0; inset-inline-start: 0; width: var(--rail); display: flex; flex-direction: column; gap: 8px; padding: 12px 10px;
+    overflow-y: auto; scrollbar-width: none; background: var(--surface); border-inline-end: 1px solid var(--line); }
+  body:not(.open) .rail { box-shadow: 0 0 28px rgba(22, 27, 39, .22); }
+  .rail > * { flex: none; }
+  .brand { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .brand h1 { margin: 0; font: 600 14px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .brand .beta { min-height: 24px; padding: 0 10px; border: 0; border-radius: 12px; cursor: pointer; white-space: nowrap;
+    font: 600 12px/1 "Segoe UI", sans-serif; background: var(--gold); color: var(--gold-ink); }
+  .nav { min-height: 76px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; cursor: pointer;
+    font-size: 13px; line-height: 1.2; font-weight: 600; text-align: center; overflow-wrap: anywhere; hyphens: auto;
+    background: var(--raised); border: 1px solid var(--line); transition: background .15s, border-color .15s, color .15s; }
+  .nav .i { width: 24px; height: 24px; }
+  .nav:hover { background: var(--hover); border-color: var(--line-hi); }
+  .nav[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+  .extras { margin-top: auto; display: flex; flex-direction: column; }
+  .extras > * { min-height: 36px; padding: 0 6px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 13px; text-align: start; cursor: pointer; }
+  .extras > :hover { background: var(--hover); color: var(--fg); }
+  .extras .i { width: 18px; height: 18px; } .extras .hi .i { width: 16px; height: 16px; }
+  .extras .hi { margin-top: 6px; padding: 0 7px; gap: 5px; }
+  .hi { min-height: 40px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hi, .hi:hover { background: var(--teal); color: var(--on-teal); } .hi.tip, .hi.tip:hover { background: var(--gold); color: var(--gold-ink); }
+  .hi:hover { filter: brightness(1.08); } .hi .i { width: 18px; height: 18px; } .hi .heart { fill: currentColor; stroke: none; }
+  .extras select { appearance: none; height: 32px; padding: 0; border: 0; background: none; }
+  @media (max-height: 780px) { .rail { gap: 6px; padding-block: 8px; } .nav { min-height: 60px; gap: 3px; } .brand svg { height: 38px; } .extras > * { min-height: 32px; } }
+  @media (max-height: 640px) { .brand h1 { display: none; } .nav { min-height: 52px; font-size: 12px; } }
+
+  /* on the map: which map, what's on it, is it following you */
+  .topbar { position: absolute; z-index: 1000; top: 16px; inset-inline: calc(var(--panel) + 16px) 16px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; container-type: inline-size; }
+  .topbar > :not(.cats), .cats > * { pointer-events: auto; }
+  .cats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .topbar :is(select, .chip) { flex: none; width: auto; height: 44px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); color: var(--fg); font-size: 14px; font-weight: 600; }
+  .topbar #mapSel { width: 136px; padding: 0 12px; text-overflow: ellipsis; }
+  .topbar .chip { padding: 0 14px; gap: 8px; }
+  .topbar .chip i { width: 10px; height: 10px; }
+  .topbar .chip[aria-pressed=true]::after { content: "✓"; color: var(--ink); }
+  .topbar .chip[aria-pressed=false] { color: var(--muted); border-color: var(--line-hi); }
+  .topbar :is(select, .chip):hover, .status:hover { background: var(--raised); border-color: var(--ink); }
+
+  /* the page beside the buttons */
+  .panel { position: absolute; z-index: 1000; inset-block: 0; inset-inline-start: var(--rail); width: var(--page);
+    display: none; flex-direction: column; gap: 20px; padding: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable;  /* same width in a short page as in a long one */
     scrollbar-color: var(--fill-top) transparent;
     background: var(--surface); transform: translateZ(0);  /* no live blur: it flickered while the map follows you */
     border-inline-end: 1px solid var(--line); box-shadow: 0 0 28px rgba(22, 27, 39, .22); }
+  .open { --panel: calc(var(--rail) + var(--page)); }
+  .open .panel { display: flex; animation: fade .15s var(--ease); }
+  .panel > * { flex: none; }
+  .panel:not([data-page]) > [data-in]:not(.on) { display: none; }  /* data-page: the phone has pages of its own */
+  .page-head { display: flex; align-items: center; gap: 12px; }
+  .page-head .ghost { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 8px 16px; font-size: 14px; }
+  [dir=rtl] #pageBack .i { transform: scaleX(-1); }
+  .page-head h2 { margin: 0; outline: none; font: 600 20px/1.3 "Segoe UI Variable Display", "Segoe UI", Tahoma, sans-serif; }
   .panel-grip { position: absolute; z-index: 1000; top: 38px; bottom: 38px; inset-inline-start: calc(var(--panel) - 6px); width: 12px;
-    display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
+    display: none; place-items: center; cursor: ew-resize; touch-action: none; }
+  .open .panel-grip { display: grid; }
   .panel-grip::after { content: ""; width: 4px; height: 48px; border-radius: 2px; background: var(--line-hi);
     transition: height .2s var(--ease), background .15s; }
   .panel-grip:hover::after, .panel-grip:active::after { height: 80px; background: var(--ink); }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand svg { flex: none; }
-  .brand h1 { flex: 1; min-width: 0; margin: 0; font: 600 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .2px; }
-  .brand small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
-  .brand .lang { flex: none; display: flex; align-items: center; height: 36px; padding-inline-start: 9px; border-radius: 10px; cursor: pointer;
-    background: var(--raised); border: 1px solid var(--line-hi); }
-  .brand .lang:hover { border-color: var(--ink); }
-  .brand .lang select { width: auto; max-width: 92px; height: 34px; padding: 0 4px; border: 0; background: none; font-size: 13px; }
+  /* a big worded button: what it does, and what it's set to now */
+  .nav-row { width: 100%; min-height: 60px; padding: 8px 12px; display: flex; align-items: center; gap: 12px; border-radius: 12px; cursor: pointer; text-align: start;
+    background: var(--raised); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
+  .nav-row + .nav-row { margin-top: 8px; }
+  .nav-row:hover { background: var(--hover); border-color: var(--ink); }
+  .nav-row::after { content: "›"; color: var(--dim); font-size: 20px; line-height: 1; }
+  [dir=rtl] .nav-row::after { content: "‹"; }
+  .nav-row .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--fill); color: var(--ink); }
+  .nav-row .what { flex: 1; min-width: 0; }
+  .nav-row b { display: block; font-weight: 600; line-height: 1.35; }
+  .nav-row small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+  .nav-row small:empty { display: none; }
+  .nav-row.warn small { color: var(--accent); }
   .globe { flex: none; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 2; }
-  .help { container-type: inline-size; gap: 6px; }
-  .help .ghost { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 4px; font-size: 12px; line-height: 1.25; text-align: start; }
-  .help svg { flex: none; }
-  @container (max-width: 265px) { .help svg { display: none; } .help .ghost { text-align: center; } }  /* a narrow panel: room for the words */
-  /* a section shows in the tab its data-in names; the phone has pages of its own (data-page) */
-  .panel:not([data-page]):not([data-tab=map]) > [data-in=map], .panel:not([data-page]):not([data-tab=routes]) > [data-in=routes],
-  .panel:not([data-page]):not([data-tab=show]) > [data-in=show], .panel:not([data-tab=settings]) > [data-in=settings] { display: none; }
 
-  .status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
-    background: var(--raised); border: 1px solid var(--line); }
+  .status { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-inline-start: auto; padding-block: 4px; padding-inline: 16px 4px; border-radius: 22px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); transition: border-color .15s; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; transition: background .3s; }
   [data-s=tracking] > .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(26,127,81,.16); }
-  [data-s=searching] > .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+  [data-s=searching] > .dot { background: var(--amber); animation: pulse 1.2s 5; }
   [data-s=error] > .dot { background: var(--red); }
   [data-s=paused] > .dot { background: var(--blue); box-shadow: 0 0 0 4px rgba(37,99,235,.14); }
-  .status { cursor: pointer; transition: border-color .15s; }
-  .status:hover { border-color: var(--line-hi); }
-  .status .icon-btn { width: 32px; height: 32px; border-radius: 9px; }
-  .status b { display: block; font-weight: 600; }
-  .status span { color: var(--muted); font-size: 12px; }
-  /* always as high as the preview, however long the text: it changes as you walk, and moved the whole panel each time */
-  .panel:not([data-page]) .status:not([data-s=error]) .say { height: 56px; display: flex; flex-direction: column; justify-content: center; }
-  .panel:not([data-page]) .status:not([data-s=error]) span { flex: none; max-height: 36px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .panel:not([data-page]) .status b { line-height: 20px; }
+  .status b { display: block; font-weight: 600; line-height: 18px; }
+  .status span { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .topbar .say { width: 188px; }  /* the same width whatever it says: it changes as you walk */
+  .topbar .status:not([data-s=error]) .say > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .status[data-s=error] .say { width: auto; max-width: 300px; }
+  @container (max-width: 1060px) { .topbar .more span { display: none; } .topbar .say { width: 160px; } }  /* less room beside an open page: still one line */
+  @container (max-width: 880px) { .topbar .say { width: 96px; } .topbar #capOpen { display: none; } }
+  .status .icon-btn { width: 32px; height: 32px; border-color: transparent; background: none; color: var(--muted); }
+  .go-top { min-width: 64px; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; cursor: pointer; font-weight: 600; background: var(--ink); color: var(--on-ink); }
+  .go-top:hover { filter: brightness(1.12); }
+  .go-top.stop { background: none; color: var(--red); border: 1px solid currentColor; }
 
   .label { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 6px; }
   .row { display: flex; gap: 8px; align-items: center; }
@@ -120,11 +170,13 @@
     background: var(--ink); color: var(--on-ink);
     transition: transform .15s var(--ease), filter .15s; }
   .primary:hover { filter: brightness(1.18); } .primary:active { transform: scale(.98); }
+  .primary:disabled { opacity: .45; cursor: default; filter: none; }
+  .panel .row > .primary { flex: 1; margin: 0; }
   .primary.stop { background: var(--raised); color: var(--red); border: 1px solid currentColor; }
   .link { background: none; border: 0; padding: 6px 0 0; color: var(--muted); cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
   .link:hover { color: var(--fg); }
 
-  .preview { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+  .preview { position: relative; flex: none; width: 72px; height: 72px; border-radius: 50%; overflow: hidden;
     background: var(--fill); border: 2px solid var(--line-hi); display: grid; place-items: center; color: var(--dim); font-size: 12px; text-align: center; }
   .preview img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -157,11 +209,11 @@
   .nearby .d.here { color: var(--accent); font-weight: 600; }
   .empty { color: var(--dim); font-size: 13px; }
 
-  .foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
   kbd { display: inline-block; min-width: 26px; padding: 0 6px; border-radius: 6px; text-align: center;
     background: var(--raised); border: 1px solid var(--line-hi); border-bottom-width: 2px; font-weight: 600; font-size: 11px; line-height: 18px; color: var(--fg); }
-  .foot .hk { white-space: nowrap; }  /* a hotkey stays with its word when the line wraps */
-  .claimed-count { width: 100%; margin-top: 6px; }
+  .claimed-count { color: var(--muted); }
+  .claimed-count b { margin-inline-end: 4px; color: var(--fg); font-size: 28px; line-height: 1.2; font-weight: 600; }
+  .claimed-count .bar { height: 8px; }
   .bar { height: 6px; border-radius: 3px; background: var(--fill-top); overflow: hidden; margin-top: 4px; }
   .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .4s var(--ease); }
 
@@ -179,8 +231,8 @@
   .loader [hidden] { display: none; }
 
   /* map bits */
-  .fabs { position: absolute; z-index: 1000; right: 18px; bottom: 28px; display: flex; gap: 8px; align-items: center; }
-  [dir=rtl] .fabs { right: auto; left: 18px; }
+  .fabs { position: absolute; z-index: 1000; right: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+  [dir=rtl] .fabs { right: auto; left: 16px; }
   .fab { height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer; justify-content: center;
     display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--surface);
     border: 1px solid var(--line-hi); box-shadow: var(--shadow); transition: opacity .25s, transform .25s var(--ease), border-color .15s; }
@@ -189,9 +241,10 @@
   .fab[hidden] { display: none; }
   body.picking .leaflet-container, body.picking .leaflet-interactive { cursor: crosshair !important; }
   body.store .not-store, body:not(.store) .in-store { display: none !important; }  /* Microsoft Store build: signed and updated by the Store, can't restart as administrator */
+  body:not(.beta) .in-beta { display: none !important; }  /* Catlas Beta: version.py */
   body.picking #pickSpot { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
   .leaflet-container.overpin { cursor: pointer; }
-  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .15s linear; }
+  .pwrap { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
   .pwrap .cone { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px;
     border: 9px solid transparent; border-bottom: 16px solid rgba(242,196,109,.9); border-top: 0; opacity: 0; transition: opacity .3s; }
   .pwrap.dir .cone { opacity: 1; }
@@ -199,7 +252,7 @@
   @keyframes dash { to { stroke-dashoffset: -16; } }
   .player { position: relative; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); border: 3px solid #fff; }
   .player::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: rgba(242,196,109,.6); z-index: -1;
-    animation: ring 1.8s infinite; }  /* scale and fade only: a growing box-shadow repainted the map every frame */
+    animation: ring 1.8s 4; }  /* not for ever: while anything on the page moves, the whole window is drawn anew at the screen's rate */
   /* underground / other floor: little chip on a route stop's corner and in the nearby list (pins draw their own) */
   .ug { position: absolute; right: -9px; bottom: -6px; padding: 0 3px; border-radius: 6px; white-space: nowrap;
     background: #07080C; border: 1px solid #F2C46D; color: #F2C46D; font: 700 9px/12px "Segoe UI", sans-serif; }
@@ -211,13 +264,13 @@
   /* you're underground: the surface goes as dark as in the game, your floor's own map (another pane) stays bright */
   .leaflet-tile-pane { transition: opacity .35s; }
   body.deep .leaflet-tile-pane { opacity: .23; }
-  body.deep #map { background: #121517; }
+  body.peek .leaflet-tile-pane { opacity: .45; }
+  body:is(.deep, .peek) #map { background: #121517; }
   .leaflet-container { font: inherit; }
   /* own layer per tile: Chromium then shrinks it from all its pixels, inside a shared layer it used a half-size copy (blurry).
      Leaflet's blend mode is for fading tiles, which is off, and costs a pass each */
   .leaflet-container img.leaflet-tile { mix-blend-mode: normal; will-change: transform; }
-  .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: 16px 18px 0 0 !important; box-shadow: var(--shadow) !important; }
-  .leaflet-left .leaflet-control-zoom { margin: 16px 0 0 18px !important; }
+  .leaflet-control-zoom { border: 1px solid var(--line-hi) !important; border-radius: 12px !important; overflow: hidden; margin: calc(var(--topH, 60px) + 16px) 16px 0 !important; box-shadow: var(--shadow) !important; }
   .leaflet-control-zoom a { background: var(--raised) !important; color: var(--fg) !important; border-color: var(--line) !important;
     width: 36px !important; height: 36px !important; line-height: 36px !important; }
   .leaflet-control-attribution { display: none; }
@@ -231,13 +284,8 @@
   .spot img[hidden] { display: none; }
   .spot figcaption { padding: 8px 12px; color: var(--muted); font-size: 13px; white-space: pre-line; }
   .spot figcaption:empty { display: none; }
-  /* room for the photo, three lines of hint and four things, whatever there is right now: what's below stays where it is */
-  .panel:not([data-page]) .spot img[hidden] { display: block; visibility: hidden; }
-  .panel:not([data-page]) .spot figcaption { display: block; height: calc(3 * 1.5em + 16px); overflow-y: auto; }
-  .panel:not([data-page]) .nearby { min-height: 172px; }
-  .panel:not([data-page]) #skipNear[hidden] { display: block; visibility: hidden; }
   #nearBox.old :is(.spot, .nearby, #skipNear) { opacity: .45; }  /* paused or lost: where you were */
-  #nearBox.old .d { visibility: hidden; }
+  .old .d { visibility: hidden; }
   .link.warn { color: var(--accent); }
   .ghost { flex: 1; min-height: 36px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line-hi); background: var(--raised); color: inherit;
     font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s; }
@@ -294,8 +342,6 @@
   .setup .seg label { min-height: 44px; }
   .modes { grid-template-columns: 1fr 1fr; }
   .modes label { min-height: 44px; }
-  .tabs { grid-template-columns: repeat(4, auto); flex: none; }
-  .tabs label { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 0 4px; font-size: 12px; }
   .mode-help .notice { margin-bottom: 8px; }
   .modes small { display: block; font-size: 12px; font-weight: 400; }
   .setup .mode-help .hint { margin: 8px 0; }
@@ -305,49 +351,85 @@
   details[open] summary::before { transform: rotate(90deg); }
   [dir=rtl] summary::before { content: "‹"; }
   [dir=rtl] details[open] summary::before { transform: rotate(-90deg); }
+  #report p .link { display: block; }
+  .faq details { margin: 0 0 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+  .faq summary { min-height: 48px; color: var(--fg); font-size: 14px; font-weight: 600; line-height: 1.35; }
+  .faq p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
   summary:hover { color: var(--fg); }
-  .tools { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; }
-  .tools .link { padding: 0; font-size: 12px; }
-  .toast { position: absolute; z-index: 1400; top: 18px; left: calc(50% + var(--panel) / 2); transform: translate(-50%, -8px); opacity: 0;
+  /* a route's page: what goes in, as big buttons. The item page fills the window: its pictures scroll, Start route stays in sight */
+  .panel:not([data-page]) > [data-in=route] .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .panel:not([data-page]) > [data-in=route] .chip { height: 48px; justify-content: center; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  .panel:not([data-page]) > [data-in=route] .chip:first-child { grid-column: 1 / -1; }
+  .panel:not([data-page]) > :is([data-in=route], [data-in=farm]) .row { margin: 16px 0; }
+  .panel:not([data-page]) > :is([data-in=route], [data-in=farm]) :is(.primary, .stop) { min-height: 48px; font-size: 15px; }
+  .panel:not([data-page]) > [data-in=farm] .row { margin-top: 8px; }
+  .panel:not([data-page]) > [data-in=farm].on { flex: 1 0 480px; min-height: 0; display: flex; flex-direction: column; }
+  .panel:not([data-page]) > [data-in=farm] > select { flex: none; }
+  .panel:not([data-page]) #routeItems { flex: 1 1 0; max-height: none; min-height: 180px; }
+  .panel:not([data-page]) > section > select + .label { margin-top: 16px; }
+  .panel:not([data-page]) .phone { display: none; }  /* a heading only the phone needs: here the page has it */
+
+  .toast { position: absolute; z-index: 1400; top: calc(var(--topH, 60px) + 16px); left: calc(50% + var(--panel) / 2); transform: translate(-50%, -8px); opacity: 0;
     padding: 8px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow);
     transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.act { display: flex; align-items: center; gap: 12px; padding-block: 4px; padding-inline: 14px 4px; pointer-events: auto; }
   .toast:not(.show) { visibility: hidden; transition: opacity .25s, transform .25s var(--ease), visibility 0s .25s; }
-  .toast button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600;
+  .toast button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; cursor: pointer; font-weight: 600; white-space: nowrap;
     background: var(--ink); color: var(--on-ink); }
 
-  /* what's next to you: photo and instructions as large as fit, over the top of the map. You stay visible below it */
-  .near { position: absolute; z-index: 1000; top: 16px; inset-inline-start: calc(var(--panel) + 16px); inset-inline-end: 72px; max-height: 68vh;
-    display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; --blink: 1.8s;
+  /* what's near you: one card in the lower corner, as wide as you like (--card: click the photo, or Settings > Sizes). What
+     comes and goes as you walk changes nothing about its size: the photo, three lines of hint and the buttons keep their places */
+  .near { --card: min(var(--cardW, 400px), 100vw - var(--panel) - 32px, (100vh - var(--topH, 60px) - 290px) * 1.78);
+    position: absolute; z-index: 1000; bottom: 16px; inset-inline-start: calc(var(--panel) + 16px); width: max(280px, var(--card)); max-height: calc(100vh - var(--topH, 60px) - 32px); overflow-y: auto; scrollbar-width: none;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; --blink: 1.8s;
     background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); transform: translateZ(0); }
-  .near[hidden] { display: none; }
-  .near .ask { display: flex; align-items: center; min-height: 44px; margin: 0; padding-inline-end: 52px; color: var(--accent); font-weight: 600; }
-  .near .ask[hidden] { display: none; }
-  .near .icon-btn { position: absolute; top: 14px; inset-inline-end: 14px; width: 44px; height: 44px; }
-  .near .two { display: flex; gap: 14px; min-height: 0; }
-  .near article { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-  .near header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; }
-  .near .ask[hidden] ~ .two header { padding-inline-end: 52px; }  /* room for the close button */
-  .near header img { width: 32px; height: 32px; flex: none; }
-  .near header b { flex: 999; min-width: min-content; font-size: 16px; line-height: 1.3; }  /* no room for its longest word: the button gets its own row */
-  .near .ug { position: static; flex: none; font-size: 11px; line-height: 16px; padding: 0 5px; }
-  .near .take { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 600;
+  .open .near { display: none; }  /* one thing at a time */
+  .near .ask { margin: 0; padding-inline-end: 48px; color: var(--accent); font-weight: 600; }
+  .near .ask[hidden], .near .take kbd[hidden] { display: none; }
+  .near .icon-btn { position: absolute; top: 18px; inset-inline-end: 18px; width: 36px; height: 36px; background: var(--surface); }
+  .near .two { display: flex; gap: 12px; }
+  .near article { flex: 1; min-width: 0; display: grid; gap: 10px; align-items: center; align-content: start;
+    grid-template: "photo photo photo photo" calc((max(280px, var(--card)) - 26px) * .5625) "icon name ug d" minmax(34px, auto) "where where where where" 4.2em "take take take take" 48px / auto minmax(0, 1fr) auto auto; }
+  .near article:not(:only-child) { grid-template: "photo photo photo" calc((max(280px, var(--card)) - 38px) * .28125) "icon name ug" 42px "where where where" 4.2em "take take take" 44px / auto minmax(0, 1fr) auto; }  /* two: side by side */
+  .near article:not(:only-child) :is(.d, .later) { display: none; }
+  .near header { display: contents; }
+  .near article::before { content: attr(data-none); grid-area: photo; align-self: stretch; display: grid; place-items: center; border-radius: 12px; background: var(--fill); color: var(--dim); font-size: 13px; }
+  .near header img { grid-area: icon; width: 32px; height: 32px; }
+  .near header b { grid-area: name; font-size: 16px; line-height: 1.3; max-height: 2.6em; overflow: hidden; overflow-wrap: anywhere; }
+  .near .ug { position: static; grid-area: ug; font-size: 11px; line-height: 16px; padding: 0 5px; }
+  .near .d { grid-area: d; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .near .d.here { color: var(--accent); }
+  .near .take { grid-area: take; min-height: 100%; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 600;
     display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--on-ink); }
-  .near .take kbd { background: color-mix(in srgb, currentColor 16%, transparent); border-color: color-mix(in srgb, currentColor 45%, transparent); color: inherit; font-size: 13px; line-height: 22px; }
+  .near .take:hover { filter: brightness(1.12); }
+  .near kbd { font-size: 13px; line-height: 22px; }
+  .near .take kbd { background: color-mix(in srgb, currentColor 16%, transparent); border-color: color-mix(in srgb, currentColor 45%, transparent); color: inherit; }
   .near .take:disabled { background: var(--green); cursor: default; }
-  .near .photo { flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 14px; background: var(--fill); }
-  .near .where { flex: none; margin: 0; max-height: 7.5em; overflow-y: auto; font-size: 15px; white-space: pre-line; }
+  .near .later { grid-area: take; justify-self: end; min-height: 100%; min-width: 96px; border-radius: 12px; }
+  .near article:only-child .take { margin-inline-end: 112px; }
+  .near .photo { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; background: var(--fill); }
+  .near .zoom { grid-area: photo; align-self: stretch; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; }
+  .near .where { grid-area: where; align-self: stretch; margin: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-top) transparent; line-height: 1.4; white-space: pre-line; }
+  .near .none b { display: block; padding-inline-end: 40px; font-size: 16px; font-weight: 600; }
+  .near .none p { margin: 4px 0 0; padding-inline-end: 40px; color: var(--muted); }
+  .near[hidden], .near .none[hidden] { display: none; }
+  .near.idle .icon-btn { top: 10px; inset-inline-end: 10px; }
+  .loader:not(.done) ~ .near.idle { display: none; }  /* the first download has that place */
+  /* below it: what comes after, and the whole list on demand */
+  #near :is(#nearBox > .label, .spot, #skipNear), #near #nearBox:not(.all) .nearby { display: none; }
+  .then { width: 100%; min-height: 36px; padding: 6px 4px 0; display: flex; align-items: center; gap: 12px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: 13px; text-align: start; cursor: pointer; }
+  .then span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .then b { flex: none; color: var(--ink); font-weight: 600; }
+  .then:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  #near .nearby { margin-top: 8px; }
   .near.old article { opacity: .45; }  /* paused or lost: where you were, nothing to claim */
-  .near.old :is(.ask, .take) { visibility: hidden; }
+  .near.old :is(.ask, .take, .later) { visibility: hidden; }
   .near .got, .claimpop { animation: got var(--blink) linear forwards; }
   .claimpop { --blink: 1.8s; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(7,8,12,.75); border: 2.5px solid var(--green); }
   .claimpop img { width: 24px; height: 24px; }
   @keyframes got { 15%, 45% { opacity: .2; } 0%, 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
-  body.isnear .gps[data-s=here] { display: none; }  /* the card says the same, bigger */
-  body.isnear.guiding .near { top: calc(16px + var(--guideH, 0px)); max-height: calc(68vh - var(--guideH, 0px)); }  /* below the directions */
-  body.isnear .toast { top: auto; bottom: 28px; }
 
   /* first-run setup */
   .setup { position: absolute; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 24px;
@@ -448,6 +530,9 @@
   .cap footer { flex-wrap: wrap; }
   .cap footer .check { flex: 1 1 100%; min-height: 36px; font-size: 13px; }
   .cap footer p { flex: 1; margin: 0; color: var(--dim); font-size: 12px; }
+  /* news from the app itself: over the map's other corner, whatever page is open */
+  .notices { position: absolute; z-index: 1060; bottom: 76px; inset-inline-end: 16px; width: min(340px, 100vw - var(--rail) - 32px); display: flex; flex-direction: column; gap: 10px; }
+  .notices .notice { box-shadow: var(--shadow); }
   /* not elevated: hotkeys can't reach the game */
   .notice { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px;
     background: var(--note); border: 1px solid var(--note-line); font-size: 13px; }
@@ -468,7 +553,7 @@
   .about details pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--fill);
     color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
   .about .safe { margin: 0; color: var(--fg); }
-  .no-keys kbd, .no-keys #keys { display: none; }
+  .no-keys kbd { display: none; }
   /* first start: ticks for what it reads, crosses for what it never does */
   .about .does { padding: 0; list-style: none; gap: 6px; color: var(--fg); }
   .does li { position: relative; padding-inline-start: 26px; }
@@ -490,10 +575,9 @@
   .about footer .ghost { flex: none; height: 44px; padding: 0 14px; }
   .about footer .primary { margin-inline-start: auto; }
   /* phone as a second screen */
-  .phone-btn { width: 100%; margin: 4px 0 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-  .phone-btn .dot { background: var(--amber); }
-  .phone-btn .dot.ok, #phoneState .dot.ok { background: var(--green); }
-  .phone-btn .dot[hidden] { display: none; }
+  #phoneBtn .dot { display: inline-block; margin-inline-end: 6px; background: var(--amber); }
+  #phoneBtn .dot.ok, #phoneState .dot.ok { background: var(--green); }
+  #phoneBtn .dot[hidden] { display: none; }
   .phone-pair { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; }
   .phone-pair[hidden] { display: none; }
   .phone-pair img { width: 200px; height: 200px; border-radius: 12px; background: #fff; image-rendering: pixelated; }
@@ -520,22 +604,26 @@
   .rstop .l { font-weight: 700; font-size: 11px; }
   .rstop b { position: absolute; left: -8px; top: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
     background: #2DD4BF; color: #04201C; font: 700 9px/15px "Segoe UI", sans-serif; text-align: center; }
+  .rstop .floor-label { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); }
   .rstop.way svg { display: block; margin: auto; }
   .rstop.next { transform: scale(1.4); box-shadow: 0 0 0 4px rgba(45,212,191,.35); }
   .rstop.done { opacity: .35; filter: grayscale(1); }
   /* guided route: directions over the map, in the route's teal */
-  .gps { position: absolute; z-index: 1050; top: 16px; left: calc(50% + var(--panel) / 2); transform: translateX(-50%); width: min(460px, 100vw - var(--panel) - 136px); min-width: 260px;
+  .gps { position: absolute; z-index: 1050; top: calc(var(--topH, 60px) + 8px); left: calc(50% + var(--panel) / 2); transform: translateX(-50%); width: min(460px, 100vw - var(--panel) - 136px); min-width: 260px;
     padding: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); }
   [dir=rtl] .gps { left: calc(50% - var(--panel) / 2); }
   .gps[hidden], .gps [hidden] { display: none; }
   .gps .now { display: flex; align-items: center; gap: 12px; }
   .gps .sign { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal); }
   .gps .sign svg { grid-area: 1 / 1; display: none; }
-  .gps[data-s=go] .s-go, .gps[data-s=teleport] .s-way, .gps[data-s=here] .s-pin, .gps[data-s=next] .s-pin, .gps[data-s=through] .s-door, .gps[data-s=done] .s-ok { display: block; }
+  .gps[data-s=go] .s-go, .gps[data-s=teleport] .s-way, .gps[data-s=here] .s-pin, .gps[data-s=next] .s-pin, .gps[data-s=through]:not(.mirror) .s-door, .gps[data-s=through].mirror .s-mirror, .gps[data-s=done] .s-ok { display: block; }
   .gps[data-s=teleport] .sign { background: var(--teal); color: var(--on-teal); }
   .gps .txt { flex: 1; min-width: 0; }
   .gps b { display: block; font-size: 17px; line-height: 1.3; font-weight: 600; }
   .gps .txt span { color: var(--muted); font-size: 13px; }
+  .gps .pic { flex: none; width: 128px; height: 72px; padding: 0; border: 0; border-radius: 10px; background: var(--fill); overflow: hidden; cursor: zoom-in; }
+  .gps .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .gps.big .now { flex-wrap: wrap; } .gps.big .pic { order: 1; width: 100%; height: auto; aspect-ratio: 16 / 9; cursor: zoom-out; }
   .gps .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .gps .acts .ghost { min-height: 40px; white-space: nowrap; }
   .gps .acts .got { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
@@ -550,11 +638,12 @@
   .gps li .way i { background: var(--teal); color: var(--on-teal); }
   .gps li .past { opacity: .5; }
   .gps li [aria-current] { background: var(--teal-row); }
-  body.guiding .leaflet-pins-pane { opacity: .4; }  /* the rest of the pins step back */
   body.guiding .rstop.way.next { transform: scale(2); background: #07080C; box-shadow: 0 0 0 5px rgba(45,212,191,.45); }
-  body.guiding:not(.isnear) .toast { top: auto; bottom: 88px; }  /* the directions have its place */
+  body.guiding .toast { top: auto; bottom: 76px; }  /* the directions have its place */
   #guideArea { height: 44px; margin-bottom: 8px; }
   [aria-busy] { opacity: .6; pointer-events: none; }
+  .hintbox { position: absolute; z-index: 1500; top: 0; left: 0; width: max-content; max-width: 280px; padding: 6px 10px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere;
+    background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); pointer-events: none; }
   @keyframes pulse { 50% { opacity: .35; } }
   @keyframes ring { 70%, 100% { transform: scale(2.4); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -563,38 +652,49 @@
 <body>
 <!-- The logo, drawn once and shown with <use href="#logo">. Same drawing as tools/logo-small.svg, which makes the icons. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><g id="logo"><g transform="translate(256 256) scale(1.06) translate(-256 -245)"><path d="M90.8 80.6Q100 52 122.7 71.6L179.9 120.8Q186 126 194.0 126.0L318.0 126.0Q326 126 332.1 120.8L389.3 71.6Q412 52 421.2 80.6L444.0 151.3Q452 176 456.0 201.7L464.8 258.4Q470 292 455.0 322.5L433.2 367.1Q420 394 392.8 406.7L340.5 431.2Q326 438 310.0 438.0L202.0 438.0Q186 438 171.5 431.2L119.2 406.7Q92 394 78.8 367.1L57.0 322.5Q42 292 47.2 258.4L56.0 201.7Q60 176 68.0 151.3Z" fill="#FFF6E0"/><path d="M186 127H326V437H186Z" fill="#F3E3BC"/><path d="M186 130V434M326 130V434" stroke="#36435E" stroke-width="12" opacity=".18"/><path d="M114 90Q112 84 118 89L166 130Q170 134 165 136L102 165Q97 167 98 161Z" fill="#FFB3A1"/><path d="M398 90Q400 84 394 89L346 130Q342 134 347 136L410 165Q415 167 414 161Z" fill="#FFB3A1"/><path d="M90.8 80.6Q100 52 122.7 71.6L179.9 120.8Q186 126 194.0 126.0L318.0 126.0Q326 126 332.1 120.8L389.3 71.6Q412 52 421.2 80.6L444.0 151.3Q452 176 456.0 201.7L464.8 258.4Q470 292 455.0 322.5L433.2 367.1Q420 394 392.8 406.7L340.5 431.2Q326 438 310.0 438.0L202.0 438.0Q186 438 171.5 431.2L119.2 406.7Q92 394 78.8 367.1L57.0 322.5Q42 292 47.2 258.4L56.0 201.7Q60 176 68.0 151.3Z" fill="none" stroke="#36435E" stroke-width="34" stroke-linejoin="round"/><ellipse cx="150" cy="268" rx="30" ry="35" fill="#252A37"/><circle cx="141" cy="256" r="9.7" fill="#fff"/><ellipse cx="362" cy="268" rx="30" ry="35" fill="#252A37"/><circle cx="353" cy="256" r="9.7" fill="#fff"/><g transform="translate(256 312) scale(1.45) translate(-256 -300)"><path d="M256 344C232 318 222 304 222 290A34 34 0 0 1 290 290C290 304 280 318 256 344Z" fill="#F0B13E" stroke="#8A5A0A" stroke-width="8" stroke-linejoin="round"/><circle cx="256" cy="290" r="11" fill="#FFF6E0"/></g></g></g></svg>
+<!-- line icons: <svg class="i"><use href="#i-name"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-near" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol><symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-update" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9 13.5l3-3 3 3"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5 1.5A3.3 3.3 0 0 1 17.5 18z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3zM8.5 13.5l2.5 2.5 4.5-4.5"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-aim" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 2.5h10v19H7zM11 18.5h2"/></symbol><symbol id="i-size" viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-6 8-6s7 2 8 6"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></symbol></svg>
 <div id="map" role="application" aria-label="Interactive map" data-i18n-aria="map.aria"></div>
 
-<aside class="panel" data-tab="map" aria-label="Controls" data-i18n-aria="panel.aria">
+<nav class="rail" aria-label="Controls" data-i18n-aria="panel.aria">
   <div class="brand">
-    <svg width="34" height="34" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
-    <h1><span data-i18n="brand.name">Catlas</span><small data-i18n="brand.tagline">Genshin minimap sync</small></h1>
-    <label class="lang" title="Language" data-i18n-title="lang.label"><svg class="globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g id="globe"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></g></svg>
+    <svg width="44" height="44" viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
+    <h1 data-i18n="brand.name">Catlas</h1>
+    <button class="beta in-beta" id="betaTag" title="Very experimental. Press to read what that means." data-i18n="beta.tag" data-i18n-title="beta.tagHint">Beta</button>
+  </div>
+  <button class="nav" data-go="near" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-near"/></svg><span data-i18n="page.near">Near me</span></button>
+  <button class="nav" data-go="route"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg><span data-i18n="page.route">Follow a route</span></button>
+  <button class="nav" data-go="farm"><svg class="i" aria-hidden="true"><use href="#i-leaf"/></svg><span data-i18n="page.farm">Farm an item</span></button>
+  <button class="nav" data-go="progress"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="page.progress">My progress</span></button>
+  <button class="nav" data-go="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="page.settings">Settings</span></button>
+  <div class="extras">
+    <label title="Language" data-i18n-title="lang.label"><svg class="globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g id="globe"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></g></svg>
       <select id="langTop" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></label>
+    <button class="not-store" id="updTop" title="Check for updates" data-i18n-title="tools.check"><svg class="i" aria-hidden="true"><use href="#i-update"/></svg><span data-i18n="rail.updates">Updates</span></button>
+    <button class="hi feedback" aria-haspopup="dialog" title="Send feedback" data-i18n-title="tools.report"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="rail.report">Feedback</span></button>
+    <button class="hi tip" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg class="i heart" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="rail.support">Support</span></button>
   </div>
+</nav>
 
-  <div class="row help">
-    <button class="ghost not-store" id="updTop"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></svg><span data-i18n="tools.check">Check for updates</span></button>
-    <button class="ghost" data-link="tip" title="Leave a tip on Ko-fi. Opens in your browser." data-i18n-title="tools.tipHint"><svg width="14" height="14" viewBox="0 0 24 24" fill="var(--gold)" aria-hidden="true"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg><span data-i18n="tools.tip">Support the app</span></button>
-    <button class="ghost" id="reportBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h13l-2.5 4.5L18 13H5"/></svg><span data-i18n="tools.report">Report a problem</span></button>
+<div class="topbar" id="topbar">
+  <select id="mapSel" aria-label="Map" title="Other maps download the first time you pick them" data-i18n-aria="mapSel.label" data-i18n-title="mapSel.hint"></select>
+  <div class="cats" id="cats" role="group" aria-label="Show" data-i18n-aria="show.label">
+    <button class="chip" data-cat="chests" style="--c:#F2C46D"><i></i><span data-i18n="cat.chests">Chests</span></button>
+    <button class="chip" data-cat="oculi" style="--c:#4FD1C5"><i></i><span data-i18n="cat.oculi">Oculi</span></button>
+    <button class="chip" data-cat="puzzles" style="--c:#F472B6"><i></i><span data-i18n="cat.puzzles">Puzzles</span></button>
+    <button class="chip more" data-go="show" title="Enemies, flowers, more" data-i18n-title="top.more"><svg class="i" aria-hidden="true"><use href="#i-filter"/></svg><span data-i18n="top.more">Enemies, flowers, more</span></button>
   </div>
-
-  <div class="seg tabs" role="radiogroup" aria-label="Controls" data-i18n-aria="panel.aria">
-    <label><input type="radio" name="tab" value="map" checked><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-i18n="mapSel.label">Map</span></label>
-    <label><input type="radio" name="tab" value="routes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg><span data-i18n="phone.routes">Routes</span></label>
-    <label><input type="radio" name="tab" value="show"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></svg><span data-i18n="phone.filters">Filters</span></label>
-    <label><input type="radio" name="tab" value="settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="7"/><path stroke-width="3.5" stroke-linecap="butt" d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M4.6 19.4l2.8-2.8M16.6 7.4l2.8-2.8"/></svg><span data-i18n="tab.settings">Settings</span></label>
-  </div>
-
   <div class="status" id="status" data-phone data-s="idle" role="status" aria-live="polite">
     <div class="dot" aria-hidden="true"></div>
-    <div class="say" style="flex:1;min-width:0"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Pick the game window to start</span></div>
-    <div class="preview" id="preview" aria-label="Minimap the app sees" title="Minimap the app sees" data-i18n-aria="preview.label" data-i18n-title="preview.label"></div>
+    <div class="say"><b id="statusTitle" data-i18n="status.idle">Not tracking</b><span id="statusSub" data-i18n="status.pickWindow">Open Genshin, then press Start</span></div>
     <button class="icon-btn" id="capOpen" aria-haspopup="dialog" aria-label="Capture details" title="Capture details" data-i18n-aria="cap.open" data-i18n-title="cap.open">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
     </button>
+    <button class="go-top" id="goTop" data-i18n="track.go">Start</button>
   </div>
+</div>
 
+<div class="notices">
   <div class="notice upd" id="updNotice" hidden>
     <div class="top" role="status"><b id="updText"></b>
       <button class="icon-btn" id="updHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
@@ -609,58 +709,24 @@
       <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button></div>
-    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel; each hotkey has one.</p>
-    <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this panel, or restart as administrator.</p>
+    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this window; each hotkey has one.</p>
+    <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this window, or restart as administrator.</p>
     <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
+</div>
 
-  <section id="nearBox" data-in="map" data-phone="near" hidden>
-    <p class="label" data-i18n="nearby.label">Nearby</p>
-    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
-    <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
-    <button class="link" id="skipNear" title="Quest not done yet, or too hard for now? It stays unclaimed, but the app stops leading you to it." data-i18n-title="skip.hint" hidden><span data-i18n="skip.nearest">Skip the nearest for now</span> <kbd id="kSkip"></kbd></button>
-  </section>
+<!-- One page at a time beside the buttons: data-in names it, showPage() opens it. The phone has pages of its own (data-phone). -->
+<aside class="panel" aria-labelledby="pageTitle">
+  <div class="page-head">
+    <button class="ghost" id="pageBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span data-i18n="setup.back">Back</span></button>
+    <h2 id="pageTitle" tabindex="-1"></h2>
+  </div>
 
-  <section data-in="settings">
-    <p class="label" id="langLabel" data-i18n="lang.label">Language</p>
-    <div class="row"><svg class="globe" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select data-lang aria-labelledby="langLabel"></select></div>
-    <label class="switch" id="ltrRow" style="margin-top:8px" hidden><span data-i18n="opt.ltr">Left-to-right layout</span><input type="checkbox" id="ltr" role="switch"></label>
-    <label class="switch" style="margin-top:8px"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
-    <label class="switch not-store" title="Hotkeys need it while you play. Windows asks for your OK each time the app starts." data-i18n-title="opt.asAdminHint"><span data-i18n="opt.asAdmin">Start as administrator</span><input type="checkbox" id="asAdmin" role="switch" data-opt="asAdmin"></label>
-    <label class="switch" title="For a PC where the window stays black. The map moves less smoothly. Changes the next time the app starts." data-i18n-title="opt.softwareHint"><span data-i18n="opt.software">Draw without the graphics card</span><input type="checkbox" id="software" role="switch" data-opt="software"></label>
-  </section>
-
-  <section data-in="settings">
-    <p class="label" id="themeLabel" data-i18n="theme.label">Appearance</p>
-    <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
-      <label><input type="radio" name="theme" value="light"><span data-i18n="theme.light">Light</span></label>
-      <label><input type="radio" name="theme" value="dark"><span data-i18n="theme.dark">Dark</span></label>
-      <label><input type="radio" name="theme" value="system"><span data-i18n="theme.system">Same as Windows</span></label>
-    </div>
-  </section>
-
-  <section data-in="map">
-    <p class="label" id="mapLabel" data-i18n="mapSel.label">Map</p>
-    <select id="mapSel" aria-labelledby="mapLabel" title="Other maps download the first time you pick them" data-i18n-title="mapSel.hint"></select>
-  </section>
-
-  <section data-in="map">
-    <p class="label" id="srcLabel" data-i18n="win.label">Game window</p>
-    <div class="row">
-      <select id="win" aria-labelledby="srcLabel"></select>
-      <button class="icon-btn" id="refresh" aria-label="Refresh window list" title="Refresh window list" data-i18n-aria="win.refresh" data-i18n-title="win.refresh">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-      </button>
-    </div>
-    <button class="primary" id="go">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-i18n="track.start">Start tracking</span>
-    </button>
-    <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
-  </section>
-
-  <section data-in="routes" data-phone="routes">
-    <p class="label" id="guideLabel" data-i18n="guide.label">Guided route</p>
-    <select id="guideArea" aria-labelledby="guideLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+  <section data-in="route" data-phone="routes">
+    <p class="label phone" id="guideLabel" data-i18n="guide.label">Guided route</p>
+    <p class="label pc" data-i18n="guide.where">Where?</p>
+    <select id="guideArea" aria-label="Where?" data-i18n-aria="guide.where"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <p class="label pc" data-i18n="guide.what">What do you want to get?</p>
     <div class="chips" role="group" aria-label="What to include" data-i18n-aria="guide.what">
       <button class="chip pick" data-guide="" data-i18n="guide.everything">Everything</button>
       <button class="chip pick" data-guide="chests" data-i18n="cat.chests">Chests</button>
@@ -668,103 +734,55 @@
       <button class="chip pick" data-guide="puzzles" data-i18n="cat.puzzles">Puzzles</button>
       <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
     </div>
-    <div class="row" style="margin-top:8px"><button class="ghost tall" id="guideGo" disabled data-i18n="guide.start">Start route</button><button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button></div>
-    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line is straight, so mind cliffs and walls. Until the route ends, only its stops are offered to claim.</p>
+    <div class="row"><button class="primary" id="guideGo" disabled data-i18n="guide.start">Start route</button><button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button></div>
+    <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line bends around water and cliffs as far as the map's picture shows them, so still mind walls and heights. Until the route ends, only its stops are offered to claim.</p>
   </section>
 
-  <section data-in="routes" data-phone="routes">
-    <p class="label" id="routeLabel" data-i18n="route.label">Farm an item</p>
+  <section data-in="farm" data-phone="routes">
+    <p class="label phone" id="routeLabel" data-i18n="page.farm">Farm an item</p>
     <input type="search" class="search" id="routeSearch" placeholder="Search: Crystal Core, Cecilia, ore…" aria-label="Search farming items" data-i18n-ph="route.search" data-i18n-aria="route.searchAria" autocomplete="off" spellcheck="false">
     <select id="routeChar" aria-label="Filter by character" title="Shows only the local specialties, enemies and bosses this character needs. Talent books and weekly bosses come from domains, so they aren't on the map." data-i18n-aria="char.label" data-i18n-title="char.hint"></select>
     <div class="items" id="routeItems" role="group" aria-labelledby="routeLabel"></div>
     <p class="route-info" id="routeInfo" role="status" aria-live="polite" data-i18n="route.loading">Items load after the map…</p>
     <p class="route-info farmed" id="farmed" hidden><span></span><button class="link" id="refarm" data-i18n="route.putBack">Put them back on the route</button></p>
     <select id="routeArea" aria-label="Where to farm" data-i18n-aria="route.area"></select>
-    <div class="row" style="margin-top:8px">
-      <button class="ghost tall" id="routeGo" disabled data-i18n="guide.start">Start route</button>
+    <div class="row">
+      <button class="primary" id="routeGo" disabled data-i18n="guide.start">Start route</button>
       <button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button>
     </div>
     <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on. Stop any time: the next route leaves out what you've farmed until it's back.</p>
   </section>
 
-  <section class="card" data-in="settings">
-    <p class="label" id="modeLabel" data-i18n="mode.label">Overlay mode</p>
-    <div class="seg modes" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
-        <label><input type="radio" name="mode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
-        <label><input type="radio" name="mode" value="nearby" data-mode><span><span data-i18n="mode.nearby">Medium</span> <small data-i18n="mode.recommended">(recommended)</small></span></label>
-        <label><input type="radio" name="mode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
-        <label><input type="radio" name="mode" value="custom" data-mode><span data-i18n="mode.custom">Custom</span></label>
-      </div>
-      <div id="modeHelp" class="mode-help">
-        <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
-        <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
-        <p class="hint" data-modes="full" data-i18n="mode.fullHelp">Badge, photo, icons and route path all draw over the game.</p>
-        <p class="hint" data-modes="custom" data-i18n="mode.customHelp">Only what you switch on in Settings draws over the game, for example the route path without the icons.</p>
-        <div class="notice" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
-      </div>
-    <label class="switch" data-modes="custom"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
-    <label class="switch" data-modes="custom"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
-    <label class="switch" data-modes="custom"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
-    <label class="switch" data-modes="custom"><span data-i18n="opt.path">Route path on in-game minimap</span><input type="checkbox" id="path" role="switch" data-opt="path"></label>
-    <label class="switch" data-modes="custom" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
-    <button class="ghost tall phone-btn" id="phoneBtn" aria-haspopup="dialog"><i class="dot" aria-hidden="true"></i><span id="phoneText" data-i18n="phone.open">Use my phone as the second screen</span></button>
-    <label class="switch" title="Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which." data-i18n-title="opt.autoCollectHint"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
-    <details data-modes="nearby full custom">
-      <summary data-i18n="badge.settings">Badge settings</summary>
-      <div class="field">
-        <label for="radius"><span data-i18n="badge.within">Shows within</span><span id="radiusVal"></span></label>
-        <input type="range" id="radius" min="10" max="200" step="5">
-      </div>
-      <div class="field">
-        <label for="spot"><span data-i18n="badge.position">Position</span></label>
-        <select id="spot"></select>
-      </div>
-    </details>
-    <details>
-      <summary data-i18n="size.title">Widget sizes</summary>
-      <div class="field">
-        <label for="panelW"><span data-i18n="size.panel">This panel</span><span id="panelWVal"></span></label>
-        <input type="range" id="panelW" data-size min="288" max="720" step="4">
-      </div>
-      <div class="field" data-modes="nearby full custom">
-        <label for="badgeSize"><span data-i18n="opt.explore">Exploration badge</span><span id="badgeSizeVal"></span></label>
-        <input type="range" id="badgeSize" data-size min="50" max="300" step="10">
-      </div>
-      <div class="field" data-modes="full custom">
-        <label for="photoSize"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><span id="photoSizeVal"></span></label>
-        <input type="range" id="photoSize" data-size min="50" max="300" step="10">
-      </div>
-      <div class="field" data-modes="full custom">
-        <label for="iconSize"><span data-i18n="opt.overlay">Icons on in-game minimap</span><span id="iconSizeVal"></span></label>
-        <input type="range" id="iconSize" data-size min="50" max="200" step="10">
-      </div>
-      <p class="hint" data-modes="custom" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
-      <button class="link" id="sizesReset" data-i18n="size.reset">Back to the original sizes</button>
-    </details>
-    <label class="switch" title="Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too." data-i18n-title="opt.hotkeysHint"><span data-i18n="opt.hotkeys">Hotkeys</span><input type="checkbox" role="switch" data-opt="hotkeys"></label>
-    <details>
-      <summary data-i18n="key.title">Change hotkeys</summary>
-      <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
-      <div class="field key"><span id="hk-claim" data-i18n="key.claim">Claim what's next to you</span><button id="hkb-claim" data-hotkey="claim" aria-labelledby="hk-claim hkb-claim"></button></div>
-      <div class="field key"><span id="hk-claim2" data-i18n="key.claim2">Claim the second one, when two are close</span><button id="hkb-claim2" data-hotkey="claim2" aria-labelledby="hk-claim2 hkb-claim2"></button></div>
-      <div class="field key"><span id="hk-skip" data-i18n="key.skip">Skip what's next to you</span><button id="hkb-skip" data-hotkey="skip" aria-labelledby="hk-skip hkb-skip"></button></div>
-      <div class="field key"><span id="hk-undo" data-i18n="key.undo">Undo</span><button id="hkb-undo" data-hotkey="undo" aria-labelledby="hk-undo hkb-undo"></button></div>
-      <div class="field key"><span id="hk-follow" data-i18n="key.follow">Follow me</span><button id="hkb-follow" data-hotkey="follow" aria-labelledby="hk-follow hkb-follow"></button></div>
-      <div class="field key"><span id="hk-explore" data-i18n="key.explore">Exploration badge</span><button id="hkb-explore" data-hotkey="explore" aria-labelledby="hk-explore hkb-explore"></button></div>
-      <div class="field key"><span id="hk-overlay" data-i18n="key.overlay">Icons on in-game minimap</span><button id="hkb-overlay" data-hotkey="overlay" aria-labelledby="hk-overlay hkb-overlay"></button></div>
-      <button class="link" id="keysReset" data-i18n="key.reset">Back to the original keys</button>
-    </details>
+  <section class="foot" data-in="progress" data-phone="show">
+    <div class="claimed-count"><b id="claimedPct"></b> <span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
+    <button class="link" id="undo" data-i18n="tools.undo">Undo last change</button>
+  </section>
+  <section data-in="progress">
+    <p class="label" data-i18n="row.bring">Bring in what you already found</p>
+    <button class="nav-row" id="import"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg></span><span class="what"><b data-i18n="row.file">From a Catlas file</b><small data-i18n="row.fileSub">Claimed and skipped pins, saved from this app</small></span></button>
+    <button class="nav-row" id="hoyoBtn" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="what"><b data-i18n="row.hoyo">From HoYoLAB</b><small data-i18n="row.hoyoSub">What you marked as found on their map</small></span></button>
+  </section>
+  <section data-in="progress">
+    <p class="label" data-i18n="row.keep">Keep it safe</p>
+    <button class="nav-row" id="export"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span><span class="what"><b data-i18n="row.save">Save a copy</b><small data-i18n="row.saveSub">One file that you can bring in again</small></span></button>
+    <button class="nav-row" id="backup"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="what"><b data-i18n="row.backup">Back up by itself</b><small id="backupNow"></small></span></button>
+  </section>
+  <section data-in="progress">
+    <p class="label" data-i18n="page.regions">Regions</p>
+    <button class="nav-row" data-go="regions"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-near"/></svg></span><span class="what"><b data-i18n="row.regions">See and mark regions</b><small data-i18n="row.regionsSub">Tick off a whole region or nation at once</small></span></button>
   </section>
 
-  <section data-in="settings">
-    <p class="label" id="profLabel" data-i18n="profile.label">Profile</p>
-    <div class="row">
-      <select id="profile" aria-labelledby="profLabel"></select>
-      <button class="icon-btn" id="newProfile" aria-label="New profile" title="New profile" data-i18n-aria="profile.new" data-i18n-title="profile.new">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
+  <section data-in="regions">
+    <select id="region" aria-label="Regions" data-i18n-aria="page.regions"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <div class="row" id="regBtns" style="margin-top:8px">
+      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
+      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
     </div>
-    <button class="link" id="backup"></button>
+    <p class="hint" data-i18n="regions.doneHint">Claim everything in this region (Undo reverts it)</p>
+    <div class="hoyo-note" id="regAsk" role="group" aria-labelledby="regAskText" style="margin-top:8px" hidden>
+      <p id="regAskText" style="margin:0"></p>
+      <div class="row" style="flex-wrap:wrap"><button class="primary" id="regYes"></button><button class="ghost tall" id="regNo" aria-describedby="regAskText" data-i18n="update.cancel">Cancel</button></div>
+    </div>
   </section>
 
   <section data-in="show" data-phone="show">
@@ -776,7 +794,7 @@
       <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i><span data-i18n="cat.other">Other</span></button>
     </div>
     <p class="hint" data-i18n="show.hint">Other: puzzles and devices only one region has, one-time enemies and special items. Remarkable Chests are under “Rarity and difficulty”.</p>
-    <details>
+    <details id="itemsBox">
       <summary><span data-i18n="items.title">Enemies, flowers and more</span> <b id="itemsOn"></b></summary>
       <input type="search" class="search" id="itemSearch" placeholder="Search: Cecilia, Slime…" aria-label="Search enemies, flowers and more" data-i18n-ph="items.search" data-i18n-aria="items.searchAria" autocomplete="off" spellcheck="false">
       <select id="itemGroup" aria-label="Kind" data-i18n-aria="items.kind" style="margin-top:8px"></select>
@@ -808,26 +826,170 @@
     <button class="link" id="unskip" hidden></button>
   </section>
 
-  <section data-in="show">
-    <p class="label" id="regLabel" data-i18n="regions.label">Regions</p>
-    <select id="region" aria-labelledby="regLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
-    <div class="row" id="regBtns" style="margin-top:8px">
-      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
-      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+  <section data-in="settings">
+    <button class="nav-row" data-go="look"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="what"><b data-i18n="page.look">Language and look</b><small id="nowLook"></small></span></button>
+    <button class="nav-row" data-go="over"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="what"><b data-i18n="page.over">Over the game</b><small id="nowOver"></small></span></button>
+    <button class="nav-row" data-go="track"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-aim"/></svg></span><span class="what"><b data-i18n="page.track">Tracking</b><small data-i18n="row.trackSub">Game window, start and collect by itself</small></span></button>
+    <button class="nav-row" data-go="keys"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-keys"/></svg></span><span class="what"><b data-i18n="page.keys">Hotkeys</b><small id="nowKeys"></small></span></button>
+    <button class="nav-row" id="phoneBtn" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></span><span class="what"><b data-i18n="row.phone">Phone as second screen</b><small><i class="dot" aria-hidden="true" hidden></i><span id="phoneText" data-i18n="phone.open">See this map on your phone</span></small></span></button>
+    <button class="nav-row" data-go="sizes"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-size"/></svg></span><span class="what"><b data-i18n="page.sizes">Sizes</b><small data-i18n="row.sizesSub">This page, the photo card, what's over the game</small></span></button>
+    <button class="nav-row" data-go="profile"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg></span><span class="what"><b data-i18n="page.profile">Profiles</b><small id="nowProfile"></small></span></button>
+    <button class="nav-row" data-go="help"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="what"><b data-i18n="page.help">Help and safety</b><small data-i18n="row.helpSub">Tour, setup, what the app reads</small></span></button>
+    <button class="nav-row" data-go="faq"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></span><span class="what"><b data-i18n="page.faq">FAQ</b><small data-i18n="row.faqSub">Bans, your progress, HoYoLAB, hotkeys</small></span></button>
+    <button class="nav-row feedback" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="what"><b data-i18n="tools.report">Send feedback</b><small data-i18n="row.feedbackSub">A bug, an idea or a question</small></span></button>
+    <button class="nav-row" data-link="tip"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span><span class="what"><b data-i18n="rail.support">Support</b><small data-i18n="tools.tipHint">Leave a tip on Ko-fi. Opens in your browser.</small></span></button>
+  </section>
+
+  <section data-in="look">
+    <p class="label" id="langLabel" data-i18n="lang.label">Language</p>
+    <select data-lang aria-labelledby="langLabel"></select>
+    <label class="switch" id="ltrRow" hidden><span data-i18n="opt.ltr">Left-to-right layout</span><input type="checkbox" id="ltr" role="switch"></label>
+  </section>
+  <section data-in="look">
+    <p class="label" id="themeLabel" data-i18n="theme.label">Appearance</p>
+    <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+      <label><input type="radio" name="theme" value="light"><span data-i18n="theme.light">Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span data-i18n="theme.dark">Dark</span></label>
+      <label><input type="radio" name="theme" value="system"><span data-i18n="theme.system">Same as Windows</span></label>
     </div>
-    <div class="hoyo-note" id="regAsk" role="group" aria-labelledby="regAskText" style="margin-top:8px" hidden>
-      <p id="regAskText" style="margin:0"></p>
-      <div class="row" style="flex-wrap:wrap"><button class="primary" id="regYes"></button><button class="ghost tall" id="regNo" aria-describedby="regAskText" data-i18n="update.cancel">Cancel</button></div>
+  </section>
+  <section data-in="look">
+    <label class="switch" title="For a PC where the window stays black. The map moves less smoothly. Changes the next time the app starts." data-i18n-title="opt.softwareHint"><span data-i18n="opt.software">Draw without the graphics card</span><input type="checkbox" id="software" role="switch" data-opt="software"></label>
+    <p class="hint" data-i18n="opt.softwareHint">For a PC where the window stays black. The map moves less smoothly. Changes the next time the app starts.</p>
+  </section>
+
+  <section data-in="over">
+    <p class="label" id="modeLabel" data-i18n="mode.label">Overlay mode</p>
+    <div class="seg modes" role="radiogroup" aria-labelledby="modeLabel" aria-describedby="modeHelp">
+      <label><input type="radio" name="mode" value="safe" data-mode><span data-i18n="mode.safe">Safest</span></label>
+      <label><input type="radio" name="mode" value="nearby" data-mode><span><span data-i18n="mode.nearby">Medium</span> <small data-i18n="mode.recommended">(recommended)</small></span></label>
+      <label><input type="radio" name="mode" value="full" data-mode><span data-i18n="mode.full">Experimental</span></label>
+      <label><input type="radio" name="mode" value="custom" data-mode><span data-i18n="mode.custom">Custom</span></label>
+    </div>
+    <div id="modeHelp" class="mode-help">
+      <p class="hint" data-modes="safe" data-i18n="mode.safeHelp">Draws nothing over the game. Keep this map on a second screen or on your phone.</p>
+      <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
+      <p class="hint" data-modes="full" data-i18n="mode.fullHelp">Badge, photo, icons and route path all draw over the game.</p>
+      <p class="hint" data-modes="custom" data-i18n="mode.customHelp">Only what you switch on in Settings draws over the game, for example the route path without the icons.</p>
+      <div class="notice" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
+    </div>
+    <label class="switch" data-modes="custom"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch" data-modes="custom"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
+    <label class="switch" data-modes="custom"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch" data-modes="custom"><span data-i18n="opt.path">Route path on in-game minimap</span><input type="checkbox" id="path" role="switch" data-opt="path"></label>
+    <label class="switch" data-modes="custom" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
+  </section>
+  <section data-in="over" data-modes="nearby full custom">
+    <p class="label" data-i18n="badge.settings">Badge settings</p>
+    <div class="field">
+      <label for="radius"><span data-i18n="badge.within">Shows within</span><span id="radiusVal"></span></label>
+      <input type="range" id="radius" min="10" max="200" step="5">
+    </div>
+    <div class="field">
+      <label for="spot"><span data-i18n="badge.position">Position</span></label>
+      <select id="spot"></select>
     </div>
   </section>
 
-  <div class="foot" data-phone="show">
-    <div class="row" id="keys" style="flex-wrap:wrap"><span class="hk"><kbd id="kClaim"></kbd> <span data-i18n="foot.claim">claim</span></span> <span class="hk"><kbd id="kUndo"></kbd> <span data-i18n="foot.undo">undo</span></span> <span class="hk"><kbd id="kFollow"></kbd> <span data-i18n="foot.follow">follow me</span></span></div>
-    <div class="claimed-count"><span id="claimedText"></span><div class="bar"><i id="claimedBar"></i></div></div>
-    <div class="tools"><button class="link" id="undo" data-i18n="tools.undo">Undo last change</button><button class="link" id="export" data-i18n="tools.export">Back up claims</button><button class="link" id="import" data-i18n="tools.import">Restore</button><button class="link" id="hoyoBtn" data-i18n="tools.hoyo">Import from HoYoLAB</button><button class="link" id="updateMap" title="Download the latest map and pins from HoYoLAB" data-i18n="tools.update" data-i18n-title="tools.updateHint">Update map</button><button class="link" id="runSetup" data-i18n="tools.setup">Run setup again</button><button class="link" id="runTour" data-i18n="tools.tour">Show me around</button><button class="link" id="aboutBtn" data-i18n="tools.about">About &amp; safety</button></div>
-  </div>
+  <section data-in="track">
+    <p class="label" id="srcLabel" data-i18n="win.label">Game window</p>
+    <div class="row">
+      <select id="win" aria-labelledby="srcLabel"></select>
+      <button class="icon-btn" id="refresh" aria-label="Refresh window list" title="Refresh window list" data-i18n-aria="win.refresh" data-i18n-title="win.refresh">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+    <button class="primary" id="go">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-i18n="track.start">Start tracking</span>
+    </button>
+    <button class="link" id="file" data-i18n="track.file">Test with a screenshot or recording</button>
+  </section>
+  <section data-in="track">
+    <label class="switch"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
+    <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
+    <p class="hint" data-i18n="opt.autoCollectHint">Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which. One you undo stays until you claim or skip it yourself.</p>
+  </section>
+  <section data-in="track">
+    <p class="label" data-i18n="preview.label">Minimap the app sees</p>
+    <div class="row"><div class="preview" id="preview" aria-label="Minimap the app sees" data-i18n-aria="preview.label"></div>
+      <button class="ghost tall" id="capMore" aria-haspopup="dialog" data-i18n="row.cap">Not finding you? See why</button></div>
+  </section>
+
+  <section data-in="keys">
+    <label class="switch" title="Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too." data-i18n-title="opt.hotkeysHint"><span data-i18n="opt.hotkeys">Hotkeys</span><input type="checkbox" role="switch" data-opt="hotkeys"></label>
+    <p class="hint" data-i18n="opt.hotkeysHint">Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too.</p>
+    <label class="switch not-store" title="Hotkeys need it while you play. Windows asks for your OK each time the app starts." data-i18n-title="opt.asAdminHint"><span data-i18n="opt.asAdmin">Start as administrator</span><input type="checkbox" id="asAdmin" role="switch" data-opt="asAdmin"></label>
+    <p class="hint not-store" data-i18n="opt.asAdminHint">Hotkeys need it while you play. Windows asks for your OK each time the app starts.</p>
+  </section>
+  <section data-in="keys">
+    <p class="label" data-i18n="key.title">Change hotkeys</p>
+    <p class="hint" data-i18n="key.help">Click a key, then press the new one. Combinations with Ctrl, Alt or Shift work too. Esc cancels.</p>
+    <div class="field key"><span id="hk-claim" data-i18n="key.claim">Claim what's next to you</span><button id="hkb-claim" data-hotkey="claim" aria-labelledby="hk-claim hkb-claim"></button></div>
+    <div class="field key"><span id="hk-claim2" data-i18n="key.claim2">Claim the second one, when two are close</span><button id="hkb-claim2" data-hotkey="claim2" aria-labelledby="hk-claim2 hkb-claim2"></button></div>
+    <div class="field key"><span id="hk-skip" data-i18n="key.skip">Skip what's next to you</span><button id="hkb-skip" data-hotkey="skip" aria-labelledby="hk-skip hkb-skip"></button></div>
+    <div class="field key"><span id="hk-undo" data-i18n="key.undo">Undo</span><button id="hkb-undo" data-hotkey="undo" aria-labelledby="hk-undo hkb-undo"></button></div>
+    <div class="field key"><span id="hk-follow" data-i18n="key.follow">Follow me</span><button id="hkb-follow" data-hotkey="follow" aria-labelledby="hk-follow hkb-follow"></button></div>
+    <div class="field key"><span id="hk-explore" data-i18n="key.explore">Exploration badge</span><button id="hkb-explore" data-hotkey="explore" aria-labelledby="hk-explore hkb-explore"></button></div>
+    <div class="field key"><span id="hk-overlay" data-i18n="key.overlay">Icons on in-game minimap</span><button id="hkb-overlay" data-hotkey="overlay" aria-labelledby="hk-overlay hkb-overlay"></button></div>
+    <button class="link" id="keysReset" data-i18n="key.reset">Back to the original keys</button>
+  </section>
+
+  <section data-in="sizes">
+    <div class="field">
+      <label for="panelW"><span data-i18n="size.panel">This page</span><span id="panelWVal"></span></label>
+      <input type="range" id="panelW" data-size min="320" max="720" step="4">
+    </div>
+    <div class="field">
+      <label for="cardW"><span data-i18n="size.card">Photo card of what's near you</span><span id="cardWVal"></span></label>
+      <input type="range" id="cardW" data-size min="320" max="1000" step="10">
+    </div>
+    <div class="field" data-modes="nearby full custom">
+      <label for="badgeSize"><span data-i18n="opt.explore">Exploration badge</span><span id="badgeSizeVal"></span></label>
+      <input type="range" id="badgeSize" data-size min="50" max="300" step="10">
+    </div>
+    <div class="field" data-modes="full custom">
+      <label for="photoSize"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><span id="photoSizeVal"></span></label>
+      <input type="range" id="photoSize" data-size min="50" max="300" step="10">
+    </div>
+    <div class="field" data-modes="full custom">
+      <label for="iconSize"><span data-i18n="opt.overlay">Icons on in-game minimap</span><span id="iconSizeVal"></span></label>
+      <input type="range" id="iconSize" data-size min="50" max="200" step="10">
+    </div>
+    <p class="hint" data-modes="custom" data-i18n="size.popout">Pop-out map: drag its lower right corner.</p>
+    <button class="link" id="sizesReset" data-i18n="size.reset">Back to the original sizes</button>
+  </section>
+
+  <section data-in="profile">
+    <p class="label" id="profLabel" data-i18n="profile.label">Profile</p>
+    <div class="row">
+      <select id="profile" aria-labelledby="profLabel"></select>
+      <button class="icon-btn" id="newProfile" aria-label="New profile" title="New profile" data-i18n-aria="profile.new" data-i18n-title="profile.new">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <p class="hint" data-i18n="setup.nameHint">Your nickname or Genshin UID. Each profile keeps its own claims, handy for a second account.</p>
+  </section>
+
+  <section class="faq" data-in="faq">
+    <details><summary data-i18n="faq.ban.q">Can I get banned for using it?</summary><p data-i18n="faq.ban.a">Catlas isn't made or approved by HoYoverse. It only looks at the game's picture and never touches the game itself, so the risk is low. But it's never zero, and it grows the more is drawn over the game. The mode Safest draws nothing there.</p></details>
+    <details><summary data-i18n="faq.known.q">Does it know what I already collected?</summary><p data-i18n="faq.known.a">No, it only sees your minimap. Under My progress you can import what you marked on the HoYoLAB map, or mark whole regions as done. After that, Auto-collect ticks things off as you walk up to them.</p></details>
+    <details><summary data-i18n="faq.import.q">Why does the HoYoLAB import find so little?</summary><p data-i18n="faq.import.a">HoYoLAB only knows the pins you marked as found on its map, not what you opened in the game. Each map has its own list: for The Chasm or Enkanomiya, switch to that map first, then import again.</p></details>
+    <details><summary data-i18n="faq.lost.q">It doesn't find me, or shows the wrong place</summary><p data-i18n="faq.lost.a">Keep the game's minimap free of other windows, and lock its direction in the game's settings so the N stays at the top. Then press Find me, or pick your spot on the map. The round i at the top of the map shows what the app sees, with more fixes.</p></details>
+    <details class="not-store" id="faqKeys"><summary data-i18n="faq.keys.q">The hotkeys don't work in the game</summary><p data-i18n="faq.keys.a">Genshin runs as administrator, and Windows hides key presses there from normal apps. Say Yes when Windows asks as Catlas starts. Every hotkey also has a button in the app.</p></details>
+    <details><summary data-i18n="faq.devices.q">Does it work on a phone, PlayStation or Xbox?</summary><p data-i18n="faq.devices.a">Catlas follows the game on a Windows PC. Your phone can show the map next to it: Settings, then Phone as second screen. An Android app is being tested. There's none for iPhone, PlayStation or Xbox.</p></details>
+    <details><summary data-i18n="faq.missing.q">A chest or a new region is missing</summary><p data-i18n="faq.missing.a">Press Update map under Settings, Help and safety. The pins come from HoYoLAB, so new ones show once HoYoLAB has them. Also check that no filter hides it.</p></details>
+    <details><summary data-i18n="faq.free.q">Is it free?</summary><p data-i18n="faq.free.a">Yes. No ads, and nothing is locked. Support opens Ko-fi for a tip if you'd like to leave one. A tip unlocks nothing.</p></details>
+    <details class="not-store"><summary data-i18n="about.warnTitle">Why does Windows warn about it?</summary><p data-i18n="about.warn">The app isn't code-signed yet and its publisher is new, so SmartScreen calls it unrecognised. Every release lists SHA256 checksums: run Get-FileHash on the download in PowerShell and compare.</p></details>
+    <details><summary data-i18n="faq.report.q">How do I report a bug or send an idea?</summary><p data-i18n="faq.report.a">Press Feedback. For a bug, save the full log there and attach it to the form with a screenshot.</p></details>
+  </section>
+  <section data-in="help">
+    <button class="nav-row" id="runTour"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span><span class="what"><b data-i18n="tools.tour">Show me around</b></span></button>
+    <button class="nav-row" id="runSetup"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></span><span class="what"><b data-i18n="tools.setup">Run setup again</b></span></button>
+    <button class="nav-row" id="updateMap"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-update"/></svg></span><span class="what"><b data-i18n="tools.update">Update map</b><small data-i18n="tools.updateHint">Download the latest map and pins from HoYoLAB</small></span></button>
+    <button class="nav-row" id="aboutBtn" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="what"><b data-i18n="tools.about">About &amp; safety</b><small data-i18n="row.aboutSub">What the app reads, and what it never does</small></span></button>
+  </section>
 </aside>
-<div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the panel's width" data-i18n-title="size.drag"></div>
+<div class="panel-grip" id="panelGrip" aria-hidden="true" title="Drag to change the page's width" data-i18n-title="size.drag"></div>
 
 <div class="loader" id="loader" role="progressbar" aria-label="Preparing map" data-i18n-aria="loader.aria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="top"><b id="loadStage" data-i18n="loader.starting">Starting…</b><span id="loadPct">0%</span></div>
@@ -841,10 +1003,12 @@
       <svg class="s-go" id="guideArrow" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 19-8-4.5L4 21z"/></svg>
       <svg class="s-way" width="22" height="30" viewBox="0 0 16 22" fill="currentColor"><path d="M8 1l3.5 7L8 15 4.5 8z"/><path d="M2 13l6 7 6-7-1 6-5 2.5-5-2.5z"/></svg>
       <svg class="s-pin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <svg class="s-mirror" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2l7 9-7 9-7-9z"/><path d="M9 11l3-4M8 22h8"/></svg>
       <svg class="s-door" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21v-8a9 9 0 0 1 18 0v8"/><path d="M12 10v10M8 16l4 4 4-4"/></svg>
       <svg class="s-ok" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
     </div>
     <div class="txt" role="status" aria-live="polite"><b id="guideTitle"></b><span id="guideSub"></span></div>
+    <button class="pic" id="guidePic" title="Click to make the photo larger or smaller" data-i18n-title="near.zoom" hidden><img alt="Photo of the way in" data-i18n-alt="door.photoAlt"></button>
     <button class="icon-btn" id="guideEnd" aria-label="Stop route" title="Stop route" data-i18n-aria="guide.end" data-i18n-title="guide.end"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="acts">
@@ -856,10 +1020,20 @@
   <ol id="guideSteps" hidden></ol>
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="hintbox" id="hintbox" dir="auto" aria-hidden="true" hidden></div>
 
+<!-- What's near you, over the map's lower corner. On the phone #nearBox is a page of the sheet instead (phone.js moves it). -->
 <section class="near" id="near" aria-label="Next to you" data-i18n-aria="near.label" hidden>
   <p class="ask" id="nearAsk" role="status" data-i18n="near.two" hidden>Two things here. Claim the one you picked up, or ignore this and both stay unclaimed.</p>
   <div class="two" id="nearItems"></div>
+  <div class="none" id="nearNone" hidden><b></b><p></p></div>
+  <div id="nearBox" data-phone="near" hidden>
+    <p class="label" data-i18n="nearby.label">Nearby</p>
+    <figure class="spot" id="spotCard" hidden><img id="spotImg" alt="Where the nearest one is" data-i18n-alt="nearby.photoAlt"><figcaption id="spotHint" dir="auto"></figcaption></figure>
+    <button class="then" id="nearMore" aria-expanded="false" aria-controls="nearby"><span id="nearThen"></span><b id="nearMoreText"></b></button>
+    <ul class="nearby" id="nearby"><li class="empty" data-i18n="nearby.start">What's around you shows up here.</li></ul>
+    <button class="link" id="skipNear" title="Quest not done yet, or too hard for now? It stays unclaimed, but the app stops leading you to it." data-i18n-title="skip.hint" hidden><span data-i18n="skip.nearest">Skip the nearest for now</span></button>
+  </div>
   <button class="icon-btn" id="nearHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
@@ -887,7 +1061,7 @@
         <div class="row"><button class="ghost" id="setupBackup"></button></div>
       </section>
       <section data-title="setup.regions.title" hidden>
-        <p data-i18n="setup.regions.text">Tick the regions you've 100% explored. Everything there gets claimed, so the map only shows what's left. Undo last change takes it all back.</p>
+        <p data-i18n="setup.regions.text">Tick the regions you've 100% explored. Everything there gets claimed, so the map only shows what's left. Undo last change, under My progress, takes it all back.</p>
         <div class="nations" id="setupRegions"></div>
       </section>
       <section data-title="setup.options.title" hidden>
@@ -1078,7 +1252,7 @@
           <dd><span data-i18n="hoyo.h3t">Save the page as a file: press Ctrl+S on it, or click Save at the top left in Firefox. Keep the name it suggests. Then pick that file here. It's usually in your Downloads folder.</span>
             <button class="ghost" id="hoyoPick" data-i18n="hoyo.pick">Pick the file</button></dd>
           <dt data-i18n="hoyo.h4">Marks are missing</dt>
-          <dd><span data-i18n="hoyo.h4t">HoYoLAB only knows the pins you marked as found on its map, not what you opened in the game. Each map has its own list: for The Chasm or Enkanomiya, switch to that map in the panel first, then do step 2 again.</span></dd>
+          <dd><span data-i18n="hoyo.h4t">HoYoLAB only knows the pins you marked as found on its map, not what you opened in the game. Each map has its own list: for The Chasm or Enkanomiya, switch to that map at the top of the window first, then do step 2 again.</span></dd>
         </dl>
       </details>
       <p class="credit" data-i18n="hoyo.safe">The list holds only pin numbers. This app never sees your HoYoLAB account and sends your list nowhere.</p>
@@ -1160,20 +1334,22 @@
 <div class="setup about" id="report" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
     <header>
-      <h2 id="reportTitle" data-i18n="tools.report">Report a problem</h2>
+      <h2 id="reportTitle" data-i18n="tools.report">Send feedback</h2>
       <button class="icon-btn" id="reportX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div class="body">
-      <p data-i18n="report.pitch">Reports go on this app's page on GitHub, where everyone can read them. You need a free GitHub account.</p>
+      <p><span data-i18n="report.pitch">Found a bug, or have an idea or a question? Tell us in a short form, in any language. It isn't public.</span> <button class="link" id="reportFaq" data-i18n="report.faq">Read the FAQ first</button></p>
       <ol class="fixes guide">
-        <li><b data-i18n="report.s1">Save the details</b><span data-i18n="report.s1t">Best right after it went wrong. You get a .zip with the log, your settings and the minimap the app sees. Your Windows user name is taken out.</span>
-          <button class="ghost" id="reportSave" data-i18n="cap.diag">Save diagnostics</button></li>
-        <li><b data-i18n="report.s2">Write what happened</b><span data-i18n="report.s2t">This opens GitHub in your browser. Say what went wrong and drag the .zip into the text. Nothing is posted until you send it there. This is all it fills in about your PC:</span>
+        <li><b data-i18n="report.s1">A bug? Save the full log first</b><span data-i18n="report.s1t">Best right after it went wrong. You get a .zip with the log, your settings and the minimap the app sees. Your Windows user name is taken out.</span>
+          <label class="check"><input type="checkbox" id="reportFrame" checked><span data-i18n="cap.diagFrame">Include a full screenshot (it may show your UID)</span></label>
+          <button class="ghost" id="reportSave" data-i18n="report.save">Save the full log</button></li>
+        <li><b data-i18n="report.s2">Fill in the form</b><span data-i18n="report.s2t">This opens a Google form in your browser. For a bug, attach the .zip and a screenshot of what went wrong: that's the fastest way to a fix. Google asks you to sign in for that, and we see the name and email of that account. We get nothing until you press Submit. This is all the app fills in about your PC:</span>
           <p class="path" id="reportInfo" dir="ltr"></p>
-          <button class="primary" data-link="report" data-i18n="report.open">Open GitHub</button></li>
+          <button class="primary" data-link="feedback" data-i18n="report.open">Open the form</button></li>
       </ol>
+      <p class="credit"><span data-i18n="report.noGoogle">No Google account? Write on GitHub instead. Everyone can read it there, and you need a free GitHub account.</span> <button class="link" data-link="report" data-i18n="report.github">Open GitHub</button></p>
     </div>
   </div>
 </div>
@@ -1188,6 +1364,10 @@
       </button>
     </header>
     <div class="body">
+      <section class="in-beta">
+        <h3 data-i18n="beta.title">This is the beta: very experimental</h3>
+        <p data-i18n="beta.text">New things are tried here first, so expect bugs. It's an app of its own next to Catlas. It started with a copy of your Catlas settings and claims, and never changes the ones in Catlas. What you claim here isn't added there either.</p>
+      </section>
       <p data-i18n="about.pitch">A Genshin Impact map that follows you: it reads your minimap and shows nearby chests, oculi and puzzles.</p>
       <section>
         <h3 data-i18n="about.touches">What this app touches</h3>
@@ -1209,7 +1389,7 @@
       </section>
       <section class="not-store">
         <h3 data-i18n="about.adminTitle">Why administrator?</h3>
-        <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. Reading the game's picture doesn't need it, and every hotkey has a button in the panel.</p>
+        <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. Reading the game's picture doesn't need it, and every hotkey has a button in the app.</p>
         <p class="not-store" data-i18n="about.adminStart">So the app asks Windows for it each time it starts. Say No, or switch it off in Settings, and everything except hotkeys in the game still works.</p>
       </section>
       <section class="not-store">
@@ -1235,7 +1415,7 @@
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <script>
 // Map pixel (x,y) on data/map.png <-> Leaflet latlng, using CRS.Simple at the max zoom.
-let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, follow = true, firstFix = true, tracking = false;
+let map, cfg, maxZoom, bridge, player, art, pins, pinPopup, overPin, follow = true, firstFix = true, tracking = false;
 let markers = [], byId = new Map(), claimed = new Set(), skipped = new Set(), nearIds = new Set();
 const $ = id => document.getElementById(id);
 const ll = (x, y) => map.unproject([x, y], maxZoom);
@@ -1301,7 +1481,7 @@ function setLang(i18n) {
   for (const el of nearEls.values()) el.remove();
   nearEls.clear(); drawNear();  // its photo and hint follow in the new language
   if (last.about) setAbout(last.about);
-  if (markers.length) { updateCount(); setSkipped([...skipped]); }
+  if (markers.length) { updateCount(); marksChanged(); }
   fillCharacters();
   if (routeItems.length) fillRouteItems();
   if (routeData) setRouteNext(routeData.next);
@@ -1333,8 +1513,7 @@ function init(c) {
   Object.assign(map.createPane("pins").style, { zIndex: 590, pointerEvents: "none" });  // under the player and route stops
   pins = new Pins().addTo(map);
   map.on("mousemove", e => {
-    const m = pins.at(e.layerPoint), el = map.getContainer();
-    el.classList.toggle("overpin", !!m); el.title = m ? m.type : "";
+    overPin = pins.at(e.layerPoint); map.getContainer().classList.toggle("overpin", !!overPin);
   });
   map.on("click", e => { const m = !picking && pins.at(e.layerPoint, matchMedia("(pointer: coarse)").matches ? 24 : 0); if (m) openPin(m); });
   const wheel = map.scrollWheelZoom, zoomBy = wheel._performZoom;  // following: zoom around you, not the mouse
@@ -1385,7 +1564,7 @@ function setArt(hd) {
 // All drawn on one canvas: as page elements, thousands of them made dragging and zooming stutter.
 const Pins = L.Renderer.extend({
   options: { pane: "pins", padding: .3 },
-  list: [], hits: [], imgs: new Map(), sprites: new Map(),
+  list: [], hits: [], imgs: new Map(), sprites: new Map(), from: { x: 0, y: 0 },  // from: where you were when it was last drawn
   _initContainer() { this._container = document.createElement("canvas"); this._ctx = this._container.getContext("2d"); },
   _destroyContainer() { this._container.remove(); },
   _updatePaths() {},
@@ -1394,14 +1573,15 @@ const Pins = L.Renderer.extend({
     L.Renderer.prototype._update.call(this);
     const c = this._container, size = this._bounds.getSize(), r = devicePixelRatio;
     L.DomUtil.setPosition(c, this._bounds.min);
-    c.width = size.x * r; c.height = size.y * r; c.style.width = size.x + "px"; c.style.height = size.y + "px";
+    if (c.width === Math.floor(size.x * r) && c.height === Math.floor(size.y * r)) this._ctx.clearRect(0, 0, c.width, c.height);  // a new size means new memory, tens of MB
+    else { c.width = size.x * r; c.height = size.y * r; c.style.width = size.x + "px"; c.style.height = size.y + "px"; }
     if (r !== this._dpr) { this._dpr = r; this.sprites.clear(); }
     this._draw();
   },
   redraw() { if (!this._frame) this._frame = requestAnimationFrame(() => { this._frame = 0; this._update(); }); },
   retry() { for (const [k, v] of this.imgs) if (!v) this.imgs.delete(k); this.redraw(); },  // icons may have been downloaded since
   _draw() {
-    this.hits = [];
+    this.hits = []; this.from = { x: cam.x, y: cam.y };
     const z = map.getZoom(), icons = z >= iconZoom(), far = z < dotZoom();
     if (far && !spots.length) return;
     const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
@@ -1410,7 +1590,7 @@ const Pins = L.Renderer.extend({
     const put = (m, x, y) => {
       const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), pic = icons || m.item && few;
       const sp = pic ? this._icon(m, m.item ? size * 1.3 : size, done, near, skip) : this._dot(m);
-      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1);
+      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1) * aside(m);
       g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
       if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
       if (pic) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
@@ -1488,13 +1668,14 @@ const Pins = L.Renderer.extend({
 
 function setMarkers(list, done, skips) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
-  for (const m of list) m.cat = catOf(m);
-  redrawPins(); updateCount(); setSkipped(skips);
+  for (const m of list) { m.cat = catOf(m); m.key = (m.area || "") + "|" + (m.region || ""); }
+  redrawPins(); setSkipped(skips);
 }
-function setSkipped(ids) {
-  skipped = new Set(ids); pins.redraw(); if (routeData) setRouteNext(routeData.next);
-  const n = ids.filter(id => byId.has(id) && !claimed.has(id)).length; fillGuide();
-  $("unskip").hidden = !n; $("unskip").textContent = t("skip.back", { n });
+function setSkipped(ids) { skipped = new Set(ids); marksChanged(); }
+let counting = 0;
+function marksChanged() {  // something was claimed or skipped. Counting is once per picture, however many were
+  pins.redraw(); if (routeData) setRouteNext(routeData.next);
+  if (!counting) counting = requestAnimationFrame(updateCount);
 }
 function redrawPins() {
   if (!pins) return;
@@ -1567,6 +1748,7 @@ function drawSpot() {  // panel card: where the nearest thing is
 // Location photo and "where exactly" hint from HoYoLAB: untrusted text, so textContent only.
 function setPointInfo(id, info) {
   infos.set(id, info);
+  updateGuide();  // the photo of a door
   if (id === target) drawSpot();
   if (nearEls.has(id)) fillNear(id);
   for (const div of document.querySelectorAll(".popup")) {
@@ -1601,9 +1783,8 @@ function floorLayer(f) {
   const b = L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1));
   const g = L.layerGroup();
   // one drawing for all of them: with one each, 22 floors in view were 22 more window-sized layers for the graphics card
-  L.rectangle(b, { pane: "floorDim", renderer: floorSvg, interactive: false,
-    stroke: !f.has, color: "#F2C46D", weight: 1, dashArray: "4 6", fillColor: "#07080C", fillOpacity: 1 }).addTo(g);
-  if (f.has) g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
+  if (!f.has) L.rectangle(b, { pane: "floorDim", renderer: floorSvg, interactive: false, color: "#F2C46D", weight: 1, dashArray: "4 6", fill: false }).addTo(g);
+  else g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
   const label = document.createElement("div"); label.className = "floor-label";
   label.textContent = "▼ " + f.name;  // imported data: textContent only
   g.addLayer(L.marker(ll(Math.min(f.x0, f.x1), Math.min(f.y0, f.y1)),
@@ -1612,23 +1793,23 @@ function floorLayer(f) {
 }
 function drawFloors() {
   if (!map || !cfg) return;
-  const focus = new Set([popupFloor, deep || floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
+  const stop = routeData && routeData.stops[routeData.next];
+  const focus = new Set([popupFloor, stop && stop.waypoint && stop.floor, deep || floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
   if (cfg.opts.allFloors && !deep && map.getZoom() >= iconZoom()) {
     const view = map.getBounds();
     for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
   }
   for (const [id, g] of floorLayers) if (!want.has(id)) { map.removeLayer(g); floorLayers.delete(id); }
   for (const id of want) if (!floorLayers.has(id)) floorLayers.set(id, floorLayer(floors.get(id)).addTo(map));
-  // The surface behind their maps is darker, more so for a pin you opened. All of it alike: boxes dimmed one by one showed as
-  // squares where they overlap, and blinked as the nearest thing changed
-  map.getPane("floorDim").style.opacity = deep ? 0 : popupFloor ? .55 : .2;
+  // One you opened or are sent into: the surface is darker, all of it. Never box by box: the edge of a box across the map looked broken
+  document.body.classList.toggle("peek", !deep && [popupFloor, stop && stop.waypoint && stop.floor].some(id => floors.has(id)));
   for (const id of focus) { const g = floorLayers.get(id); if (g.img) g.img.bringToFront(); }  // on top of overlapping floors
 }
 
 function setClaimed(id, isClaimed) {
   if (isClaimed && !claimed.has(id)) claimPop(id);
   isClaimed ? claimed.add(id) : claimed.delete(id);
-  updateCount(); setSkipped([...skipped]);
+  marksChanged();
 }
 
 // just claimed: blinks twice and fades, on the map and in the next-to-you card (same timing as the in-game badge)
@@ -1647,55 +1828,92 @@ function claimPop(id) {
 }
 
 // ---------- next to you: one card, or two when two things overlap, each with the key that claims it ----------
-let closeIds = [], nearEls = new Map(), nearHidden = new Set(), nearH = 0;  // nearH: how much of the map's top it covers
+// On the PC the card also shows the nearest thing before you reach it. Not on a route, which says where to go. nearOff: closed with x, so only what's in reach, until you press Near me
+let closeIds = [], nearEls = new Map(), nearHidden = new Set(), nearOff = false, nearH = 0;  // nearH: how much of the map's top a route's directions cover on the phone
 function drawNear() {
   nearHidden = new Set([...nearHidden].filter(id => closeIds.includes(id)));  // walked away: next time it shows again
-  const ids = tracking && closeIds.some(id => !nearHidden.has(id)) ? closeIds : [];
+  const list = around || [], got = el => el.classList.contains("got");
+  let ids = !tracking ? [] : closeIds.some(id => !nearHidden.has(id)) ? closeIds : window.PHONE || nearOff || onRoute() ? [] : list.filter(n => !gone(n.id)).slice(0, 1).map(n => n.id);
+  if (!window.PHONE && [...nearEls.values()].some(got)) ids = ids.filter(id => nearEls.has(id));  // the claimed one blinks first, then the next takes its place
   for (const [id, el] of nearEls)
-    if (!ids.includes(id) && !(tracking && el.classList.contains("got")) || ids.includes(id) && el.classList.contains("got")) { el.remove(); nearEls.delete(id); }  // gone, or its claim was undone
+    if (!ids.includes(id) && !(tracking && got(el)) || ids.includes(id) && got(el) && !claimed.has(id)) { el.remove(); nearEls.delete(id); }  // gone, or its claim was undone
   for (const id of ids) if (!nearEls.has(id) && byId.has(id)) { nearEls.set(id, nearCard(markers[byId.get(id)])); fillNear(id); }
   // only move cards that are out of place: re-inserting one restarts its blink
   const box = $("nearItems"), order = ids.map(id => nearEls.get(id)).filter(Boolean);
   if (order.some((el, i) => !el.isConnected || i && !(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) box.append(...order);
-  ids.forEach((id, i) => { const k = nearEls.get(id)?.querySelector("kbd"); if (k) k.textContent = cfg.keys[i ? "claim2" : "claim"]; });
+  ids.forEach((id, i) => { const k = nearEls.get(id)?.querySelector("kbd"); if (k) { k.textContent = cfg.keys[i ? "claim2" : "claim"]; k.hidden = !closeIds.includes(id); } });  // the key works once you're there
   $("nearAsk").hidden = ids.length < 2;
-  $("near").hidden = !nearEls.size; document.body.classList.toggle("isnear", !!nearEls.size);
+  document.body.classList.toggle("isnear", !!nearEls.size);
+  if (window.PHONE) { $("near").hidden = !nearEls.size; return; }
+  const none = !nearEls.size, seen = tracking && around;  // nothing to show: say why, or how to start
+  $("near").hidden = none && (nearOff || onRoute()); $("near").classList.toggle("idle", none); $("nearNone").hidden = !none; $("nearBox").hidden = none;
+  $("nearNone").firstChild.textContent = t(seen ? "page.near" : "near.start"); $("nearNone").lastChild.textContent = t(seen ? "nearby.none" : "near.startText");
+  for (const n of list) {
+    const d = nearEls.get(n.id)?.querySelector(".d");
+    if (d) { d.textContent = t(howFar(n)); d.classList.toggle("here", n.d <= cfg.opts.radius); }
+  }
+  const rest = list.filter(n => !nearEls.has(n.id)).map(n => n.type).slice(0, 2), open = $("nearBox").classList.contains("all");
+  $("nearThen").textContent = stale ? t("nearby.stale") : rest.length ? t("nearby.then", { names: rest.join(rtlText() ? "، " : ", ") }) : "";
+  $("nearMoreText").textContent = t(open ? "nearby.less" : "nearby.all"); $("nearMore").setAttribute("aria-expanded", open);
 }
+const howFar = n => n.d <= cfg.opts.radius ? "nearby.here" : n.d <= 3 * cfg.opts.radius ? "nearby.close" : "nearby.near";
 function nearCard(m) {
   const el = document.createElement("article"), h = document.createElement("header"), b = document.createElement("b"), go = document.createElement("button");
   if (m.icon) { const i = new Image(); i.alt = ""; i.src = cfg.dataUrl + m.icon; i.onerror = () => { const url = remoteIcon(m.icon); if (url && i.src !== url) i.src = url; else i.remove(); }; h.append(i); }
-  b.dir = "auto"; b.textContent = m.type + (m.note ? " · " + m.note : ""); h.append(b);  // imported data: textContent only
+  b.dir = "auto"; b.textContent = m.type.replaceAll("\u00a0", " ") + (m.note ? " · " + m.note : ""); h.append(b);  // imported data: textContent only. A no-break space makes a narrow card break inside a word
   if (m.floorId) { const u = document.createElement("span"); u.className = "ug"; u.textContent = "▼" + (m.floorShort ? " " + m.floorShort : ""); u.title = t("underground"); h.append(u); }
   go.className = "take"; go.append(document.createElement("kbd"), t("popup.claim")); go.setAttribute("aria-label", t("nearby.claim", { name: m.type }));
   go.addEventListener("click", () => bridge.claim(m.id));
   h.append(go); el.append(h);
+  if (!window.PHONE) {
+    const d = document.createElement("span"), skip = document.createElement("button"), k = document.createElement("kbd");
+    d.className = "d"; b.after(d);
+    skip.className = "ghost later"; skip.title = t("skip.hint"); k.textContent = cfg.keys.skip || ""; skip.append(t("setup.skip") + " ", k);
+    skip.addEventListener("click", () => bridge.setSkipped(m.id, true));
+    el.append(skip);
+  }
   return el;
 }
 function fillNear(id) {
   const info = infos.get(id), el = nearEls.get(id);
   if (!info || !el) return;
-  for (const old of el.querySelectorAll(".photo, .where")) old.remove();
-  if (info.img) { const i = new Image(); i.className = "photo"; i.alt = t("popup.photoAlt"); i.src = info.img; i.onerror = () => i.remove(); el.append(i); }
+  for (const old of el.querySelectorAll(".zoom, .photo, .where")) old.remove();
+  el.dataset.none = info.img ? "" : t("near.noPhoto");
+  if (info.img) {
+    const i = new Image(); i.className = "photo"; i.alt = t("popup.photoAlt"); i.src = info.img; i.onerror = () => i.remove();
+    if (window.PHONE) el.append(i);
+    else {
+      const b = document.createElement("button"); b.className = "zoom"; b.title = t("near.zoom"); b.append(i); el.append(b);
+      b.addEventListener("click", () => bridge.setOption("cardW", cfg.opts.cardW < 600 ? "760" : "400"));
+    }
+  }
   if (info.content) { const p = document.createElement("p"); p.className = "where"; p.dir = "auto"; p.textContent = info.content; el.append(p); }
 }
-function hideNear() { nearHidden = new Set(closeIds); drawNear(); }
-let nearWait = 0;
-function fitNear(now) {  // you glide to the middle of what's left of the map
-  const n = $("near"), h = window.PHONE || n.hidden ? 0 : n.offsetTop + n.offsetHeight;  // on a phone it covers the panel instead
-  clearTimeout(nearWait);
-  if (h < nearH && now !== true) { nearWait = setTimeout(fitNear, 2500, true); return; }  // the next one may show right away: don't slide there and back
-  nearH = h;
+function hideNear() { nearHidden = new Set(closeIds); nearOff = true; drawNear(); }
+let covered = 0;  // how much of the map's side the buttons, an open page and a large card take
+function fitMap() {  // you glide to the middle of what's left
+  if (window.PHONE) return;
+  const far = el => { const r = el.getBoundingClientRect(); return !r.width ? 0 : rtl() ? innerWidth - r.left : r.right; };
+  covered = Math.max(far(document.querySelector(".rail")), far(document.querySelector(".panel")));
+  const card = far($("near"));
+  if (card > (covered + innerWidth) / 2 - 50) covered = card;  // it reaches the middle
   if (map && follow && map.hasLayer(player) && !cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }
-new ResizeObserver(() => fitNear()).observe($("near"));
-new ResizeObserver(() => { const h = $("guide").offsetHeight; document.documentElement.style.setProperty("--guideH", (h && h + 10) + "px"); }).observe($("guide"));
+const fits = new ResizeObserver(fitMap);
+for (const el of [document.body, document.querySelector(".panel"), $("near")]) fits.observe(el);
+new ResizeObserver(() => { const b = $("topbar"); document.documentElement.style.setProperty("--topH", b.offsetHeight + b.offsetTop + "px"); }).observe($("topbar"));
+$("nearMore").addEventListener("click", () => { $("nearBox").classList.toggle("all"); drawNear(); });
 $("nearHide").addEventListener("click", hideNear);
+$("guidePic").addEventListener("click", () => $("guide").classList.toggle("big"));
 
 function updateCount() {
-  const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0);
+  cancelAnimationFrame(counting); counting = 0;
+  const n = markers.length, c = markers.reduce((a, m) => a + claimed.has(m.id), 0), off = [...skipped].filter(id => byId.has(id) && !claimed.has(id)).length;
+  $("unskip").hidden = !off; $("unskip").textContent = t("skip.back", { n: off });
   $("claimedText").textContent = t("claimed.count", { c, n });
+  $("claimedPct").textContent = n ? Math.floor(100 * c / n) + "%" : "";
   $("claimedBar").style.width = n ? (100 * c / n) + "%" : "0";
-  updateRegions(); fillGuide();
+  const by = regionCounts(); updateRegions(by); fillGuide(by);
 }
 
 // "area|region" -> its claimed/total, in patch order (by name until the pins carry "ord", see ensure_regions)
@@ -1703,16 +1921,17 @@ function regionCounts() {
   const by = new Map();
   for (const m of markers) {
     if (m.area === undefined) continue;
-    const k = m.area + "|" + (m.region || ""), r = by.get(k) || { n: 0, c: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) };
-    r.n++; r.c += claimed.has(m.id); by.set(k, r);
+    let r = by.get(m.key);
+    if (!r) by.set(m.key, r = { n: 0, c: 0, left: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) });
+    r.n++; r.c += claimed.has(m.id); r.left += guideHas(m);
   }
   return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
 }
 
 // region picker: nation groups, each with the whole nation first, then its regions, with their claimed/total
 let nations = new Map(), asking = null;  // "area|*" -> its claimed/total. asking: about to mark (true) or reset (false) the picked nation
-function updateRegions() {
-  const sel = $("region"), keep = sel.value, by = regionCounts();
+function updateRegions(by) {
+  const sel = $("region"), keep = sel.value;
   if (!by.size) return;
   const groups = new Map(), opt = (region, r, k) => new Option(t("regions.option", { region, pct: Math.floor(100 * r.c / r.n), c: r.c, n: r.n }), k);
   nations = new Map();
@@ -1749,8 +1968,8 @@ function closeAsk(yes) {
 // ---------- player ----------
 // Fixes come ~10 times a second and Leaflet moves in whole pixels, so stepping to each one looked jerky. Instead the dot
 // glides to the newest fix at screen rate, and while following it stays put and the map slides under it.
-let route, target, heading = null;
-const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t: 0, frame: 0, drawn: null };
+let route, target, heading = null;  // heading: where the arrow is turning to
+const cam = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, hd: null, t: 0, frame: 0, drawn: null, line: null };
 function setPlayer(x, y, hd, floor) {
   setDeep(floor);
   const fresh = !map.hasLayer(player);
@@ -1759,44 +1978,57 @@ function setPlayer(x, y, hd, floor) {
     if (fresh) player.addTo(map);
     if (follow && !firstFix) centerOn(ll(x, y), map.getZoom(), { animate: false });
   } else if (Math.hypot(x - cam.tx, y - cam.ty) > .6) { cam.tx = x; cam.ty = y; }  // less is matching noise: standing still stays still
-  const w = player.getElement() && player.getElement().querySelector(".pwrap");
-  if (w && hd >= 0) {  // the short way round; .pwrap's transition makes it a glide
-    heading = heading === null ? hd : heading + ((hd - heading) % 360 + 540) % 360 - 180;
-    w.style.transform = `rotate(${heading}deg)`; w.classList.add("dir");
+  if (hd >= 0) {  // the short way round. Less than 2° is noise
+    const turn = heading === null ? 0 : ((hd - heading) % 360 + 540) % 360 - 180;
+    if (heading === null || Math.abs(turn) > 2) heading = heading === null ? hd : heading + turn;
+    if (cam.hd === null) cam.hd = heading;
   }
-  drawRoute(); drawRouteLine(); updateGuide();
+  updateGuide();
   if (firstFix) { firstFix = false; centerOn(ll(x, y), maxZoom + (window.PHONE ? .75 : 0), { animate: true }); }  // zoom in on you once; closer where fewer pins fit
   if (!cam.frame) { cam.t = performance.now(); cam.frame = requestAnimationFrame(glide); }
 }
 const layerPt = (x, y) => map.project(ll(x, y), map.getZoom()).subtract(map.getPixelOrigin());  // latLngToLayerPoint, unrounded
 function glide(now) {
-  const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt);
-  cam.t = now; cam.frame = 0;
+  const dt = Math.min(.1, Math.max(0, now - cam.t) / 1000), w = 10, k = Math.exp(-w * dt), go = { t: now };
+  cam.frame = 0;
   if (!map.hasLayer(player)) return;
-  if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.frame = requestAnimationFrame(glide); return; }
-  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * panelW() / 2, (size.y + nearH) / 2);
-  const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid);  // how far you are from the middle (after a zoom, a resize...): eases to 0
+  if (map._animatingZoom || (map.touchZoom && map.touchZoom._zooming) || (map._panAnim && map._panAnim._inProgress)) { cam.t = now; cam.frame = requestAnimationFrame(glide); return; }
+  const pane = map._getMapPanePos(), size = map.getSize(), mid = L.point(size.x / 2 + (rtl() ? -1 : 1) * covered / 2, (size.y + nearH) / 2);
+  const off = pane.add(layerPt(cam.x, cam.y)).subtract(mid), left = off.multiplyBy(Math.exp(-dt / .12));  // how far you are from the middle (after a zoom, a resize...): eases to 0
   for (const [p, v, t] of [["x", "vx", "tx"], ["y", "vy", "ty"]]) {  // critically damped spring: no overshoot, even speed
     const d = cam[p] - cam[t], q = cam[v] + w * d;
-    cam[p] = cam[t] + (d + q * dt) * k; cam[v] = (cam[v] - w * q * dt) * k;
+    go[p] = cam[t] + (d + q * dt) * k; go[v] = (cam[v] - w * q * dt) * k;
   }
-  const still = Math.hypot(cam.x - cam.tx, cam.y - cam.ty) < .03 && Math.hypot(cam.vx, cam.vy) < .1 && (!follow || Math.hypot(off.x, off.y) < .6);
+  const still = Math.hypot(go.x - cam.tx, go.y - cam.ty) < .03 && Math.hypot(go.vx, go.vy) < .1 && Math.abs(heading - cam.hd) < .5 && (!follow || Math.hypot(off.x, off.y) < .6);
+  go.hd = still ? heading : cam.hd + (heading - cam.hd) * (1 - Math.exp(-dt / .06));
+  // Drawing a step costs the graphics card the same however small it is, next to a game that needs it. So one nobody would
+  // see waits for the next: walking comes to about 25 pictures a second, not the screen's 60 to 240
+  const px = devicePixelRatio, at = layerPt(go.x, go.y);
+  const seen = Math.max(at.distanceTo(layerPt(cam.x, cam.y)) * px / .5, follow ? left.distanceTo(off) * px / .5 : 0, Math.abs(go.hd - cam.hd) / 2);  // 1: enough to draw it
+  const next = passed => {  // sleep until it is: asking for every picture makes the page work through each one
+    const wait = 1000 * (Math.min(.1, dt / seen) - passed) - 8;
+    cam.frame = wait > 0 ? setTimeout(() => { cam.frame = requestAnimationFrame(glide); }, wait) : requestAnimationFrame(glide);
+  };
+  if (!still && dt < .1 && seen < 1) return next(dt);
+  Object.assign(cam, go);
   player.setLatLng(ll(cam.x, cam.y));
-  const at = layerPt(cam.x, cam.y);
   L.DomUtil.setPosition(player.getElement(), at);  // setLatLng rounded it
+  if (cam.hd !== null) { const e = player.getElement().firstChild; e.style.transform = `rotate(${cam.hd}deg)`; e.classList.add("dir"); }
   if (follow) {
-    let to = mid.add(off.multiplyBy(Math.exp(-dt / .12))).subtract(at);
-    if (still) to = to.multiplyBy(devicePixelRatio).round().divideBy(devicePixelRatio);  // at rest on whole pixels: sharpest
+    let to = mid.add(left).subtract(at);
+    if (still) to = to.multiplyBy(px).round().divideBy(px);  // at rest on whole pixels: sharpest
     if (!to.equals(pane)) {
       L.DomUtil.setPosition(map._mapPane, to); map.fire("move");
       if (still || !cam.drawn || to.distanceTo(cam.drawn) > 100) { cam.drawn = to; map.fire("moveend"); }  // pins and lines have room to spare
     }
   }
-  if (!still) cam.frame = requestAnimationFrame(glide);
+  if (!cam.line || cam.line.distanceTo(at) > 8) { cam.line = at; drawRoute(); drawRouteLine(); }  // they end under your dot, so a few px late doesn't show
+  if (onRoute() && Math.hypot(cam.x - pins.from.x, cam.y - pins.from.y) > 8) pins.redraw();  // what's beside the route comes up as you near it
+  if (!still) next(0);
 }
-// The panel floats over the left of the map (the right in right-to-left languages), so "centre" means
-// the middle of the visible part. The next-to-you card covers the top of it.
-const panelW = () => window.PHONE ? 0 : document.querySelector(".panel").offsetWidth;  // on a phone the panel is next to the map, not over it
+// The buttons and pages float over the left of the map (the right in right-to-left languages), so "centre" means
+// the middle of the visible part. On a phone they're next to the map, not over it.
+const panelW = () => covered;
 function centerOn(latlng, zoom, opts) {
   const off = panelW() / 2 * (rtl() ? -1 : 1);
   map.setView(map.unproject(map.project(latlng, zoom).subtract([off, nearH / 2]), zoom), zoom, opts);
@@ -1805,26 +2037,60 @@ function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
 
 const onRoute = () => !!routeData && routeData.next < routeData.stops.length;  // it says where to go, and only its stops are offered
+// On a route, what isn't part of it steps back: faint, clearer as you come near (you may want it on the way), never as solid as the route's own
+function aside(m) {
+  if (!onRoute() || routeData.ids.has(m.id) || routeData.farm && m.item === routeData.id) return 1;
+  const d = map.hasLayer(player) ? Math.hypot(m.x - cam.x, m.y - cam.y) : Infinity;
+  return .4 + .35 * Math.min(1, Math.max(0, (160 - d) / 120));  // map px: .75 from 40 (about 10 s of running), .4 beyond 160
+}
+// The line to where you're going, points per leg (terrain.py: it bends round water and cliffs). It comes a moment after a
+// change; until then, and where there's none, a plain one is drawn
+let line = [];
+function setLine(l) { line = l; drawRoute(); drawRouteLine(); }
+const isAt = (p, o) => !!p && Math.hypot(p[0] - o.x, p[1] - o.y) < 1;
+function lineAhead() {  // from you: it goes on 10 px away, so it joins you gently
+  const far = p => Math.hypot(p[0] - cam.x, p[1] - cam.y), first = line[0];
+  let k = first.reduce((best, p, i) => far(p) < far(first[best]) ? i : best, 0);
+  while (k < first.length - 1 && far(first[k]) < 10) k++;
+  return [player.getLatLng(), ...[first.slice(k), ...line.slice(1)].flat().map(p => ll(...p))];
+}
+function soft(pts) {  // a curve through the points; it leaves each one no farther than its nearer neighbour, so it never loops
+  const turn = pts.map((p, i) => {
+    const a = pts[i - 1], b = pts[i + 1], x = a && b ? b.lng - a.lng : 0, y = a && b ? b.lat - a.lat : 0;
+    const n = Math.min(a ? Math.hypot(p.lng - a.lng, p.lat - a.lat) : 0, b ? Math.hypot(p.lng - b.lng, p.lat - b.lat) : 0) / (Math.hypot(x, y) || 1);
+    return [x * n, y * n];
+  });
+  return pts.flatMap((p, i) => {
+    const q = pts[i + 1], [mx, my] = turn[i], [nx, ny] = turn[i + 1] || [];
+    return !q ? [p] : [0, 1, 2, 3, 4, 5].map(k => {
+      const s = k / 6, a = 2 * s ** 3 - 3 * s ** 2 + 1, b = s ** 3 - 2 * s ** 2 + s, c = s ** 3 - s ** 2;
+      return L.latLng(a * p.lat + b * my + (1 - a) * q.lat + c * ny, a * p.lng + b * mx + (1 - a) * q.lng + c * nx);
+    });
+  });
+}
 // dashed line from you to the nearest unclaimed thing
 function drawRoute() {
   const m = target && markers[byId.get(target)];
   if (!m || onRoute() || !map.hasLayer(player)) { if (route) { map.removeLayer(route); route = null; } return; }
-  const pts = [player.getLatLng(), ll(m.x, m.y)];
+  const pts = line.length && isAt(line[0].at(-1), m) ? lineAhead() : [player.getLatLng(), ll(m.x, m.y)];
   if (route) route.setLatLngs(pts);
-  else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false }).addTo(map);
+  else route = L.polyline(pts, { color: "#F2C46D", weight: 3, opacity: .85, dashArray: "6 10", className: "route", interactive: false, smoothFactor: .3 }).addTo(map);
 }
 
-let nearKey = "";
+let nearKey = "", around = null;  // around: the list while the app knows where you are
 let stale = false;  // paused or lost: you may be elsewhere by now
 function setNearby(list, close, old = false) {
   last.nearby = [list, close, old];
-  if (old !== stale) { stale = old; updateGuide(); }
-  // paused or lost: the list and the card stay, grayed out, until you're found. Emptying them whenever you opened a menu made it all jump
-  const box = $("nearBox"), label = box.querySelector(".label");
-  box.classList.toggle("old", old); box.inert = old;
-  label.dataset.i18n = old ? "nearby.stale" : "nearby.label"; label.textContent = t(label.dataset.i18n);
-  $("near").classList.toggle("old", old);
+  if (old !== stale) {
+    stale = old; nearKey = ""; updateGuide(); drawNear();
+    // paused or lost: the list and the card stay, grayed out, until you're found. Emptying them whenever you opened a menu made it all jump
+    const box = $("nearBox"), label = box.querySelector(".label");
+    box.classList.toggle("old", old); box.inert = old;
+    label.dataset.i18n = old ? "nearby.stale" : "nearby.label"; label.textContent = t(label.dataset.i18n);
+    $("near").classList.toggle("old", old);
+  }
   if (old) return;
+  around = list;
   if (close.join() !== closeIds.join() || close.some(id => nearEls.get(id)?.classList.contains("got"))) { closeIds = close; drawNear(); }
   const rad = cfg.opts.radius, key = JSON.stringify([I18N.lang, I18N.dir, rad, onRoute(), list.map(n => [n.id, n.d <= rad, n.d <= 3 * rad])]);
   if (key === nearKey) return;  // sent with every fix; the list only changes now and then
@@ -1832,7 +2098,9 @@ function setNearby(list, close, old = false) {
   const first = list.length ? list[0].id : null;
   if (first !== target) { target = first; drawSpot(); drawFloors(); }
   drawRoute();
-  nearIds = new Set(list.filter(n => n.d <= rad).map(n => n.id)); pins.redraw();
+  const here = list.filter(n => n.d <= rad).map(n => n.id);
+  if (here.length !== nearIds.size || here.some(id => !nearIds.has(id))) { nearIds = new Set(here); pins.redraw(); }
+  drawNear();
   const ul = $("nearby"); ul.replaceChildren(); $("skipNear").hidden = !first;
   if (!list.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t(onRoute() ? "nearby.route" : "nearby.none"); ul.append(li); return; }
   for (const n of list) {
@@ -1842,8 +2110,7 @@ function setNearby(list, close, old = false) {
     if (n.icon) { const im = new Image(); im.alt = ""; im.src = cfg.dataUrl + n.icon; im.onerror = () => { const url = remoteIcon(n.icon); if (url && im.src !== url) im.src = url; else im.remove(); }; ic.append(im); }
     const nm = document.createElement("span"); nm.className = "t"; nm.textContent = n.type;
     const d = document.createElement("span"); d.className = "d";
-    const r = cfg.opts.radius; d.textContent = t(n.d <= r ? "nearby.here" : n.d <= 3 * r ? "nearby.close" : "nearby.near");
-    if (n.d <= r) d.classList.add("here");
+    d.textContent = t(howFar(n)); d.classList.toggle("here", n.d <= rad);
     b.append(ic, nm);
     if (n.floor) { const u = document.createElement("span"); u.className = "ug"; u.textContent = n.floor === "▼" ? "▼" : "▼ " + n.floor; u.title = t("underground"); b.append(u); }
     b.append(d);
@@ -1976,14 +2243,17 @@ const over = s => s.done || gone(s.id);  // done: farming, been there
 let guideFollow = false;  // the map left you to show a waypoint: follow you again once you've teleported
 function setRoute(r, fit) {
   routeData = r;
+  if (r) r.ids = new Set(r.stops.map(s => s.id));
+  if (pins) pins.redraw();
   if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  if (r && document.querySelector("#guideGo[aria-busy], #routeGo[aria-busy]")) showPage("near");  // it began: back to the map, that's where the directions are
   routeBusy();
   drawRoute();
   if (!r) { if (guideFollow) { guideFollow = false; recenter(); } updateGuide(); return; }
   r.count = 0; r.walk = 0;  // number the stops, and the walks between teleports
   for (const s of r.stops) { if (s.waypoint) r.walk++; else s.n = ++r.count; s.walk = r.walk; }
   routeLayer = L.layerGroup().addTo(map); routeLayer.els = new Map();
-  const line = o => L.polyline([], { color: "#2DD4BF", interactive: false, ...o }).addTo(routeLayer);
+  const line = o => L.polyline([], { color: "#2DD4BF", interactive: false, smoothFactor: .3, ...o }).addTo(routeLayer);
   routeLayer.done = line({ weight: 3, opacity: .35, dashArray: "2 8" });
   routeLayer.later = line({ weight: 2, opacity: .45 });
   routeLayer.edge = line({ color: "#07080C", weight: 9, opacity: .55 });
@@ -2012,7 +2282,7 @@ function legs(stops, keep) {  // one line per walk: you teleport between them
   const out = [];
   let walk = null;
   stops.forEach((s, k) => { if (!keep(s, k)) return; if (s.walk !== walk) { walk = s.walk; out.push([]); } out[out.length - 1].push(ll(s.x, s.y)); });
-  return out;
+  return out.map(soft);
 }
 function setRouteNext(i, got = []) {  // got: farming, the stops you just reached
   if (!routeData) return;
@@ -2020,7 +2290,7 @@ function setRouteNext(i, got = []) {  // got: farming, the stops you just reache
   for (const k of got) r.stops[k].done = true;
   drawStops(r, (s || r.stops[r.stops.length - 1]).walk);
   for (const [k, { el }] of routeLayer.els) { el.classList.toggle("done", k < i || over(r.stops[k])); el.classList.toggle("next", k === i); }
-  routeLayer.done.setLatLngs(legs(r.stops, (_, k) => k <= i));
+  routeLayer.done.setLatLngs(legs(r.stops, (_, k) => k < i));
   routeLayer.later.setLatLngs(s ? legs(r.stops, (o, k) => k > i && o.walk !== s.walk && !over(o)) : []);
   drawRouteLine();
   if (s && routeLayer.at !== s) {
@@ -2029,23 +2299,35 @@ function setRouteNext(i, got = []) {  // got: farming, the stops you just reache
       guideFollow = guideFollow || follow; setFollow(false); centerOn(ll(s.x, s.y), maxZoom - .5);
     } else if (guideFollow) { guideFollow = false; recenter(); }
   }
-  updateGuide(); fillSteps();
+  updateGuide(); fillSteps(); drawFloors();
+  if (!s) pins.redraw();  // finished: the rest of the map is solid again
 }
 function setRouteDoor(d) { if (routeData) { routeData.door = d; drawDoor(); drawRouteLine(); updateGuide(); } }
+function doorName(d) {  // what's really there: a mouth of the cave, or a passage from inside another one
+  const name = (floors.get(d.floor) || {}).name;
+  return d.leave ? t("door.leave") : d.out ? t(deep === d.floor ? "door.out" : "door.in") : d.apart ? t("door.mirror", { name }) : name && d.floor !== deep ? t("door.to", { name }) : t("door.level");
+}
 function drawDoor() {  // the way into (or out of) the cave the next stop is in
   const d = routeData.door;
   if (routeLayer.door) { routeLayer.door.remove(); routeLayer.door = null; }
   if (!d) return;
-  const el = document.createElement("div"); el.className = "rstop door";
-  el.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-8a8 8 0 0 1 16 0v8"/></svg>';
+  if (d.leave) return;  // you're behind it, where the map is drawn elsewhere
+  const el = document.createElement("div"), name = document.createElement("div"); el.className = "rstop door"; name.className = "floor-label"; name.textContent = doorName(d);
+  el.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d.apart ? "M12 2l7 10-7 10-7-10z" : "M4 21v-8a8 8 0 0 1 16 0v8") + '"/></svg>';
+  el.append(name);
   routeLayer.door = L.marker(ll(d.x, d.y), { icon: L.divIcon({ className: "", html: el, iconSize: [24, 24] }), interactive: false, keyboard: false, zIndexOffset: 600 }).addTo(routeLayer);
 }
-function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); } }
+function setRouteName(name) { if (routeData) { routeData.name = name; setRouteNext(routeData.next); drawDoor(); } }
 function drawRouteLine() {  // from you (when tracked) through the stops up to the next teleport
   if (!routeData) return;
   const { stops, next } = routeData, s = stops[next];
-  const rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !over(o)).map(o => ll(o.x, o.y)) : [];
-  if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng(), ...routeData.door ? [ll(routeData.door.x, routeData.door.y)] : []);  // to the waypoint you teleport
+  const door = routeData.door;
+  let rest = s ? stops.slice(next, next + routeLayer.els.size).filter(o => o.walk === s.walk && !over(o)).map(o => ll(o.x, o.y)) : [];
+  if (rest.length && map.hasLayer(player) && !s.waypoint) rest.unshift(player.getLatLng(), ...door ? [ll(door.x, door.y)] : []);  // to the waypoint you teleport
+  if (door && door.apart) rest = door.leave ? [] : rest.slice(0, 2);  // behind the mirror the map is drawn elsewhere: no line across
+  if (rest.length > 1 && (s.waypoint || !map.hasLayer(player)) && line.length && isAt(line[0][0], s)) rest = line.flat().map(p => ll(...p));
+  else if (rest.length > 1 && !s.waypoint && map.hasLayer(player) && line.length && isAt(line[0].at(-1), door && door.apart ? door : s)) rest = lineAhead();
+  else rest = soft(rest);
   routeLayer.edge.setLatLngs(rest); routeLayer.line.setLatLngs(rest);
 }
 
@@ -2053,15 +2335,14 @@ function drawRouteLine() {  // from you (when tracked) through the stops up to t
 let guideCats = [];  // picked chips; none = everything
 const guideArea = () => { const [area, region = "*"] = $("guideArea").value.split("|"); return { area, region }; };
 const guideHas = m => (!guideCats.length || guideCats.includes(catOf(m))) && narrow(m) && !gone(m.id);
-function fillGuide() {  // the whole map, then each nation and its regions, with what's left there of the picked kinds
-  const sel = $("guideArea"), keep = sel.value || cfg.guide && (cfg.guide.area ? cfg.guide.area + "|" + cfg.guide.region : "|*"), n = new Map([["|*", 0]]);
-  for (const m of markers) {
-    const one = +guideHas(m), keys = ["|*"];
-    if (m.area) keys.push(m.area + "|*", m.area + "|" + (m.region || ""));
-    for (const k of keys) n.set(k, (n.get(k) || 0) + one);
+function fillGuide(by = regionCounts()) {  // the whole map, then each nation and its regions, with what's left there of the picked kinds
+  const sel = $("guideArea"), keep = sel.value || cfg.guide && (cfg.guide.area ? cfg.guide.area + "|" + cfg.guide.region : "|*"), n = new Map([["|*", markers.reduce((a, m) => a + guideHas(m), 0)]]);
+  for (const [k, { left }] of by) {
+    const all = k.split("|")[0] + "|*";
+    n.set(k, left); if (all !== "|*") n.set(all, (n.get(all) || 0) + left);
   }
   const groups = new Map(), opt = (name, k) => new Option(t("guide.option", { name, n: n.get(k) }), k);
-  for (const [k, { nation }] of regionCounts()) {
+  for (const [k, { nation }] of by) {
     const [area, region] = k.split("|");
     if (!area) continue;
     if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = area; g.dataset.nation = nation; g.append(opt(t("guide.allOf", { name: area }), area + "|*")); groups.set(area, g); }
@@ -2082,22 +2363,26 @@ let guideKey = "";
 let guideAt = -1, guideWas = "";
 function updateGuide() {  // with every fix; the text only when it changes
   const r = routeData, s = r && r.stops[r.next];
+  if (!r && guideKey === "none") return;
   for (const b of document.querySelectorAll(".ghost.stop")) b.hidden = !s;
-  if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = ""; return; }
+  if (!r) { $("guide").hidden = true; document.body.classList.remove("guiding"); guideKey = "none"; return; }
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
+  const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : door && door.leave ? "through" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
   guideAt = r.next; guideWas = what;  // paused or lost: it keeps saying the same
-  const way = door && t(!deep ? "door.in" : s.ug ? "door.level" : "door.out");
+  const way = door && doorName(door), inside = s && s.waypoint && (floors.get(s.floor) || {}).name;
+  const photo = door && (infos.get("hoyolab-" + door.point) || {}).img || "", pic = $("guidePic");
+  if (pic.hidden === !!photo) { pic.hidden = !photo; $("guide").classList.toggle("big", false); }
+  if (photo && pic.firstChild.getAttribute("src") !== photo) pic.firstChild.src = photo;
   if (what === "go") $("guideArrow").style.transform = `rotate(${deg}deg)`;
   const dir = what === "go" ? DIRS[Math.round(deg / 45) % 8] : "", claim = keysReach() ? cfg.keys.claim : "“" + t("guide.got") + "”";
-  const key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, claim].join("|");
+  const key = [I18N.lang, I18N.dir, r.name, r.next, r.count, what, dir, way, inside, claim].join("|");
   if (key === guideKey) return;
   guideKey = key;
-  $("guide").hidden = false; $("guide").dataset.s = what; document.body.classList.add("guiding");
-  $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : "guide." + what, { dir: dir && t("dir." + dir), key: claim, name: r.name });
+  $("guide").hidden = false; $("guide").dataset.s = what; $("guide").classList.toggle("mirror", !!door && !!door.apart); document.body.classList.add("guiding");
+  $("guideTitle").textContent = t(what === "here" && r.farm ? "guide.hereItem" : what === "through" && door.apart ? door.leave ? "door.leave" : "door.enter" : what === "teleport" && inside ? "guide.teleportIn" : "guide." + what, { dir: dir && t("dir." + dir), key: claim, name: inside || r.name });
   const pin = s && s.waypoint ? r.stops[r.next + 1] : s;
   $("guideSub").textContent = !pin ? t("guide.doneSub", { n: r.count })
-    : iso([s.waypoint && s.place, way, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
+    : iso([s.waypoint && s.place, what === "through" && door.leave ? "" : way, t("guide.stop", { type: pin.type || r.name, i: pin.n, n: r.count }), pin.ug && t("underground")].filter(Boolean).join(" · "));
   $("guideGot").hidden = !s || s.waypoint || r.farm; $("guideSkip").hidden = !s || s.waypoint && !r.farm;
   $("guideSkip").textContent = t(s && s.waypoint ? "guide.skipPlace" : "skip.one");  // farming: a waypoint you don't have
   $("guideShow").hidden = $("guideStepsBtn").hidden = !s;
@@ -2134,18 +2419,19 @@ function setStatus(state, sub) {
   $("status").dataset.s = state;
   $("statusTitle").textContent = t("status." + state);
   setStatusSub();
-  const go = $("go"); go.classList.toggle("stop", tracking); go.querySelector("span").textContent = t(tracking ? "track.stop" : "track.start");
-  if (state === "idle") { firstFix = true; setDeep(0); }
+  $("go").classList.toggle("stop", tracking); $("go").querySelector("span").textContent = t(tracking ? "track.stop" : "track.start");
+  $("goTop").classList.toggle("stop", tracking); $("goTop").textContent = t(tracking ? "track.halt" : "track.go");
+  if (state === "idle") { firstFix = true; around = null; setDeep(0); }
   if (!$("cap").hidden) renderCap();
   setFollow(follow);
 }
 function setStatusSub() {  // while underground also which floor: imported data, textContent only
   const [state, sub] = last.status || [], f = state === "tracking" && floors.get(deep);
-  $("statusSub").textContent = (f ? "▼ " + f.name + " · " : "") + msg(sub);  // the floor first: two lines is all there is
+  $("statusSub").textContent = $("statusSub").title = state === "tracking" ? (f ? "▼ " + f.name : "") : state === "idle" ? t("status.pickWindow") : msg(sub);
 }
 function setPreview(url) {
   last.preview = url;
-  for (const p of [$("preview"), $("bigPreview")]) {
+  for (const p of $("cap").hidden ? [$("preview")] : [$("preview"), $("bigPreview")]) {
     let img = p.querySelector("img");
     if (!img) { p.textContent = ""; img = new Image(); img.alt = ""; p.append(img); }  // the box has the label
     img.src = url;
@@ -2159,7 +2445,7 @@ function setCapInfo(c) { last.cap = c; if (!$("cap").hidden) renderCap(); }
 function renderCap() {
   const c = last.cap || { mode: "none" };
   $("capDot").parentElement.dataset.s = $("status").dataset.s;
-  $("capState").textContent = iso($("statusTitle").textContent + " · " + $("statusSub").textContent);
+  $("capState").textContent = iso([$("statusTitle").textContent, $("statusSub").textContent, tracking && msg((last.status || [])[1])].filter((x, i, all) => x && all.indexOf(x) === i).join(" · "));
   $("capMode").textContent = t("cap.mode." + c.mode);
   $("capSize").textContent = c.size ? `\u2066${c.size[0]} × ${c.size[1]}\u2069` : "—";  // isolated: stays "1920 × 1080" in Arabic
   $("capSpeed").textContent = c.fps != null && c.running ? t("cap.speedVal", { fps: c.fps, ms: c.ms }) : "—";
@@ -2175,6 +2461,7 @@ function renderCap() {
 function openCap() {
   if (!$("setup").hidden) return;
   capFrom = document.activeElement; $("cap").hidden = false; renderCap(); bridge.captureInfo();
+  if (last.preview) setPreview(last.preview);
   $("capClose").focus();
 }
 function closeCap() {
@@ -2223,20 +2510,28 @@ function setOpts(o) {
     if (yes) on.push("\u2068" + el.textContent + "\u2069");  // isolated: Latin names in an Arabic list keep their order
   }
   $("filterOn").textContent = iso(on.join(rtlText() ? "، " : ", "));
+  rowsNow();
   if (refilter) pins.redraw();
   if (refloor) drawFloors();
 }
-function showSize(el) {
-  $(el.id + "Val").textContent = el.id === "panelW" ? t("unit.px", { n: +el.value }) : (el.value / 100).toLocaleString(numLocale(), { style: "percent" });
+function rowsNow() {  // under each row in Settings: what it's set to
+  const o = cfg.opts, k = cfg.keys || {}, lang = I18N.langs.find(([c]) => c === I18N.lang);
+  $("nowLook").textContent = iso((lang ? lang[1] : "") + " · " + t("theme." + o.theme));
+  $("nowOver").textContent = t("mode." + o.mode);
+  $("nowKeys").textContent = !o.hotkeys ? t("row.off") : iso(["claim", "undo", "follow"].filter(n => k[n]).map(n => fmt(k[n]) + " " + t("foot." + n)).join(" · "));
 }
-const sizePanel = () => document.documentElement.style.setProperty("--panelW", $("panelW").value + "px");
+function showSize(el) {
+  $(el.id + "Val").textContent = el.id.endsWith("W") ? t("unit.px", { n: +el.value }) : (el.value / 100).toLocaleString(numLocale(), { style: "percent" });
+}
+const sizePanel = () => { for (const id of ["panelW", "cardW"]) document.documentElement.style.setProperty("--" + id, $(id).value + "px"); };
 function setProfiles(p) {
   last.profiles = p;
   const sp = $("setupPath"); sp.textContent = p.backup || t("setup.noBackup"); sp.classList.toggle("off", !p.backup);
   $("setupBackup").textContent = t(p.backup ? "setup.change" : "setup.choose");
   const sel = $("profile"); sel.replaceChildren(...p.list.map(n => new Option(n, n))); sel.value = p.current;
+  $("nowProfile").textContent = p.current;
   const b = $("backup"), short = p.backup.split(/[\\/]/).slice(-2).join("\\");
-  b.textContent = p.backup ? t("backup.on", { path: "…\\" + short }) : t("backup.off");
+  $("backupNow").textContent = p.backup ? t("backup.on", { path: "…\\" + short }) : t("backup.off");
   b.title = p.backup || t("backup.hint");
   b.classList.toggle("warn", !p.backup);
 }
@@ -2247,6 +2542,8 @@ function setKeys(keys) {
   if (cfg) cfg.keys = keys;
   for (const [k, v] of Object.entries(keys))
     for (const el of [$("k" + k[0].toUpperCase() + k.slice(1)), ...document.querySelectorAll(`[data-hotkey=${k}]`)]) if (el) el.textContent = v;
+  for (const el of nearEls.values()) { const s = el.querySelector(".later kbd"); if (s) s.textContent = keys.skip || ""; }
+  if (cfg && cfg.opts) rowsNow();
   drawNear();
 }
 // Changing a hotkey: click its button, press the new key. keyCode, not code: it's the Windows key code, the same one the
@@ -2334,13 +2631,21 @@ function toast(text) {
   const el = $("toast"); el.textContent = msg(text); el.classList.remove("act"); el.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), Math.max(2200, el.textContent.length * 60));
 }
-// auto-collect: "Claimed X · Undo", clickable for 5 s
-function toastUndo(text) {
+// a message with one button, clickable for ms
+function toastAct(text, label, act, ms) {
   const el = $("toast"), b = document.createElement("button"), s = document.createElement("span");
-  s.textContent = msg(text); b.textContent = t("toast.undo");
-  b.addEventListener("click", () => { bridge.undo(); el.classList.remove("show"); });
+  s.textContent = text; b.textContent = label;
+  b.addEventListener("click", () => { act(); el.classList.remove("show"); });
   el.replaceChildren(s, b); el.classList.add("show", "act");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+function toastUndo(text) { toastAct(msg(text), t("toast.undo"), () => bridge.undo(), 5000); }  // auto-collect: "Claimed X · Undo"
+// "Map data is 45 days old · Update map": after the messages of the start, which would take its place
+function toastOld(days) {
+  setTimeout(function show() {
+    if ($("toast").classList.contains("show")) return setTimeout(show, 3000);
+    toastAct(t("msg.mapOld", {n: days}), t("tools.update"), () => bridge.updateMap(), 12000);
+  }, 5000);
 }
 
 // ---------- first start: the language, then what the app reads and never touches, while the map downloads ----------
@@ -2428,15 +2733,14 @@ $("setupClose").addEventListener("click", closeSetup);
 $("setupBackup").addEventListener("click", () => bridge.chooseBackup());
 $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
-// ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its tab if not Map] ----------
-const TOUR = [["start", "section:has(#go)"], ["status", "#status"], ["auto", ".panel label:has([data-opt=autoCollect])", "settings"],
-  ["keys", ".panel label:has([data-opt=hotkeys])", "settings"], ["route", "section:has(#guideGo)", "routes"],
-  ["show", "section:has([data-cat])", "show"], ["more", ".tools"]];
+// ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its page if not the map] ----------
+const TOUR = [["start", "#status"], ["near", ".nav[data-go=near]"], ["show", "#cats"], ["auto", ".panel label:has([data-opt=autoCollect])", "track"],
+  ["keys", ".panel label:has([data-opt=hotkeys])", "keys"], ["route", "section:has(#guideGo)", "route"], ["more", "section:has(#import)", "progress"]];
 let tourAt = 0, tourFrom = null;
-function startTour() { tourFrom = document.activeElement; showTab("map"); $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
+function startTour() { tourFrom = document.activeElement; $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
 function tourGo(i) {
   const [name, part, tab] = TOUR[tourAt = i], end = i === TOUR.length - 1;
-  showTab(tab || "map");
+  showPage(tab || "near");
   $("tourStep").textContent = t("setup.step", { i: i + 1, n: TOUR.length });
   const a = last.about, noKeys = name === "keys" && a.store && !a.admin;  // the game's window hides keys from an app that isn't administrator, and the Store build can't become one
   $("tourTitle").textContent = t(noKeys ? "admin.storeNotice" : `tour.${name}.title`);
@@ -2451,18 +2755,17 @@ function tourGo(i) {
 function placeTour() {
   if ($("tour").hidden) return;
   const card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, pad = 8;
-  const r = document.querySelector(TOUR[tourAt][1]).getBoundingClientRect();
-  const panel = document.querySelector(".panel").getBoundingClientRect();
+  const part = document.querySelector(TOUR[tourAt][1]), r = part.getBoundingClientRect(), side = part.closest(".rail, .panel")?.getBoundingClientRect();
   const top = Math.max(r.top - pad, 8), bottom = Math.min(r.bottom + pad, innerHeight - 8);
   Object.assign($("tourHole").style, { left: r.left - pad + "px", top: top + "px", width: r.width + 2 * pad + "px", height: bottom - top + "px" });
-  const x = panel.left < innerWidth - panel.right ? panel.right + 16 : panel.left - 16 - w;  // beside the panel
+  const x = !side ? (r.left + r.right - w) / 2 : side.left < innerWidth - side.right ? side.right + 16 : side.left - 16 - w;  // beside the page or the buttons, else below
+  const y = side ? (top + bottom - h) / 2 : bottom + 16;
   card.style.left = Math.max(16, Math.min(x, innerWidth - w - 16)) + "px";
-  card.style.top = Math.max(16, Math.min((top + bottom - h) / 2, innerHeight - h - 16)) + "px";
+  card.style.top = Math.max(16, Math.min(y, innerHeight - h - 16)) + "px";
 }
 function closeTour() {
   $("tour").hidden = true; bridge.tourDone();
-  if (window.showTab) showTab("map");
-  document.querySelector(".panel").scrollTop = 0;
+  showPage("near");
   if (tourFrom && tourFrom.focus) tourFrom.focus();
 }
 $("tourNext").addEventListener("click", () => tourAt < TOUR.length - 1 ? tourGo(tourAt + 1) : closeTour());
@@ -2471,11 +2774,11 @@ $("tourSkip").addEventListener("click", closeTour);
 $("tourRestart").addEventListener("click", () => { closeTour(); bridge.restartAsAdmin(); });
 $("runTour").addEventListener("click", () => bridge.runTour(true));
 const tourWatch = new ResizeObserver(placeTour);  // the window, or something in the panel that pushes the rest down
-for (const el of [document.body, ...document.querySelector(".panel").children]) tourWatch.observe(el);
+for (const el of [document.body, $("topbar"), $("status"), ...document.querySelector(".panel").children]) tourWatch.observe(el);
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
   const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "report", "about", "langPage", "hello", "setup", "cap"].map($).find(d => !d.hidden);
-  if (!dlg) { if (e.key === "Escape" && !$("near").hidden) hideNear(); return; }
+  if (!dlg) { if (e.key === "Escape") page !== "near" ? goBack() : $("near").hidden || hideNear(); return; }
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, report: closeReport, about: closeAbout, langPage: closeLang, hello: closeHello, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
@@ -2491,6 +2794,7 @@ function setAbout(a) {
   if (!cfg) document.querySelector("[data-opt=updates]").checked = a.updates;  // open from the first page: setOpts comes with the map
   showAdminNotice();
   document.body.classList.toggle("store", !!a.store);  // Store build: Windows trusts it, updates it and keeps it from elevating
+  document.body.classList.toggle("beta", !!a.beta);
 }
 function showAdminNotice() {
   $("adminNotice").hidden = !(last.about && last.about.adminNotice && (!cfg || cfg.opts.hotkeys));
@@ -2502,17 +2806,19 @@ let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $("about").hidden = false; $("aboutClose").focus(); }
 function closeAbout() { $("about").hidden = true; if (aboutFrom && aboutFrom.focus) aboutFrom.focus(); }
 $("aboutBtn").addEventListener("click", openAbout);
+$("betaTag").addEventListener("click", openAbout);
 $("aboutX").addEventListener("click", closeAbout);
 $("aboutClose").addEventListener("click", closeAbout);
 $("about").addEventListener("click", e => { if (e.target === $("about")) closeAbout(); });
-// Report a problem: a public GitHub issue, which people write and send in their own browser
+// Feedback: a Google form, or a public GitHub issue, which people fill in and send in their own browser
 let reportFrom = null;
 function openReport() { reportFrom = document.activeElement; $("report").hidden = false; $("reportSave").focus(); }
 function closeReport() { $("report").hidden = true; if (reportFrom && reportFrom.focus) reportFrom.focus(); }
-$("reportBtn").addEventListener("click", openReport);
+for (const b of document.querySelectorAll(".feedback")) b.addEventListener("click", openReport);
 $("reportX").addEventListener("click", closeReport);
 $("report").addEventListener("click", e => { if (e.target === $("report")) closeReport(); });
-$("reportSave").addEventListener("click", () => bridge.saveDiagnostics(false));
+$("reportFaq").addEventListener("click", () => { closeReport(); showPage("faq"); $("pageTitle").focus(); });
+$("reportSave").addEventListener("click", () => bridge.saveDiagnostics($("reportFrame").checked));
 // Import from HoYoLAB: you copy your list there, the app reads the clipboard (no sign-in to this app)
 let hoyoFrom = null;
 function openHoyo() { hoyoFrom = document.activeElement; $("hoyo").hidden = false; $("hoyoOpen").focus(); bridge.hoyolabState(); }
@@ -2540,12 +2846,12 @@ function setPhone(p) {  // {on, url, qr, connected}
   last.phone = p;
   const state = !p.on ? "phone.open" : p.connected ? "phone.connected" : p.url ? "phone.waiting" : "phone.noNet";
   $("phoneText").textContent = t(state);
-  $("phoneBtn").firstChild.hidden = !p.on;
+  $("phoneBtn").querySelector(".dot").hidden = !p.on;
   $("phonePair").hidden = $("phoneUrl").hidden = !p.url;
   if (p.qr) $("phoneQr").src = p.qr; else $("phoneQr").removeAttribute("src");
   $("phoneUrl").textContent = p.url;
   $("phoneState").lastChild.textContent = p.on ? t(state) : "";
-  for (const d of document.querySelectorAll(".phone-btn .dot, #phoneState .dot")) d.classList.toggle("ok", p.connected);
+  for (const d of document.querySelectorAll("#phoneBtn .dot, #phoneState .dot")) d.classList.toggle("ok", p.connected);
 }
 function openPhone() { phoneFrom = document.activeElement; $("phone").hidden = false; $("phoneDone").focus(); bridge.setPhone(true); }
 function closePhone() { $("phone").hidden = true; if (phoneFrom && phoneFrom.focus) phoneFrom.focus(); }
@@ -2569,6 +2875,13 @@ function setProgress(stage, frac) {
 }
 
 $("go").addEventListener("click", () => tracking ? bridge.stop() : $("win").value && bridge.startWindow($("win").value));
+$("goTop").addEventListener("click", e => {
+  e.stopPropagation();  // the rest of it opens the capture details
+  if (tracking) bridge.stop();
+  else if (last.windows && last.windows[1]) bridge.startWindow(last.windows[1]);  // Genshin is open
+  else { showPage("track"); bridge.refreshWindows(); }  // not found: pick its window by hand
+});
+$("capMore").addEventListener("click", openCap);
 $("refresh").addEventListener("click", () => bridge.refreshWindows());
 $("file").addEventListener("click", () => bridge.startFile());
 $("follow").addEventListener("click", recenter);
@@ -2593,11 +2906,29 @@ for (const el of document.querySelectorAll("[data-v]"))
     bridge.setOption(k, (on.includes(v) ? on.filter(x => x !== v) : [...on, v]).join(" "));
   });
 for (const el of document.querySelectorAll("[data-hotkey]")) { el.addEventListener("click", () => record(el)); el.addEventListener("blur", stopRecording); }
-function showTab(tab) {  // "map", "routes", "show" (Filters) or "settings"
-  const p = document.querySelector(".panel"); p.dataset.tab = tab; p.scrollTop = 0;
-  document.querySelector(`[name=tab][value=${tab}]`).checked = true;
+// ---------- pages: one at a time beside the big buttons; "near" is just the map ----------
+const PARENT = { regions: "progress", look: "settings", over: "settings", track: "settings", keys: "settings", sizes: "settings", profile: "settings", help: "settings", faq: "settings" };
+let page = "near";
+function showPage(name) {
+  page = name;
+  const p = document.querySelector(".panel"), root = PARENT[name] || name;
+  for (const s of p.querySelectorAll("[data-in]")) s.classList.toggle("on", s.dataset.in === name);
+  document.body.classList.toggle("open", name !== "near"); p.scrollTop = 0;
+  $("pageTitle").dataset.i18n = "page." + name; $("pageTitle").textContent = t("page." + name);
+  for (const b of document.querySelectorAll(".nav")) b.dataset.go === root ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+  if (name === "show") $("itemsBox").open = true;  // that's what its button on the map promises
+  fitMap();
 }
-for (const el of document.getElementsByName("tab")) el.addEventListener("change", () => showTab(el.value));
+function goBack() {  // to the page it was opened from, else to the map
+  const from = page; showPage(PARENT[from] || "near"); document.querySelector(`[data-go=${from}]`).focus();
+}
+for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => {
+  const go = b.dataset.go;
+  if (go === "near") { showPage("near"); nearOff = false; nearHidden.clear(); drawNear(); if (tracking) recenter(); }
+  else if (go === page) showPage("near");  // its button again: closes it
+  else { showPage(go); $("pageTitle").focus(); }
+});
+$("pageBack").addEventListener("click", goBack);
 $("keysReset").addEventListener("click", () => bridge.resetHotkeys());
 $("skipNear").addEventListener("click", () => target && bridge.setSkipped(target, true));
 $("unskip").addEventListener("click", () => bridge.unskipAll());
@@ -2607,7 +2938,7 @@ $("regReset").addEventListener("click", () => markRegion(false));
 $("regYes").addEventListener("click", () => closeAsk(true));
 $("regNo").addEventListener("click", () => closeAsk(false));
 $("region").addEventListener("change", () => { asking = null; drawAsk(); });
-$("guideArea").addEventListener("change", fillGuide);
+$("guideArea").addEventListener("change", () => fillGuide());
 for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener("click", () => {
   const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();
 });
@@ -2662,7 +2993,7 @@ $("sizesReset").addEventListener("click", () => {
 $("panelGrip").addEventListener("pointerdown", e => e.target.setPointerCapture(e.pointerId));
 $("panelGrip").addEventListener("pointermove", e => {
   if (!e.target.hasPointerCapture(e.pointerId)) return;
-  $("panelW").value = rtl() ? innerWidth - e.clientX : e.clientX;  // the slider keeps it in range
+  $("panelW").value = (rtl() ? innerWidth - e.clientX : e.clientX) - document.querySelector(".rail").offsetWidth;  // the slider keeps it in range
   showSize($("panelW")); sizePanel();
 });
 $("panelGrip").addEventListener("lostpointercapture", () => bridge.setOption("panelW", $("panelW").value));
@@ -2670,6 +3001,26 @@ $("spot").addEventListener("change", e => { cfg.opts.spot = e.target.value; brid
 
 for (const el of document.querySelectorAll("[data-lang]")) el.addEventListener("change", e => bridge.setLang(e.target.value));
 $("ltr").addEventListener("change", e => bridge.setLang(I18N.lang + (e.target.checked ? "-ltr" : "")));
+
+// ---------- hint boxes: the title of what the pointer rests on ----------
+// Drawn here: Qt's own (switched off in app.py) went away and came back with every small move of the pointer
+let hintOn = null, hintText = "", hintWait = 0, pressed = false;
+function endHint() { clearTimeout(hintWait); $("hintbox").hidden = true; }
+if (!window.PHONE) {
+  addEventListener("mousemove", e => {
+    const el = e.target.closest?.("[title], .leaflet-popup, #map"), on = el?.id === "map" ? overPin : el, text = (on === overPin ? on?.type : on?.title) || "";
+    if (on !== hintOn || text !== hintText) { hintOn = on; hintText = text; pressed = false; endHint(); }
+    if (!text || pressed || !$("hintbox").hidden) return;  // once it shows, it stays where it is
+    clearTimeout(hintWait);
+    hintWait = setTimeout(() => {
+      const h = $("hintbox"); h.textContent = text; h.hidden = false;
+      const x = Math.max(8, Math.min(e.clientX + 2, innerWidth - h.offsetWidth - 8)), under = e.clientY + 20;
+      h.style.transform = `translate(${x}px, ${under + h.offsetHeight + 8 > innerHeight ? e.clientY - h.offsetHeight - 8 : under}px)`;
+    }, 500);
+  });
+  for (const type of ["mousedown", "wheel", "keydown"]) addEventListener(type, () => { pressed = true; endHint(); }, { capture: true, passive: true });
+  document.addEventListener("mouseleave", () => { hintOn = null; hintText = ""; endHint(); });
+}
 
 applyI18n();
 new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });

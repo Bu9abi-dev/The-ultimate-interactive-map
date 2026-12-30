@@ -11,8 +11,10 @@ nearby would look like, which tells the floor you are on as well. _anywhere find
 """
 from __future__ import annotations
 
+import glob
 import os
-from concurrent.futures import ThreadPoolExecutor
+import time
+import zipfile
 from dataclasses import dataclass, replace
 
 import cv2
@@ -90,7 +92,8 @@ def icons(minimap_bgr: np.ndarray) -> np.ndarray:
     """255 where an icon or a pin covers the minimap: white lines, the dark next to them and whatever they enclose.
     Hardly anything on the map is that white (0.3% of Teyvat). Always 218 px wide, which is what the sizes here are for."""
     mm = cv2.resize(minimap_bgr, (218, 218), interpolation=cv2.INTER_AREA)
-    lo, hi = mm.min(2), mm.max(2)
+    b, g, r = cv2.split(mm)  # OpenCV's minimum: numpy's took half of all the time tracking needs
+    lo, hi = cv2.min(cv2.min(b, g), r), cv2.max(cv2.max(b, g), r)
     white = (lo > 200).astype(np.uint8)
     dark = ((hi < 100) & (hi - lo < 40)).astype(np.uint8)
     box = lambda n: np.ones((n, n), np.uint8)
@@ -103,9 +106,13 @@ def icons(minimap_bgr: np.ndarray) -> np.ndarray:
 
 def lay_over(view: np.ndarray, seen: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """How alike `seen` looks at every place in `view` (both from even()): 1 is the same, -1 where the map is empty."""
-    r, (h, w) = cv2.matchTemplate(view, seen, cv2.TM_CCOEFF_NORMED, mask=mask), seen.shape
-    drawn = cv2.boxFilter(view * view, -1, (w, h), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)[:r.shape[0], :r.shape[1]]
-    return np.where((drawn > 0.01) & np.isfinite(r), r, np.float32(-1))  # nothing drawn there: that divides by almost 0. Calm sea has 0.02
+    # TM_CCOEFF_NORMED with a mask of zeros and ones, spelled out: OpenCV takes twice as long for the same numbers
+    n = float(mask.sum())
+    t = (seen - float((seen * mask).sum()) / n) * mask
+    fit, mean, spread = (cv2.matchTemplate(a, b, cv2.TM_CCORR) for a, b in ((view, t), (view, mask), (view * view, mask)))
+    spread -= mean * mean / n
+    empty = spread < 0.01 * n  # nothing drawn there: that would divide by almost 0. Calm sea has 0.02
+    return np.where(empty, np.float32(-1), fit / np.sqrt(np.where(empty, 1, spread) * max(float((t * t).sum()), 1e-9)))
 
 
 def _peak(v) -> float:
@@ -140,13 +147,32 @@ def _best(parts, seen, mask, k: float) -> list:
 
 
 CELL = 256  # map px: the index is sorted into a grid of these, so the features around a spot are a few slices away
+WORDS = 256  # and its descriptors by likeness into this many groups, so only the likely ones are compared (see _global)
+BLOCK = 512  # map px: the gray map is kept in squares, so a place is read from one or two spots on the disk
 RATIO = 0.75  # Lowe's test: a match counts when it is this much closer than the runner-up
+
+
+def _read(path) -> dict:
+    """What a .npz file holds; nothing when there is none or it's broken."""
+    try:
+        with np.load(path) as d:
+            return dict(d)
+    except (OSError, TypeError, ValueError, EOFError, zipfile.BadZipFile):
+        return {}
+
+
+def _apart(a: np.ndarray, b: np.ndarray, norm=None) -> np.ndarray:
+    """Squared distance of every row of a to every row of b, less a's own length: enough to compare the b's by. norm: b's squared lengths."""
+    d = a @ b.T
+    d *= -2
+    d += (b * b).sum(1) if norm is None else norm
+    return d
 
 
 class MinimapTracker:
     def __init__(self, map_bgr, cache_path: str | None = None, shape: tuple[int, int] | None = None, progress=None, floors=()):
-        """map_bgr: the map image, or a function that loads it. With shape (height, width) it is read beside the cached
-        index, not before it: reading the image took as long as everything else at startup.
+        """map_bgr: the map image, or a function that loads it. With shape (height, width) it is
+        only read when there's no saved index yet: reading it takes as long as everything else at startup.
         progress(stage: str, fraction: float) is called while building, for a UI progress bar.
         floors: underground layers [{id, x0, y0, x1, y1 (map px), path (image with alpha)}]."""
         self._progress = progress or (lambda stage, frac: None)
@@ -162,18 +188,14 @@ class MinimapTracker:
         self._art = {}  # floor id -> (gray, alpha) in map px, only for floors you've been near
         self._small = None  # every floor as a small picture: [(x0, y0, picture)], made when first needed
         self.shape = tuple(shape or map_bgr.shape[:2])
-        with ThreadPoolExecutor(1) as pool:
-            gray = pool.submit(self._gray, map_bgr)
-            xy, desc = self._load(cache_path) or self._build(gray.result(), cache_path)
-            self._progress("Building search index", 0.97)
-            gw = self.shape[1] // CELL + 1
-            cell = (xy[:, 1] // CELL).astype(np.int64) * gw + (xy[:, 0] // CELL).astype(np.int64)
-            order = np.argsort(cell, kind="stable")
-            self._kp_xy, self._desc, self._gw = xy[order], desc[order], gw  # desc stays uint8: a quarter of float32's memory
-            self._starts = np.searchsorted(cell[order], np.arange((self.shape[0] // CELL + 1) * gw + 1))
-            # FLANN copies what it is given, so the float32 version is not kept. Not FlannBasedMatcher: that holds a third copy
-            self._flann = cv2.flann_Index(self._desc.astype(np.float32), dict(algorithm=1, trees=4))
-            self.map_gray = gray.result()  # the whole map as prep() gives it, for looking at a place directly
+        d, raw = self._open(cache_path) or self._save(cache_path, *self._build(map_bgr, cache_path))
+        self._gw = self.shape[1] // CELL + 1
+        self._kp_xy, self._starts = d["xy"], d["starts"]  # the features, by place
+        self._at, self._word, self._word_starts, self._norm = d["at"], d["word"], d["word_starts"], d["norm"]  # _at: feature -> its row in _desc; the rest is for _global
+        self._of = d["of"]  # and back
+        n = len(raw) - 128 * len(self._kp_xy)
+        self._blocks = raw[:n].reshape(-1, BLOCK, BLOCK)  # the whole map as prep() gives it, for looking at a place directly
+        self._desc = raw[n:].reshape(-1, 128)
         self._progress("Ready", 1.0)
 
     @staticmethod
@@ -182,16 +204,65 @@ class MinimapTracker:
         return cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))  # its own CLAHE: one keeps its last image's buffers
 
     # ---------- the index (cached, it takes a while on the real map) ----------
-    def _load(self, cache_path):
-        if not cache_path or not os.path.exists(cache_path):
+    def _open(self, cache_path):
+        """The saved index: its small parts, and the big one (the gray map and the descriptors) as a file that Windows reads
+        a piece of when it's needed. In memory it took 300 MB, and seconds at every start."""
+        d = _read(cache_path)
+        if "words" not in d or d["shape"].tolist() != list(self.shape):  # none, an older version's, or another map size
             return None
         self._progress("Loading cached map index", 0.5)
-        d = np.load(cache_path)
-        if "seamless" not in d or d["shape"].tolist() != list(self.shape):  # an older version's index, or another map size
+        big = cache_path + "." + str(d["words"])
+        try:
+            raw = np.memmap(big, np.uint8, "r")
+        except (OSError, ValueError):
             return None
-        return d["xy"], d["desc"]
+        for old in set(glob.glob(glob.escape(cache_path) + ".*")) - {big}:  # Windows keeps one in use from being deleted
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+        return (d, np.asarray(raw)) if len(raw) == int(d["size"]) else None
 
-    def _build(self, gray, cache_path):
+    def _save(self, cache_path, gray, xy, desc):
+        """Sorts the index, and writes it if there's a place for it. Gives what _open() does."""
+        self._progress("Building search index", 0.97)
+        cell = (xy[:, 1] // CELL).astype(np.int64) * (self.shape[1] // CELL + 1) + (xy[:, 0] // CELL).astype(np.int64)
+        order = np.argsort(cell, kind="stable")
+        xy, desc = xy[order], desc[order]
+        some = desc[np.random.default_rng(0).permutation(len(desc))[:30000]].astype(np.float32)
+        k = min(WORDS, len(some))
+        word = cv2.kmeans(some, k, None, (3, 8, 0), 1, cv2.KMEANS_RANDOM_CENTERS)[2] if k else np.empty((0, 128), np.float32)
+        likest = np.concatenate([_apart(desc[i:i + 4096].astype(np.float32), word).argmin(1) for i in range(0, len(desc), 4096)]) if k else np.empty(0, np.int64)
+        order = np.argsort(likest, kind="stable")
+        at = np.empty(len(desc), np.int32)
+        at[order] = np.arange(len(desc))
+        blocks = np.zeros((*(-(-n // BLOCK) for n in gray.shape), BLOCK, BLOCK), np.uint8)
+        for y in range(blocks.shape[0]):
+            for x in range(blocks.shape[1]):
+                part = gray[y * BLOCK:(y + 1) * BLOCK, x * BLOCK:(x + 1) * BLOCK]
+                blocks[y, x, :part.shape[0], :part.shape[1]] = part
+        raw = np.concatenate([blocks.ravel(), desc[order].ravel()])
+        d = dict(xy=xy, starts=np.searchsorted(np.sort(cell), np.arange((self.shape[0] // CELL + 1) * (self.shape[1] // CELL + 1) + 1)), at=at, of=order.astype(np.int32), word=word,
+                 word_starts=np.searchsorted(likest[order], np.arange(k + 1)), norm=(desc[order].astype(np.float32) ** 2).sum(1),
+                 shape=np.array(self.shape), size=len(raw), words=f"{time.time_ns():x}")
+        if not cache_path:
+            return d, raw
+        try:
+            raw.tofile(cache_path + "." + d["words"])  # a new name each time: an open file can't be written over
+            tmp = cache_path + ".tmp.npz"  # last, and in one step: closing the app mid-write must not leave a broken index behind
+            np.savez(tmp, **d)
+            os.replace(tmp, cache_path)
+        except OSError:  # the disk is full: it works from memory, and tries again at the next start
+            return d, raw
+        return self._open(cache_path) or (d, raw)
+
+    def _build(self, map_bgr, cache_path):
+        """(the map in gray, its features' places, their descriptors)"""
+        old = _read(cache_path)
+        gray = self._gray(map_bgr)
+        if "seamless" in old and old["shape"].tolist() == list(gray.shape):  # an older version's: the same features, saved another way
+            self.shape = gray.shape
+            return gray, old["xy"], old["desc"]
         self.shape = gray.shape
         xy_all, desc_all = [], []
         # SIFT on tiles keeps memory sane and gives the UI fine-grained progress. Each is read with a margin and gives
@@ -209,13 +280,7 @@ class MinimapTracker:
             own = (pts[:, 0] >= x0) & (pts[:, 0] < x0 + tile) & (pts[:, 1] >= y0) & (pts[:, 1] < y0 + tile)
             xy_all.append(pts[own])
             desc_all.append(desc[own].astype(np.uint8))  # SIFT gives whole numbers up to 255
-        xy = np.concatenate(xy_all) if xy_all else np.empty((0, 2), np.float32)
-        desc = np.concatenate(desc_all) if desc_all else np.empty((0, 128), np.uint8)
-        if cache_path:
-            tmp = cache_path + ".tmp.npz"  # closing the app mid-write must not leave a broken index behind
-            np.savez_compressed(tmp, xy=xy, desc=desc, shape=np.array(self.shape), seamless=1)
-            os.replace(tmp, cache_path)
-        return xy, desc
+        return gray, np.concatenate(xy_all) if xy_all else np.empty((0, 2), np.float32), np.concatenate(desc_all) if desc_all else np.empty((0, 128), np.uint8)
 
     # ---------- laying the minimap over the map ----------
     def floor_art(self, fid: int):
@@ -236,10 +301,12 @@ class MinimapTracker:
 
     def _piece(self, x0: int, y0: int, w: int, h: int) -> np.ndarray:
         """A part of the map in gray, black where the map ends."""
-        out = np.zeros((h, w), np.uint8)
-        ax, ay, bx, by = max(x0, 0), max(y0, 0), min(x0 + w, self.shape[1]), min(y0 + h, self.shape[0])
-        if ax < bx and ay < by:
-            out[ay - y0:by - y0, ax - x0:bx - x0] = self.map_gray[ay:by, ax:bx]
+        out, wide = np.zeros((h, w), np.uint8), -(-self.shape[1] // BLOCK)
+        for by in range(max(y0, 0) // BLOCK, -(-min(y0 + h, self.shape[0]) // BLOCK)):
+            for bx in range(max(x0, 0) // BLOCK, -(-min(x0 + w, self.shape[1]) // BLOCK)):
+                x, y = bx * BLOCK - x0, by * BLOCK - y0  # the block's corner in out
+                ax, ay, ex, ey = max(x, 0), max(y, 0), min(x + BLOCK, w), min(y + BLOCK, h)
+                out[ay:ey, ax:ex] = self._blocks[by * wide + bx, ay - y:ey - y, ax - x:ex - x]
         return out
 
     def _floors_near(self, x: float, y: float, r: float) -> list[int]:
@@ -434,10 +501,12 @@ class MinimapTracker:
         self._cover, self._dark = (None, None), False
         last = self.last
         fix = None if last is None or self._missed else self._step(minimap_bgr, last)
-        if not fix:
+        if not fix and quick:  # no features: finding those took more time in a menu than walking does
+            fix = last and self._look(minimap_bgr, last, NEAR, 0.5)
+        elif not fix:
             feats = features(minimap_bgr)
             fix = last and feats and self._sure(minimap_bgr, self._local(feats, last))
-            if not fix and not quick:
+            if not fix:
                 fix = last and self._look_around(minimap_bgr, last, min(NEAR + 8 * self._missed, 100)) \
                     or feats and self._sure(minimap_bgr, self._global(feats)) or self._anywhere(minimap_bgr)
         self._missed = 0 if fix else self._missed + 1
@@ -493,11 +562,9 @@ class MinimapTracker:
         near = self._near(int(last.x) - r, int(last.y) - r, int(last.x) + r, int(last.y) + r)
         if len(near) < 2:
             return None
-        d2 = self._desc[near].astype(np.float32)
-        dist = d1 @ d2.T  # squared distance of every pair at once, built in place
-        dist *= -2
+        d2 = self._desc[self._at[near]].astype(np.float32)
+        dist = _apart(d1, d2)
         dist += (d1 * d1).sum(1)[:, None]
-        dist += (d2 * d2).sum(1)[None, :]
         rows = np.arange(len(d1))
         best = dist.argmin(1)
         a = dist[rows, best]
@@ -510,9 +577,25 @@ class MinimapTracker:
         pts, d1, size = feats
         if len(self._desc) < 2:
             return None
-        idx, dist = self._flann.knnSearch(d1, 2, params=dict(checks=64))  # squared distances, nearest first
-        good = dist[:, 0] < RATIO ** 2 * dist[:, 1]
-        res = self._solve(pts[good], self._kp_xy[idx[good, 0]], size)
+        # Only the two groups each one is likest to: finds as much as FLANN did, as fast, without its 160 MB and the second it took to start
+        apart = _apart(d1, self._word)
+        likest = np.argpartition(apart, 1, axis=1)[:, :2] if apart.shape[1] > 2 else np.tile(np.arange(apart.shape[1]), (len(d1), 1))
+        best, second, row = np.full(len(d1), np.inf, np.float32), np.full(len(d1), np.inf, np.float32), np.zeros(len(d1), np.int64)
+        for g in np.unique(likest):
+            mine, a, b = np.flatnonzero((likest == g).any(1)), self._word_starts[g], self._word_starts[g + 1]
+            if a == b:
+                continue
+            dist = _apart(d1[mine], self._desc[a:b].astype(np.float32), self._norm[a:b]) + (d1[mine] ** 2).sum(1)[:, None]
+            i = np.arange(len(mine))
+            k = dist.argmin(1)
+            top = dist[i, k]
+            dist[i, k] = np.inf  # then the minimum is the runner-up
+            was = best[mine]
+            second[mine] = np.where(top < was, np.minimum(was, dist.min(1)), np.minimum(second[mine], top))
+            row[mine] = np.where(top < was, a + k, row[mine])
+            best[mine] = np.minimum(was, top)
+        good = best < RATIO ** 2 * second
+        res = self._solve(pts[good], self._kp_xy[self._of[row[good]]], size)
         return Fix(*res[:4], True, turn=res[4]) if res else None
 
 
@@ -529,6 +612,9 @@ def _arrow_template(deg: float) -> np.ndarray:
 
 
 _ARROWS = [_arrow_template(d) for d in range(0, 360, _ARROW_STEP)]
+_ARROW_FITS = np.float32(_ARROWS).reshape(len(_ARROWS), -1)
+_ARROW_FITS -= _ARROW_FITS.mean(1, keepdims=True)
+_ARROW_FITS = (_ARROW_FITS / np.linalg.norm(_ARROW_FITS, axis=1, keepdims=True)).T  # one column each, even and of length 1
 
 
 def heading(minimap_bgr: np.ndarray) -> float | None:
@@ -544,11 +630,15 @@ def heading(minimap_bgr: np.ndarray) -> float | None:
     cyan = cv2.subtract(cv2.min(blue, green), red)
     if cyan.max() < 60:
         return None
-    s = [float(cv2.matchTemplate(cyan, t, cv2.TM_CCOEFF_NORMED).max()) for t in _ARROWS]
+    # TM_CCOEFF_NORMED of every template at every place, in one product: a quarter of the time of 36 matchTemplate calls
+    here = np.lib.stride_tricks.sliding_window_view(cyan.astype(np.float32), (33, 33)).reshape(-1, 33 * 33)
+    fits = here @ _ARROW_FITS
+    spread = (here * here).sum(1) - here.sum(1) ** 2 / here.shape[1]
+    s = (fits / np.sqrt(np.maximum(spread, 1))[:, None]).max(0)
     i = int(np.argmax(s))
     if s[i] < _ARROW_MIN:
         return None
-    a, b, d = s[i - 1], s[i], s[(i + 1) % len(s)]
+    a, b, d = (float(v) for v in (s[i - 1], s[i], s[(i + 1) % len(s)]))
     return (i + 0.5 * (a - d) / (a - 2 * b + d or 1)) * _ARROW_STEP % 360
 
 
@@ -569,6 +659,7 @@ def crop_minimap(frame: np.ndarray, rect_1080p=MINIMAP_RECT_1080P) -> np.ndarray
 
 
 CORNER_1080P = (0, 0, 460, 360)  # the part of the screen the minimap is in, whatever the layout
+SIZES = range(140, 241, 4)  # the widths find_minimap() tries. A phone draws it larger: droid.py has its own
 
 
 def find_minimap(corner: np.ndarray) -> tuple[float, float, float] | None:
@@ -584,11 +675,12 @@ def find_minimap(corner: np.ndarray) -> tuple[float, float, float] | None:
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     fine = np.maximum(gray - cv2.GaussianBlur(gray, (0, 0), 1.5), 0)  # like n_signature()
     best = 0.45, None  # without an N, chance gets this far
+    most = SIZES[-1] // 7  # the player arrow, at the largest of them: 34 px in a minimap 240 wide
     for x, y, bw, bh, area in cv2.connectedComponentsWithStats((cyan > 90).astype(np.uint8))[2][1:]:
-        if not (10 <= bw <= 34 and 10 <= bh <= 34 and area >= 60):
+        if not (10 <= bw <= most and 10 <= bh <= most and area >= 60):
             continue
         cx, cy = x + bw / 2, y + bh / 2
-        for size in range(140, 241, 4):
+        for size in SIZES:
             nw, nh = round((N_BOX[2] - N_BOX[0]) * size), round((N_BOX[3] - N_BOX[1]) * size)
             x0, y0 = round(cx - nw / 2) - 5, max(round(cy - (0.5 - N_BOX[1]) * size) - 5, 0)
             part = fine[y0:y0 + nh + 10, max(x0, 0):x0 + nw + 10]

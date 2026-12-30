@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from ultimap.app import MODES, SIZES, THEMES, MainWindow, upgrade_modes  # noqa: E402
+from ultimap.app import MODES, SIZES, THEMES, MainWindow, PageView, upgrade_modes  # noqa: E402
 
 ON = {"explore": True, "gamePhoto": True, "overlay": True, "path": True, "popout": True}
 HTML = (Path(__file__).resolve().parents[1] / "ultimap" / "web" / "index.html").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ def test_a_hotkey_in_experimental_switches_one_thing_off(tmp_path):
 def test_the_path_draws_without_the_icons(tmp_path):
     chest = {"id": "a", "type": "Common Chest", "icon": "", "ug": 0, "x": 30, "y": 0}
     w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=0.8,
-                  opts={"radius": 40, "spot": "minimap", "iconSize": 100}, route={"stops": [chest], "next": 0, "name": "", "icon": ""})
+                  opts={"radius": 40, "spot": "minimap", "iconSize": 100}, line=[[(0, 0), (30, 0)]], route={"stops": [chest], "next": 0, "name": "", "icon": ""})
     w.db.nearby_unclaimed.return_value, w.spots_around.return_value, w.route_pin.return_value = [(chest, 30)], [], None
     for on, items, path in ((("path",), 0, 1), (("overlay",), 1, 0), (("path", "overlay"), 1, 1)):
         w.shows = lambda key: key in on
@@ -181,3 +181,8 @@ def test_the_page_shows_the_logo_the_icons_are_made_from():
     drawing = "".join((Path(__file__).resolve().parents[1] / "tools" / "logo-small.svg").read_text().strip().split("\n")[1:-1])
     assert f'<g id="logo">{drawing}</g>' in HTML  # two copies of one drawing: change both
     assert HTML.count('<use href="#logo"/>') == 6  # the panel and the five dialogs
+
+
+def test_the_page_draws_the_hint_boxes_not_qt():
+    assert PageView.event(None, QEvent(QEvent.ToolTip)) is True  # Qt's blinked at every small move of the pointer
+    assert 'id="hintbox"' in HTML

@@ -15,18 +15,18 @@
 - **The keyboard, for its hotkeys.** While the game or this app is the window in front, it sees every key you press, acts on its own hotkeys and drops the rest: nothing is saved, logged or sent. While you type in any other app it doesn't listen (it checks which window is in front four times a second). *Settings > Hotkeys* switches it off completely; every hotkey has a button too. The code is `HotkeyRelay` and `keys_on` in [`ultimap/app.py`](ultimap/app.py).
 - **The clipboard, only when you press *Import what I copied*** in *Import from HoYoLAB*.
 - **Never the game itself.** It never reads or writes game memory, never injects anything into the game, and never sends key presses or clicks to it.
-- **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Once per start, and when you press *Check for updates*, it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns the check at the start off. It downloads the new version from GitHub only when you press *Update now*. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
+- **Network:** only HoYoLAB's public map data (`sg-public-api-static.hoyolab.com`, `act-webstatic.hoyoverse.com`) and the HoYoverse image hosts those pins link to (icons, location photos). Downloads go out under the app's own name, Catlas; pictures its window loads directly carry the name of Qt WebEngine, the browser part built into it. Once per start, and when you press *Check for updates*, it also asks `api.github.com` for the latest release tag, so it can tell you a new version is out; it sends nothing about you, and *About & safety > Updates* turns the check at the start off. It downloads the new version from GitHub only when you press *Update now*. No account, no sign-in, no analytics. New versions are on [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases).
 - **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
-- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. So hotkeys only reach the app in game when it runs as administrator too. Reading the game's picture doesn't need it (tested on Windows Server 2025 with a window that runs as administrator). So the app asks Windows for it each time it starts. Say No, or switch off *Start as administrator* in *Settings*, and it runs as a normal user: everything else works, and every hotkey also has a button in the panel. It asks only on an administrator's account, and the Microsoft Store version never does.
+- **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. So hotkeys only reach the app in game when it runs as administrator too. Reading the game's picture doesn't need it (tested on Windows Server 2025 with a window that runs as administrator). So the app asks Windows for it each time it starts. Say No, or switch off *Start as administrator* in *Settings*, and it runs as a normal user: everything else works, and every hotkey also has a button in the app. It asks only on an administrator's account, and the Microsoft Store version never does.
 - **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [Code signing policy](#code-signing-policy).
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It doesn't touch the game itself, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
-The app says the same under *About & safety* (panel footer), and its very first page has the short version. Privacy policy: [PRIVACY.md](PRIVACY.md).
+The app says the same under *About & safety* (*Settings*, then *Help and safety*), and its very first page has the short version. Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with nearby chests and oculi listed in the panel. In every mode but *Safest*, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or the ✓ next to it in *Nearby*) to claim it. The map itself shows the location photo and instructions large, with you on the map below.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with a photo card of the nearest chest, oculus or puzzle on the map. In every mode but *Safest*, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or *Claim* on the card) to claim it.
 
 ### Overlay modes
 
@@ -56,32 +56,32 @@ No second monitor? Click *Use my phone as the second screen* (under *Overlay mod
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10, *Experimental* or *Custom*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
 - **Pop-out map** (*Custom*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
-- **Settings**: a tab at the top of the panel for what you choose once: language, overlay mode, sizes, hotkeys, profile and backup folder. *Map* next to it has what you use while playing.
-- **Resizable widgets**: drag the panel's edge to make it wider or narrower. *Widget sizes* in *Settings* has sliders for the panel, badge, location photo and minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
+- **One thing at a time**: five buttons on the left, *Near me*, *Follow a route*, *Farm an item*, *My progress* and *Settings*. The map fills the window, each button opens one page over its side, and *Back* or Esc closes it. What the map shows and the *Start* and *Stop* button are at the top of the map. *Settings* is a list with a page for each topic: language and look, overlays, tracking, hotkeys, phone, sizes, profiles, help.
+- **Resizable**: drag the edge of an open page to make it wider or narrower, and click the photo on the card to make it large. *Sizes* in *Settings* has sliders for both, for the badge, its photo and the minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
 - **Exploration badge** (F7, every mode but *Safest*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* and *Custom* its photo and instructions show under it too. A claimed one blinks twice and fades.
-- **Next to you**: in every mode, the map page shows the photo and instructions of what you're next to, as large as fits with the map still visible below. Esc or ✕ hides it until you walk away.
+- **Near me**: in every mode, a card in the corner of the map shows the nearest unclaimed thing: its photo, how to get it, *Claim* and *Skip*. When two things overlap it shows both. *Show all* lists what else is near. Esc or ✕ hides it: then it only comes up when you reach something, until you press *Near me*.
 - **Auto-collect** (on by default, a switch in *Settings*): stand on a chest, oculus or puzzle for two seconds, or walk up to it and away, and it's claimed, with an Undo button for a few seconds. It goes by where you stand and can't see whether you opened it.
 - **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Ignore them and both stay unclaimed; auto-collect never picks for you.
-- **Undo** (~, the key left of 1): take back the last claim or skip.
+- **Undo** (~, the key left of 1): take back the last claim or skip. Auto-collect never claims a pin again that you unclaimed: it stays until you claim or skip it yourself.
 - **Starts by itself**: tracking begins when Genshin is open, and again after you reopen it. Press Stop and it stays stopped until then.
 - **Nearby list**: the 4 closest unclaimed things. Click one to jump to it, or its ✓ to claim it.
-- **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the Nearby list. It stays unclaimed, but the app stops leading you to it until you bring it back.
-- **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Until it ends, only its stops are offered to claim and drawn on the in-game minimap; the map itself still shows everything. Auto-collect claims only its stops too, even next to other things. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. Stop it any time with *Stop route*, next to *Start route* in the Routes tab. It works on your phone too. In *Experimental* the path and the teleport cue are also on the in-game minimap; in *Custom* they have their own switch, so you can have the path without the icons, and the pop-out map shows them too. The line is straight: it doesn't know cliffs, walls, or which waypoints you have unlocked. Rarity and difficulty filters count here too.
+- **Skip for now** (F11): quest not done yet, or too hard? Skip a pin from its popup or the card. It stays unclaimed, but the app stops leading you to it until you bring it back.
+- **Guided route**: pick a region, a whole nation or the whole map, then everything or any mix of chests, oculi, puzzles and other. The app plans a route with little walking and leads you like a GPS: a card over the map says when to teleport and to which waypoint, then which way to walk, with a traced line and a list of steps. Until it ends, only its stops are offered to claim and drawn on the in-game minimap; the map itself still shows everything. Auto-collect claims only its stops too, even next to other things. Claimed and skipped pins drop off as you go, and if you end up far off the route it sends you back by waypoint. Stop it any time with *Stop route*, next to *Start route*. It works on your phone too. In *Experimental* the path and the teleport cue are also on the in-game minimap; in *Custom* they have their own switch, so you can have the path without the icons, and the pop-out map shows them too. The line is a soft curve that bends around water and cliffs, follows roads and stays in a cave's halls, and the plan teleports rather than swims when that's quicker. All that is read from the map's picture, so it can miss a wall or a height, and it doesn't know which waypoints you have unlocked. Rarity and difficulty filters count here too.
 - **Underground**: the app finds you in caves, palaces and tunnels too. The surface goes dim, like in the game, and the floor you're on stands out with its name. Nearby and auto-collect then only count things on your floor, and routes go through the cave's entrance or the passage to the right level first. Entrances come from HoYoLAB; where it lists none, the line goes straight.
 - **Filters**: the map starts with chests, oculi and puzzles. Everything else is up to you: enemies, flowers, ores, wood, fish, animals, waypoints and more, each picked from a list of pictures and shown on the map as its picture. Puzzles and devices only one region has (robots, barriers, Monetoo...) and one-time enemies (Local Legends, first-time victories) are under *Other*, and Remarkable Chests start switched off under *Rarity and difficulty*. A button on the map says what you've added and takes it off again, and every pin says which filter shows it. Hide what you've already claimed, and narrow it down to chest kinds (Common to Remarkable) or HoYoLAB's difficulty rating.
-- **Progress**: claimed count and bar. **Back up / Restore** your claims to a file.
+- **Progress**: claimed count and bar. Under *My progress*, **Save a copy** puts your claimed and skipped pins in a file, and **From a Catlas file** brings them back.
 - **Import from HoYoLAB** without signing in to this app: HoYoLAB shows the list of points you marked as found in your own browser, you copy it, and the app reads the clipboard. It shows what it found before it claims anything, and *Take them out again* undoes the import later without touching your own claims.
 - **Profiles**: separate claims per account (e.g. one per Genshin UID), switched in *Settings*.
-- **Backup folder**: pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
-- **Where is it?**: the panel shows HoYoLAB's photo and hint for the nearest chest or oculus (optionally under the in-game badge too, in *Experimental* and *Custom*).
+- **Back up by itself** (*My progress*): pick a folder (a OneDrive folder is best) and every claim is copied there instantly. On a new or reinstalled PC, pick the same folder and your claims come back.
 - **Facing arrow and route line**: your dot shows which way you face, with a dashed line to the nearest unclaimed thing.
 - **Farm an item**: pick anything that grows back (crystal cores, a local specialty, a material, an ore or an enemy) and a nation or the whole map. It works like the guided route, through every spot of that item, and the places with the most for the time come first, so stop when you have enough. There's nothing to claim: a spot is ticked off once you've been there and walk on. Stop whenever you like: the app remembers what you farmed, per profile, and the next route leaves it out until it's back (enemies after 12 hours or at the daily reset, local specialties after 46 hours, crystal ore after 3 days...). *Put them back on the route*, under the item, does that right away. No waypoint there yet? Skip that place. Click the item again to unselect it; that ends its route too.
 - **Filter by character**: pick a character and the map, the in-game minimap icons and the route list show only the local specialties, enemies and bosses they need for ascension and talents. The button at the bottom of the map switches it off.
-- **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one under *Map* in the panel; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
+- **All maps**: Teyvat, Enkanomiya, The Chasm: Underground Mines, Sea of Bygone Eras, Ancient Sacred Mountain, Temple of Space and Frost Moon. Pick one at the top of the map; it downloads the first time. While tracking, the app switches by itself when your minimap matches another map you've downloaded.
 - **Full-detail map**: the art is shown at HoYoLAB's full size, twice the detail of the copy tracking uses. It downloads in the background the first time (about 80 MB for Teyvat) and resumes if you quit; the map works meanwhile.
 - Overlays hide automatically when you alt-tab away from the game.
-- **Report a problem** (top of the panel): save the diagnostics, then write what went wrong on this repository's [issues](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues) page. The app shows what it fills in there (its version and your Windows version), and nothing is posted until you send it.
-- **Languages**: English, Arabic and German, picked next to the globe at the top of the panel, in *Settings* or on the first page (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). Arabic is laid out right to left; a switch in *Settings* lays it out left to right like English. To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
+- **Feedback** (bottom left, and in *Settings*): a bug, an idea or a question, in a short [Google form](https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform). For a bug, press *Save the full log* there first and attach the .zip with a screenshot. Google asks you to sign in because the form takes files. No Google account? Open an [issue](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/issues) here instead. The app shows what it fills in (its version and your Windows version), and nothing reaches us until you send it.
+- **FAQ** (*Settings*): bans, what the app knows about your progress, the HoYoLAB import, hotkeys, other devices.
+- **Languages**: English, Arabic and German, picked next to the globe at the bottom left, in *Settings* or on the first page (defaults to your Windows language when it is one of these). Pin names and hints come from HoYoLAB in German too; after switching, *Update map* re-downloads the pins in it (Arabic uses HoYoLAB's English names). Arabic is laid out right to left; a switch in *Settings* lays it out left to right like English. To add a language, copy `ultimap/web/i18n/en.json` to `<code>.json` and translate the values; `pytest` checks every key and `{placeholder}` is there.
 
 ## Support the app
 
@@ -96,11 +96,42 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
 3. Run it and pick a language. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Catlas`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
-4. Start **Catlas** from the Start menu (until December 2026 it was called Ultimate Map). First you pick your language, which setup and the tour are then in too. The next page says what the app reads and what it never does; meanwhile the HoYoLAB map downloads by itself (a few minutes, with a progress bar), then the app indexes it once. After setup, a short tour shows what each part does; *Show me around* at the bottom of the panel starts it again.
+4. Start **Catlas** from the Start menu (until December 2026 it was called Ultimate Map). First you pick your language, which setup and the tour are then in too. The next page says what the app reads and what it never does; meanwhile the HoYoLAB map downloads by itself (a few minutes, with a progress bar), then the app indexes it once. After setup, a short tour shows what each part does; *Show me around* under *Settings*, *Help and safety* starts it again.
 
-**Updates:** when a new version is out, the app says so at the next start, or when you press *Check for updates* at the top of the panel. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it in the background while you keep using the map, and opens the new version, which shows what's new. No setup window, no questions; your claims and settings stay. The portable zip updates itself the same way, in the folder it is in. (Up to v0.1.191 the setup window still showed during an update, and the zip had to be downloaded again.)
+**Updates:** when a new version is out, the app says so at the next start, or when you press *Updates* at the bottom left. *Update now* downloads the installer, checks its SHA256 against the one GitHub lists, installs it in the background while you keep using the map, and opens the new version, which shows what's new. No setup window, no questions; your claims and settings stay. The portable zip updates itself the same way, in the folder it is in. (Up to v0.1.191 the setup window still showed during an update, and the zip had to be downloaded again.)
 
-The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json` (skipped pins next to it in `skipped.json`). Uninstalling keeps both. *Update map* in the panel footer re-downloads the map.
+The map data goes to `%LOCALAPPDATA%\UltimateMap\data` (maps other than Teyvat in `data\maps\<id>`); your claims to `%APPDATA%\UltimateMap\claimed.json` (skipped pins next to it in `skipped.json`). Uninstalling keeps both. *Update map* under *Settings*, *Help and safety* re-downloads the map.
+
+## Catlas Beta: very experimental
+
+New things are tried in **Catlas Beta** first. Expect bugs, and now and then a version that doesn't work at all. If you just want a map that works, use Catlas.
+
+- Download **Catlas-Beta-Setup.exe** from the [beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-beta), which always has the newest one.
+- It's an app of its own with a violet cat. Catlas stays installed and keeps working, and never offers you a beta as an update.
+- It starts with a copy of your Catlas settings, claims and map, and never changes the ones in Catlas. What you claim in the beta isn't added there either; to bring it over, press *Save a copy* in the beta and *From a Catlas file* in Catlas (both under *My progress*).
+- Its data is in `%APPDATA%\CatlasBeta` and `%LOCALAPPDATA%\CatlasBeta`.
+
+## Catlas for Android (beta)
+
+Catlas as an Android app, for playing Genshin on the same device. It runs the PC app's own code, and it has been tried on very few devices: expect bugs.
+
+- There is no public download yet. It will come to the [Releases page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases). It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
+- **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
+- **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
+- **On a device with two screens** (an AYN Thor, for one) Catlas sits on the second screen and follows you there. The game has to be on the device's main screen, the only one Android lets an app read. After you touch the map, tap the game's screen once so your controls go back to it.
+- Not in it yet: hotkeys, icons on the game's minimap, the tour, a backup folder (there is *Save a copy*), the phone as a second screen, and updating by itself (it tells you and opens the download page).
+
+What it touches on Android:
+
+- **The screen, read only, and only while you track.** Android asks you each time you press *Start*, and shows its own sign while it runs. Android then gives the app the picture of the whole main screen, other apps and notifications included. The app copies only the top left corner out of it, where the game's minimap is, finds you with it and throws it away. Nothing is saved or sent. *Stop*, in the app or on its notification, ends it (Android 13 and newer ask you first whether Catlas may show notifications), and it ends by itself when the game hasn't been found for 30 minutes.
+- **Over the game:** the floating map is the app's own page, made small by Android. The badge is a window over other apps, which you allow in Android's settings, or not: tracking works without it.
+- **The clipboard, only when you press *Import what I copied***. Android 12 and newer tell you when an app does that.
+- **Never the game itself.** It never reads or writes game memory, and never sends touches or key presses to it.
+- **Network:** as on the PC, HoYoLAB's map data and pictures, and `api.github.com` for the number of the newest version.
+- **Your data** stays in the app's own storage. Uninstalling the app deletes it: save a copy of your claims first, under *More*.
+- **Is it allowed?** As on the PC: a third-party tool, not made or endorsed by HoYoverse. The risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
+
+It is built by `.github/workflows/android.yml` from `android/` (Kotlin) and `ultimap/` (the Python code and the page, the same files the PC app uses; `ultimap/droid.py` is Android's side of it). Each build is tried on an emulator with a made-up map and pictures in the place of the game: `tests/android_e2e.py`.
 
 ## Run from source
 
@@ -112,13 +143,13 @@ python tools\make_demo.py      :: fake map + markers + demo video, so you can tr
 python run.py
 ```
 
-Click **Test with a screenshot or recording** and pick `data\demo.mp4` to watch tracking work without the game.
+Click **Test with a screenshot or recording** under *Settings*, *Tracking* and pick `data\demo.mp4` to watch tracking work without the game.
 
 ### With the game
 
 1. Genshin settings: **Display Mode** = borderless (windowed fullscreen), **Other > Minimap Lock** = *Lock direction*.
-2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. So say Yes when Windows asks at the start (or click *Restart as administrator* in the panel); otherwise use the panel's buttons (✓ in *Nearby*, *Undo last change*, the switches, *Follow me*).
-3. Tracking starts by itself once the game is open (a switch in *Settings*); or pick the window and press **Start tracking**. The *Minimap the app sees* box should show your minimap; it follows when you switch between the keyboard and the controller layout.
+2. Hotkeys: Genshin runs elevated, and Windows blocks hotkeys from normal apps while the game has focus. So say Yes when Windows asks at the start (or click *Restart as administrator* in the app); otherwise use the app's buttons (*Claim* and *Skip* on the card, *Undo last change* under *My progress*, *Follow me*).
+3. Tracking starts by itself once the game is open (a switch under *Settings*, *Tracking*); or press **Start** at the top of the map. The *Minimap the app sees* box should show your minimap; it follows when you switch between the keyboard and the controller layout.
 
 **The window stays black?** The app notices this and restarts itself without the graphics card, about 10 seconds after it opened. If it doesn't, open *Catlas (black window fix)* from the Start menu (or `UltimateMap.exe --software`). *Draw without the graphics card* in *Settings* turns it off again.
 
@@ -126,16 +157,16 @@ Capture uses Windows Graphics Capture, so it keeps working when the game is behi
 
 ### Hotkeys
 
-They work while the game or the app is in front, and in game only when the app runs as administrator (see above); each one has a button in the panel too. *Hotkeys* in *Settings* switches them all off. Change them in *Settings* under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
+They work while the game or the app is in front, and in game only when the app runs as administrator (see above); each one has a button in the app too. *Hotkeys* in *Settings* switches them all off. Change them in *Settings* under *Change hotkeys*: letters, numbers, ~, F1 to F24 and combinations with Ctrl, Alt or Shift. The defaults:
 
-| Key | Action | Button in the panel |
+| Key | Action | Button in the app |
 |---|---|---|
-| F8 | Claim the marker next to you | *Claim* on its card, or ✓ next to it in *Nearby* |
+| F8 | Claim the marker next to you | *Claim* on its card |
 | F9 | Claim the second one, when two are close | *Claim* on its card |
 | F7 | Toggle the exploration badge (the mode becomes *Custom*) | *Exploration badge* switch in *Custom* |
 | F6 | Re-centre the map on you (dragging the map turns follow off) | *Follow me* (bottom corner of the map, shows once you drag away) |
-| F11 | Skip the nearby marker for now | *Skip the nearest for now* (under *Nearby*) |
-| ~ (left of 1) | Undo the last claim or skip | *Undo last change* (footer) |
+| F11 | Skip the nearby marker for now | *Skip* on its card |
+| ~ (left of 1) | Undo the last claim or skip | *Undo last change* (*My progress*) |
 | F10 | Toggle icons on the in-game minimap, not the route path (the mode becomes *Custom*) | *Icons on in-game minimap* switch in *Custom* |
 
 ## Map data
@@ -158,7 +189,7 @@ This data belongs to HoYoverse. It stays in your `data/` folder; don't redistrib
 - `markers.json`: `[{"id": "...", "type": "Common Chest", "x": 1234.5, "y": 678.9, "note": "optional"}]`, with x/y in `map.png` pixels.
 - Your claims are saved on your PC in `%APPDATA%\UltimateMap\claimed.json`, so re-cloning or re-importing never loses them.
 - `hd.json` and `hd-<version>/`: HoYoLAB's own tiles up to full size, for display only (`ensure_hd` in `ultimap/importer.py`). Tracking and pins use `map.png`.
-- `tiles/` and `map_features.npz`: generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
+- `tiles/`, `map_features.npz` and the big `map_features.npz.*` next to it (left on the disk and read piece by piece): generated. Run `python tools/make_tiles.py data/map.png` after changing the map; the feature cache rebuilds itself.
 
 Which items each character needs is in `ultimap/web/characters.json`, built from [genshin-db](https://github.com/theBowja/genshin-db) (MIT). After a game update with new characters, run `python tools\make_characters.py` to rebuild it.
 
@@ -180,7 +211,7 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 ## Build the .exe
 
-GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. The installer installs per user, without administrator. The exe has no administrator manifest either: it asks for it itself when it starts (`start_as_admin`), so saying No still opens the app.
+GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. A push to `beta` builds Catlas Beta from the same code (`BETA` in `ultimap/version.py`) and replaces the one `catlas-beta` pre-release. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. The installer installs per user, without administrator. The exe has no administrator manifest either: it asks for it itself when it starts (`start_as_admin`), so saying No still opens the app.
 
 Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` in every language: a title and a sentence. The first launch after an update shows what was added since the version before. Never remove or reorder items, because the app remembers how many you have seen.
 

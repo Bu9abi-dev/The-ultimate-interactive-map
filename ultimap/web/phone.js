@@ -1,12 +1,15 @@
 // This page on a phone, served by the app over the home network (ultimap/phone.py). Runs before the page's own script
 // and stands in for the Qt bridge: the app's calls arrive as events, ours go back as POSTs.
+// The Android app shows this layout too (window.ANDROID, see android.js): there the app is in the phone itself, so
+// calls go straight to it and nothing here listens to the network.
 window.PHONE = true;
 window.qt = {};
 let events, heard = 0;
 
 function QWebChannel(_, done) {
-  const send = name => (...args) => { fetch("call/" + name, { method: "POST", body: JSON.stringify(args) }).catch(() => {}); };
-  done({ objects: { bridge: new Proxy({ ready: listen }, { get: (own, name) => own[name] || send(name) }) } });
+  const app = window.ANDROID;
+  const send = name => (...args) => { app ? CatlasHost.call(name, JSON.stringify(args)) : fetch("call/" + name, { method: "POST", body: JSON.stringify(args) }).catch(() => {}); };
+  done({ objects: { bridge: new Proxy({ ready: app ? app.ready : listen }, { get: (own, name) => own[name] || send(name) }) } });
 }
 
 const mapKey = m => [m.tileUrl, m.width, m.height, m.maxZoom].join();
@@ -25,21 +28,24 @@ function listen() {
   };
 }
 const lost = () => setStatus("error", { k: "phone.lost" });
-setInterval(() => {  // the app sends at least a ping every 10 s; a dropped Wi-Fi gives no error by itself
-  if (Date.now() - heard > 25000 || events && events.readyState === EventSource.CLOSED) { lost(); listen(); }
-}, 5000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - heard > 3000) listen(); });  // unlocked
+if (!window.ANDROID) {
+  setInterval(() => {  // the app sends at least a ping every 10 s; a dropped Wi-Fi gives no error by itself
+    if (Date.now() - heard > 25000 || events && events.readyState === EventSource.CLOSED) { lost(); listen(); }
+  }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - heard > 3000) listen(); });  // unlocked
+}
 
 // ---------- layout: the map on top, a sheet with three tabs under it (beside it in landscape) ----------
 {
   const $ = id => document.getElementById(id), status = $("status"), more = $("capOpen"), panel = document.querySelector(".panel"), body = document.body;
   const icon = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  panel.prepend(status, $("nearBox"));  // on the PC they lie on the map
   more.innerHTML = icon("M6 9l6 6 6-6");
   more.removeAttribute("aria-haspopup"); more.setAttribute("aria-expanded", "true");
   more.dataset.i18nAria = more.dataset.i18nTitle = "phone.panel";
 
   // three sizes: only the top row and the tabs, half, almost everything
-  const SIZES = ["small", "half", "tall"], flat = matchMedia("(orientation: landscape)");
+  const SIZES = ["small", "half", "tall"], flat = matchMedia("(orientation: landscape) and (min-aspect-ratio: 3/2), (orientation: landscape) and (min-width: 700px)");  // as in phone.css
   const setSize = name => {
     for (const s of SIZES) body.classList.toggle(s, s === name);
     more.setAttribute("aria-expanded", name !== "small"); if (name === "small") panel.scrollTop = 0;
@@ -60,7 +66,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
   };
   status.addEventListener("pointerup", drop); status.addEventListener("pointercancel", drop);
   status.addEventListener("click", e => {
-    if (e.target.closest(".fab")) return;
+    if (e.target.closest(".fab, .go-top")) return;
     e.stopImmediatePropagation();  // on the PC it opens the capture details
     if (!drag || !drag.on) setSize(body.classList.contains("small") || body.classList.contains("tall") ? "half" : "small");
   }, true);
@@ -72,7 +78,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
     for (const b of tabs.children) b.dataset.page === name ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
   };
   for (const [name, key, d] of [["near", "nearby.label", "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7v5M9.5 9.5h5"], ["routes", "phone.routes", "M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"],
-    ["show", "phone.filters", "M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"]]) {
+    ["show", "phone.filters", "M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"], ...(window.ANDROID ? [["more", "android.more", "M4 6h16M4 12h16M4 18h16"]] : [])]) {
     const b = document.createElement("button"); b.dataset.page = name; b.innerHTML = icon(d) + `<span data-i18n="${key}"></span>`;
     b.addEventListener("click", () => { hideNear(); show(name); if (body.classList.contains("small")) setSize("half"); });
     tabs.append(b);
@@ -83,7 +89,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
     else if (body.classList.contains("tall") && e.target.closest(".go")) setSize("half");
   });
 
-  if (document.fullscreenEnabled) {  // not on iPhones: there it takes the home screen, see HEAD in phone.py
+  if (document.fullscreenEnabled && !window.ANDROID) {  // not on iPhones: there it takes the home screen, see HEAD in phone.py
     const b = document.createElement("button"); b.className = "fab round full"; b.dataset.i18nAria = b.dataset.i18nTitle = "phone.full";
     b.innerHTML = icon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
     b.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
@@ -119,7 +125,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
 // The Wake Lock API needs https, which a PC on your Wi-Fi can't offer. A playing video keeps the screen on too, so a
 // silent clip plays behind the map. Safari only counts one with sound switched on (the clip's is silent), started by a
 // tap and not looping; the others count a muted one as long as it is big, and muted leaves your music alone.
-{
+if (!window.ANDROID) {  // there the game is on the same device, and keeps it awake
   const clip = document.createElement("video"), hint = document.createElement("button"), apple = /Apple/.test(navigator.vendor);
   clip.className = "awake"; clip.playsInline = true; clip.muted = !apple; clip.setAttribute("aria-hidden", "true");
   if (navigator.audioSession) navigator.audioSession.type = "ambient";  // Safari: don't stop your music either

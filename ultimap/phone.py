@@ -30,11 +30,11 @@ CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o or 1/l/i, in case someo
 # that connects. EVENTS: passed on as they happen. PC_ONLY: never leave this PC (window titles, paths, screenshots...).
 # tests/test_phone.py makes sure every function is in one of them.
 STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFloors", "setOpts", "setRouteItems", "setFarmed", "setSpots",
-         "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby")
+         "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby", "setLine")
 EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteDoor", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
 PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
-           "importFailed", "showHello", "showNews", "showSetup", "startTour")
+           "importFailed", "showHello", "showNews", "showSetup", "startTour", "toastOld")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
          "setOption": (str, str), "setCharacter": (str,), "farmItem": (int, str), "forgetFarmed": (int,), "skipStop": (), "startGuide": (str,),

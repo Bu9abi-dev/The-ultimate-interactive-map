@@ -63,6 +63,6 @@ def test_language_pick_and_lookup():
     assert i18n.strings("ar-ltr") == LANGS["ar"] and i18n.base("ar-ltr") == "ar"  # Arabic text, English layout
     assert [i18n.layout(c) for c in ("en", "ar", "ar-ltr")] == ["ltr", "rtl", "ltr"]
     assert i18n.hoyolab_lang("de") == "de-de" and i18n.hoyolab_lang("ar") == "en-us"
-    assert i18n.tr("msg.restored", "de", n=3, m=1) == "3 Haken wiederhergestellt (1 auf dieser Karte)"
+    assert i18n.tr("msg.restored", "de", n=3, s=2, m=1) == "3 abgehakte und 2 übersprungene Pins hinzugefügt (1 auf dieser Karte)"
     assert i18n.tr("no.such.key", "ar") == "no.such.key"
     assert [c for c, _ in i18n.languages()][0] == "en"
