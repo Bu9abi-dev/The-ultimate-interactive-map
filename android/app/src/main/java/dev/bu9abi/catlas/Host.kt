@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,7 @@ import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONObject
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -132,6 +134,14 @@ object Host {
     }
 
     fun grab(): Frame? = TrackService.live?.grab()
+
+    /** A picture file's pixels, as Android reads it: HoYoLAB's map art is WebP, which the OpenCV in the app can't read. Null: no picture. */
+    fun picture(data: ByteArray): Frame? {
+        val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return null
+        val pixels = ByteBuffer.allocate(bitmap.byteCount)  // red, green, blue, alpha: as grab() gives them
+        bitmap.copyPixelsToBuffer(pixels)
+        return Frame(pixels.array(), bitmap.rowBytes / 4, bitmap.height, bitmap.width, bitmap.height).also { bitmap.recycle() }
+    }
 
     fun badge(json: String) = ui { Badge.show(app, if (json == "null") null else JSONObject(json)) }
 

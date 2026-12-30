@@ -59,6 +59,7 @@ class Host:
         self.js_calls, self.other, self.shown, self.files = [], [], None, {}  # shown: the badge over the game
         self.screen, self.at, self.layout, self.url, self.screens = False, None, (276, (161, 17)), None, 1
         self.badges, self.blank = [], False  # every badge as it was sent; blank: another app is on the screen
+        self.pictures, self.blind = 0, False  # pictures read for the app; blind: a file that is no picture
 
     def __getattr__(self, name):
         return lambda *args: self.other.append((name, args))
@@ -106,6 +107,12 @@ class Host:
         if lite:  # it captures at 720 px of height
             img = cv2.resize(img, (432, 240), interpolation=cv2.INTER_AREA)
         return Frame(img, (1600, 720) if lite else (2400, 1080))
+
+    def picture(self, data):
+        """Android reads a picture file for the app, as the screen comes: red, green, blue, alpha."""
+        img = None if self.blind else cv2.imdecode(np.frombuffer(bytes(data), np.uint8), cv2.IMREAD_COLOR)
+        self.pictures += img is not None
+        return None if img is None else Frame(img, img.shape[1::-1])
 
     def badge(self, text):
         self.badges.append(text)
@@ -166,6 +173,17 @@ wait("the map", lambda: host.last("init") and host.last("setMarkers"))
 out["tiles"] = host.last("init")[0]["tileUrl"]
 out["hello"] = bool(host.last("showHello"))
 wait("the index", lambda: host.last("setProgress") and host.last("setProgress")[1] == 1.0)
+
+# HoYoLAB's map art is WebP, which the OpenCV in the APK can't read: Android reads it. An unread map must not be saved as an empty one
+tile, box, read = cv2.imencode(".webp", MAP[:256, :256])[1].tobytes(), {"padding": [0, 0], "original_map_size": [1024, 512]}, host.pictures
+art = droid.importer.stitch(box, lambda tx, ty: tile)
+out["art"] = [list(art.shape), float(np.abs(art[:, :256].astype(int) - MAP[:256, :256]).mean()) < 8, host.pictures - read, read]
+host.blind = True
+try:
+    droid.importer.stitch(box, lambda tx, ty: tile)
+except RuntimeError as e:
+    out["art"].append(str(e))
+host.blind = False
 
 # tracking: Android is asked for the screen, the minimap is where the one measured phone has it
 droid.call("setOption", '["mode", "nearby"]')
@@ -285,6 +303,14 @@ wait("the answer", lambda: len(host.js_calls) > n)
 out["off"] = [host.screen, win().tracker is None, win().opts["track"]]
 out["settings"] = sorted(json.loads((home / "catlas" / "settings-ultimap-ultimap.json").read_text())["spot"].split())
 out["phone_server"] = bool(win().phone.server)
+
+# a map that an older build saved with nothing on it is made again at the next start; one with art on it stays
+empty = data / "maps" / "7" / "tiles"
+(empty / "0").mkdir(parents=True)
+cv2.imwrite(str(empty / "0" / "0_0.jpg"), np.full((256, 256, 3), (35, 15, 15), np.uint8))
+(empty / "meta.json").write_text("{}")
+droid.forget_empty_maps()
+out["empty_map"] = [(empty / "meta.json").exists(), (data / "tiles" / "meta.json").exists()]
 out["problems"] = problems
 print("RESULT " + json.dumps(out), flush=True)  # os._exit() below writes nothing out by itself
 os._exit(0)

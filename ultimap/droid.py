@@ -9,6 +9,7 @@ picture-in-picture. On a device with two screens (an AYN Thor) Catlas sits on th
 monitor. Never imported on the PC."""
 from __future__ import annotations
 
+import base64
 import json
 import sys
 import threading
@@ -22,7 +23,7 @@ from PySide6.QtCore import QObject, QSettings, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 
-from . import app, i18n, phone, tracker
+from . import app, i18n, importer, phone, tracker
 from . import log as applog
 from .app import HERE, MODES, VERSION, MainWindow, TrackWorker, map_dir, msg
 from .capture import Source
@@ -50,6 +51,26 @@ tracker.CORNER_1080P = (0, 0, 648, 360)
 MODES.update(full=("explore", "gamePhoto"), custom=("explore", "gamePhoto"))
 app.LATEST = app.REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/tags/catlas-android-beta"
 app.LINKS["releases"] = RELEASE
+
+
+def picture(data: bytes) -> np.ndarray | None:
+    """importer.decode for Android. HoYoLAB's map art is WebP, which the OpenCV in the APK can't read (its build has JPEG
+    and PNG only): the map came out empty, and tracking found nothing on it. Android itself reads it."""
+    f = HOST.picture(data)
+    return None if f is None else np.ascontiguousarray(np.frombuffer(bytes(f.data), np.uint8).reshape(f.h, f.w, 4)[:, :, 2::-1])
+
+
+def forget_empty_maps():
+    """Build 0.1.12 read no WebP and saved maps with nothing on them. Without its meta.json a map is made again: the art
+    it downloaded is still there."""
+    for meta in app.DATA.rglob("tiles/meta.json"):
+        whole = app.read_image(str(meta.with_name("0") / "0_0.jpg"))
+        if whole is not None and whole.std(axis=(0, 1)).max() < 2:  # one colour all over
+            log.info("%s is empty: the map is made again", meta.parent)
+            meta.unlink()
+
+
+RED = "UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoIAAgAAoBCJaACdLoB+AADsAD+5fo/+LORiO2Z//VofLQ+Wh+3YAAA"  # a WebP of 8 x 8 px, red
 
 
 @lru_cache(None)
@@ -507,6 +528,9 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     app.DATA.mkdir(parents=True, exist_ok=True)
     applog.setup(Path(home) / "catlas" / "logs")
     log.info("start %s lite=%s %s", applog.system_info(), lite, host.device())
+    importer.decode = picture
+    red = picture(base64.b64decode(RED))  # in every log, and the emulator test looks for it: without it there is no map
+    log.info("webp: %s %s", getattr(red, "shape", None), None if red is None else red[0, 0].tolist())
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
     threading.excepthook = lambda a: log.critical("uncaught exception in %s", a.thread, exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
     app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, Nothing, Nothing, View
@@ -519,5 +543,6 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     if not settings.contains("spot"):
         settings.setValue("spot", "Top centre")  # the PC's first choice, beside the minimap, is where a phone has its buttons
         settings.setValue("popout", "false" if lite else "true")  # the map over the game: on, as that is how a phone shows it
+    forget_empty_maps()
     WINDOW = Droid(host, lite)
     PySide6.run()

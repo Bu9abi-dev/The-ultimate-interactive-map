@@ -76,18 +76,26 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleFullDebug assembleLiteDebug -PcatlasVersion=$VERSION -Pabis=x86_64
       # The key every build is signed with, or Android refuses to update an installed copy. Without the secrets: the test
-      # key in the repo, which anyone can sign with, so such a build is never made public (the last step).
+      # key in the repo, which anyone can sign with, so such a build is never made public (the last step). Secrets that
+      # don't open the key (one missing, or a text cut off when it was pasted) say so and get the test key too: four
+      # builds in a row failed here on 2026-12-30, and with them every build on beta.
       - name: Build the APKs
         working-directory: android
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           CATLAS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'catlas-test' }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' && 'is set' || 'is missing' }}
         run: |
+          export CATLAS_KEYSTORE="$RUNNER_TEMP/catlas.keystore"
           if [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/catlas.keystore"
-            export CATLAS_KEYSTORE="$RUNNER_TEMP/catlas.keystore"
-          else
-            export CATLAS_KEYSTORE="$PWD/test.keystore"
+            echo "$KEYSTORE" | base64 -d > "$CATLAS_KEYSTORE" || true
+            if ! keytool -list -alias catlas -keystore "$CATLAS_KEYSTORE" -storepass:env CATLAS_KEYSTORE_PASSWORD > /dev/null 2>&1; then
+              echo "::warning::The signing secrets don't open the key: ANDROID_KEYSTORE holds $(wc -c < "$CATLAS_KEYSTORE") bytes (the key has 4216), ANDROID_KEYSTORE_PASSWORD $PASSWORD. Signed with the test key."
+              KEYSTORE=
+            fi
+          fi
+          if [ -z "$KEYSTORE" ]; then
+            export CATLAS_KEYSTORE="$PWD/test.keystore" CATLAS_KEYSTORE_PASSWORD=catlas-test
             echo "TEST_KEY=1" >> "$GITHUB_ENV"
           fi
           gradle --no-daemon assembleFullRelease assembleLiteRelease -PcatlasVersion=$VERSION
