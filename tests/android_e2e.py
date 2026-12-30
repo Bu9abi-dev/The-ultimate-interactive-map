@@ -43,8 +43,8 @@ def shell(cmd: str) -> str:
     return adb("shell", cmd)
 
 
-def say(*what):
-    print(*what, flush=True)
+def say(*what, **how):
+    print(*what, flush=True, **how)
 
 
 def check(name: str, ok, detail=""):
@@ -215,7 +215,7 @@ if lite:
 if not logcat("screen capture:"):  # this Android asks all the same
     say("Android's question about the screen:", tap_text("Start now", "Start", "Share screen", "Share entire screen", "Start recording"))
 capture = wait("the capture", lambda: logcat("screen capture:"), 30)
-check("Android's screen capture starts", capture, capture[-1][-40:] if capture else "")
+check("Android's screen capture starts", capture, capture[-1][-40:] if capture else "\n".join(ended() + [line[-200:] for line in adb("logcat", "-d", "-s", "Catlas:V", "AndroidRuntime:E", "python.stderr:V").splitlines()[-25:]]))
 check("its service is running, with a notification", "TrackService" in shell(f"dumpsys activity services {PKG}"))
 shell("input keyevent KEYCODE_HOME")
 time.sleep(3)
