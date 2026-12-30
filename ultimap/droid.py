@@ -276,6 +276,8 @@ class MiniMap(QObject):
                              "#F2C46D" if m["id"] == near_id else colour, str(icon) if icon and icon.exists() else "", bool(m.get("floorId"))])
             elif dist > r - ico / 2 and (stop == 1 or not stop and len(arrows) < 3):  # off the minimap: an arrow on its rim
                 arrows.append([c + px / dist * (r - 2 * f), c + py / dist * (r - 2 * f), px / dist, py / dist, colour])
+        if not (line or pins or arrows or hop):
+            return self.hide()  # no empty window over the game
         said = json.dumps({"at": [x0, y0, side], "r": r, "f": f, "line": line, "stops": [(c + leg[-1][0] / u, c + leg[-1][1] / u) for leg in path],
                            "pins": pins, "arrows": arrows, "hop": tr("guide.pill") if hop else ""}, separators=(",", ":"))
         said = re.sub(r"(\.\d)\d+", r"\1", said)  # tenths of a px are plenty
