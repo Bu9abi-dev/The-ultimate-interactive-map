@@ -26,6 +26,7 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["problems"] == []  # nothing raised anywhere: every part of Qt the logic touches is stood in for
     assert all(out["page"]) and not out["qt_left"] and out["url"].startswith("https://appassets.androidplatform.net/fs/") and out["url"].endswith("/catlas/index.html?")
     assert out["tiles"].startswith("https://appassets.androidplatform.net/fs/") and out["tiles"].endswith("/tiles/{z}/{x}_{y}.jpg") and out["hello"]
+    assert out["art"] == [[256, 512, 3], True, 2, 1, "2 of 2 map art tiles could not be read"]  # read by Android: at the start, then the map's
     assert out["found"] and out["size"] == ([1600, 720] if lite else [2400, 1080])
     assert out["asked_overlay"] is True and "setPlayer" in out["held"]
     assert out["badge"] == {"claim": "Abhaken", "skip": "Überspringen", "spot": ["center", 960, 70], "ids": ["near"]}  # German: the phone's language
@@ -40,6 +41,7 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["copy"] == {"claimed": ["near"], "skipped": []}
     assert out["diag"] == [["diagnostics.json", "frame.jpg", "minimap.png"], [240, 432] if lite else [360, 648], "Android 14, test phone"]
     assert out["toasts"] == ["msg.backedUp", "msg.diagSaved"] and out["picked_file_gone"]
+    assert out["empty_map"] == [False, True]
     assert out["ended"] == "error" and out["off"] == [False, True, False] and out["settings"] == ["Top", "centre"]
 
 

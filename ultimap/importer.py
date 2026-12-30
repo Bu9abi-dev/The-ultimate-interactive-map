@@ -131,15 +131,24 @@ def to_map_px(info: dict, x_pos: float, y_pos: float) -> tuple[float, float]:
     return (x_pos + info["origin"][0]) * SCALE - x0, (y_pos + info["origin"][1]) * SCALE - y0
 
 
+def decode(data: bytes) -> np.ndarray | None:
+    """A downloaded picture as OpenCV has it, or None. The Android app has its own (droid.picture): its OpenCV reads no WebP."""
+    return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+
+
 def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
     x0, y0, w, h = content_box(info)
     out = np.full((h, w, 3), EMPTY, np.uint8)
     coords = [(tx, ty) for ty in range(y0 // TILE, (y0 + h - 1) // TILE + 1)
               for tx in range(x0 // TILE, (x0 + w - 1) // TILE + 1)]
+    unread = []
 
     def one(c):
         data = fetch(*c)
-        return c, None if not data else cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        img = decode(data) if data else None
+        if data and img is None:
+            unread.append(c)
+        return c, img
 
     with ThreadPoolExecutor(16) as pool:
         for i, ((tx, ty), img) in enumerate(pool.map(one, coords), 1):
@@ -149,6 +158,8 @@ def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
                 ex, ey = min(img.shape[1], w - ax), min(img.shape[0], h - ay)
                 out[ay + sy:ay + ey, ax + sx:ax + ex] = img[sy:ey, sx:ex]
             progress(i, len(coords))
+    if len(unread) > len(coords) // 20:  # else a map with nothing on it is saved, and tracking never finds you on that
+        raise RuntimeError(f"{len(unread)} of {len(coords)} map art tiles could not be read")
     return out
 
 
