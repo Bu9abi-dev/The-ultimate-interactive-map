@@ -250,6 +250,11 @@
     "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."]
   },
   {
+    "en": ["Softer routes that know the ground", "Route lines are now smooth curves that bend around water and cliffs, follow roads and stay in a cave's halls. Routes also teleport instead of sending you on a long swim when that's quicker."],
+    "ar": ["مسارات أنعم تعرف الأرض", "أصبحت خطوط المسارات منحنيات ناعمة تلتف حول الماء والمنحدرات، وتتبع الطرق وتبقى داخل ممرات الكهوف. كما تنقلك المسارات إلى نقطة انتقال بدل السباحة الطويلة عندما يكون ذلك أسرع."],
+    "de": ["Weichere Routen, die das Gelände kennen", "Routenlinien sind jetzt weiche Kurven, die Wasser und Klippen ausweichen, Straßen folgen und in den Gängen der Höhlen bleiben. Und Routen teleportieren dich, statt dich weit schwimmen zu lassen, wenn das schneller ist."]
+  },
+  {
     "en": ["Asks “which of the two” less often", "Catlas now asks which of two things you picked up only when they are in the same spot. With some distance between them, it offers just the one closer to you."],
     "ar": ["يسأل «أيّهما؟» أقل من قبل", "صار Catlas يسألك أيّ العنصرين جمعت فقط حين يكونان في المكان نفسه. وإذا كانت بينهما مسافة، يعرض عليك الأقرب إليك فقط."],
     "de": ["Fragt seltener „welches von beiden“", "Catlas fragt jetzt nur noch, welches von zwei Dingen du eingesammelt hast, wenn beide an derselben Stelle liegen. Liegt etwas Abstand dazwischen, bietet es nur das nähere an."]

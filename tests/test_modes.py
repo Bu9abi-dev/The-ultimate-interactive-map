@@ -77,7 +77,7 @@ def test_a_hotkey_in_experimental_switches_one_thing_off(tmp_path):
 def test_the_path_draws_without_the_icons(tmp_path):
     chest = {"id": "a", "type": "Common Chest", "icon": "", "ug": 0, "x": 30, "y": 0}
     w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=0.8,
-                  opts={"radius": 40, "spot": "minimap", "iconSize": 100}, route={"stops": [chest], "next": 0, "name": "", "icon": ""})
+                  opts={"radius": 40, "spot": "minimap", "iconSize": 100}, line=[[(0, 0), (30, 0)]], route={"stops": [chest], "next": 0, "name": "", "icon": ""})
     w.db.nearby_unclaimed.return_value, w.spots_around.return_value, w.route_pin.return_value = [(chest, 30)], [], None
     for on, items, path in ((("path",), 0, 1), (("overlay",), 1, 0), (("path", "overlay"), 1, 1)):
         w.shows = lambda key: key in on
