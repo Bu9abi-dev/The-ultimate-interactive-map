@@ -164,6 +164,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The public download must not go away because the secrets stopped opening the key: fail and leave it.
+          if [ -n "$TEST_KEY" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/catlas-android-beta" --jq .draft 2> /dev/null)" = false ]; then
+            echo "::error::This build is signed with the test key, so it does not replace the public release. Set the signing secrets again."
+            exit 1
+          fi
           gh release delete catlas-android-beta --yes > /dev/null 2>&1 || true  # a draft has no tag yet, a published one has
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/catlas-android-beta" > /dev/null 2>&1 || true
           gh release create catlas-android-beta out/* ${TEST_KEY:+--draft} --prerelease --latest=false --target "$GITHUB_SHA" \
