@@ -154,7 +154,7 @@ game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
 size, left, top = round(276 * s), round(161 * s), round(17 * s)  # a phone's minimap, see droid.RECT
-for i in range(90):  # east up to the chest, 3 map px a picture, and half a minute beside it; then from the start again
+for i in range(200):  # east up to the chest, 3 map px a picture, and 80 s beside it, for all that is tried there; then from the start again
     at = (800 + 3 * min(i, 35), 700)
     mm = fake_minimap(MAP, *at, 182 / 218)
     cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
