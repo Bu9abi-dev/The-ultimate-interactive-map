@@ -63,6 +63,7 @@ chaquopy {
         pip {
             install("numpy==1.26.2")
             install("opencv-python==4.5.1.48")
+            install("segno==1.6.6")  // the QR code for a second phone, as in requirements.txt
         }
     }
     sourceSets {

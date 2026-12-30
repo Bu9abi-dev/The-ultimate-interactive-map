@@ -119,7 +119,8 @@ Catlas as an Android app, for playing Genshin on the same device. It runs the PC
 - **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
 - **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
 - **On a device with two screens** (an AYN Thor, for one) Catlas sits on the second screen and follows you there. The game has to be on the device's main screen, the only one Android lets an app read. After you touch the map, tap the game's screen once so your controls go back to it.
-- Not in it yet: hotkeys, icons on the game's minimap, the tour, a backup folder (there is *Save a copy*), the phone as a second screen, and updating by itself (it tells you and opens the download page).
+- **With a second phone**, which Catlas recommends if you have one: the device with the game reads the minimap, and the map opens in the other phone's browser, as the PC's [phone map](#phone-as-a-second-screen) does. Nothing shows over the game. Both have to be on the same Wi-Fi, or the second phone on the first one's hotspot. Pick *Second phone* in setup, or *More* > *Second phone as the map*, press *Start*, open the game and scan the QR code with the other phone. It reads the screen as the other two ways do.
+- Not in it yet: hotkeys, icons on the game's minimap, the tour, a backup folder (there is *Save a copy*), and updating by itself (it tells you and opens the download page).
 
 What it touches on Android:
 
@@ -128,6 +129,7 @@ What it touches on Android:
 - **The clipboard, only when you press *Import what I copied***. Android 12 and newer tell you when an app does that.
 - **Never the game itself.** It never reads or writes game memory, and never sends touches or key presses to it.
 - **Network:** as on the PC, HoYoLAB's map data and pictures, and `api.github.com` for the number of the newest version.
+- **Your Wi-Fi or hotspot, only if you turn on the map for a second phone:** the device then shows the map, your position and your marked pins to devices on that network that have its private code. Off by default. The game's picture is never sent, and nothing about it goes over the internet. The connection is plain `http`, so use it on a network you trust.
 - **Your data** stays in the app's own storage. Uninstalling the app deletes it: save a copy of your claims first, under *More*.
 - **Is it allowed?** As on the PC: a third-party tool, not made or endorsed by HoYoverse. The risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
 

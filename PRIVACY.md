@@ -43,7 +43,9 @@ out of it, where the game's minimap is, uses it in memory and throws it away. Th
 It has no hotkeys, so it never listens to key presses, and it doesn't read the names of your other apps. The diagnostics
 file holds that corner at most, never the whole screen: the corner as it last was with another app in front of Catlas,
 which is the game's unless you had left the game. Look at the picture before you send the file. What it keeps is in the app's own storage on the device, which
-Android deletes when you uninstall the app.
+Android deletes when you uninstall the app. The map for a second phone works as the phone map above, from the device
+in the place of the PC: off unless you turn it on, and then for devices on the Wi-Fi the device is on, or on its own
+hotspot, that have its private code.
 
 **Tips.** *Support* only opens the developer's [Ko-fi](https://ko-fi.com/bu9abidev) page in your browser. If you
 tip, Ko-fi and the payment service (such as PayPal) handle it under their own privacy policies, and they tell the

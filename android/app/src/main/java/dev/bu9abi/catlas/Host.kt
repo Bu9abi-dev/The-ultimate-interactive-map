@@ -15,8 +15,11 @@ import android.view.Display
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.FutureTask
@@ -156,6 +159,17 @@ object Host {
     }
 
     fun displays(): Int = 1 + others().size
+
+    /** This device's addresses on networks around it, each with its interface's name: [["wlan0", "192.168.1.20"]]. For the
+     *  link a second phone opens the map with. The mobile network's are left out here by kind, in droid.py by name. */
+    fun addresses(): String = try {
+        JSONArray(NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }.flatMap { net ->
+            net.inetAddresses.toList().filter { it is Inet4Address && it.isSiteLocalAddress }.map { JSONArray(listOf(net.name, it.hostAddress)) }
+        }).toString()
+    } catch (e: Exception) {  // SocketException, or a device that hides them
+        Log.w(TAG, "network addresses", e)
+        "[]"
+    }
 
     /** Puts Catlas on the screen the game isn't on. False: there is no such screen, or Android won't have it. */
     fun otherScreen(): Boolean {

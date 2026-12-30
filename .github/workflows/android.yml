@@ -37,7 +37,7 @@ jobs:
           python-version: "3.10"  # the Python inside the APK
       - name: Test the Android side without Android
         run: |
-          pip install numpy==1.26.2 opencv-python-headless==4.5.4.60 pytest==9.2.0
+          pip install numpy==1.26.2 opencv-python-headless==4.5.4.60 segno==1.6.6 pytest==9.2.0
           python -m pytest -q tests/test_droid.py
       # The APKs and the emulator take 25 minutes: for every push to beta, and for a pull request that changes the app itself
       - name: Is the Android app itself changed?
@@ -134,7 +134,7 @@ jobs:
             echo
             echo '**Install:** download one APK on your Android device and open it. Android asks once whether your browser may install apps.'
             echo
-            echo '- `Catlas-Android-Beta.apk`: like Catlas on the PC. While you play, the map floats over the game, or sits on the second screen of a device that has two.'
+            echo '- `Catlas-Android-Beta.apk`: like Catlas on the PC. While you play, the map opens on a second phone, floats over the game, or sits on the second screen of a device that has two.'
             echo '- `Catlas-Android-Lite-Beta.apk`: for weaker devices. Lighter tracking, which you can also switch off.'
             echo '- For 64-bit ARM devices with Android 8 or newer, as the game itself needs. Both can be installed side by side.'
             echo '- The first start downloads the map (a few minutes). Uninstalling the app deletes what you claimed in it: save a copy first, under More.'
@@ -148,7 +148,7 @@ jobs:
             echo
             echo 'The VirusTotal links open the report for that exact file once anyone has uploaded it there; if it says "not found", upload the file yourself to scan it.'
             echo
-            echo "What the app touches (the screen, only while you track; no game memory, no input sent; network only to HoYoLAB and GitHub): see the [README](https://github.com/$GITHUB_REPOSITORY/tree/beta#catlas-for-android-beta)."
+            echo "What the app touches (the screen, only while you track; no game memory, no input sent; network only to HoYoLAB and GitHub, and to a second phone on your Wi-Fi if you turn that on): see the [README](https://github.com/$GITHUB_REPOSITORY/tree/beta#catlas-for-android-beta)."
           } > ../body.md
       - uses: actions/upload-artifact@v4
         with:

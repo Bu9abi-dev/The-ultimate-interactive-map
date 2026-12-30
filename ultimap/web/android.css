@@ -18,8 +18,11 @@
 .android .setup { padding: 12px; }
 .android .setup .dlg { max-height: calc(100dvh - 24px); padding: 18px; }
 .android :is(.dlg-grip, .panel-grip) { display: none; }
-.android .seg.how { grid-template-columns: 1fr 1fr; }  /* one screen or two: a picture and a name each */
-.android .seg.how label { min-height: 68px; align-content: center; gap: 4px; font-size: 15px; }
+.android .seg.how { grid-template-columns: 1fr 1fr 1fr; }  /* where the map is while you play: a picture and a name each */
+.android .seg.how label { min-height: 84px; padding: 6px 4px; align-content: center; gap: 4px; font-size: 14px; line-height: 1.25; }
+.android .seg.how small { display: block; font-weight: 400; }
+.android .setup .card > .ghost { width: 100%; }
+@media (max-width: 459px) { .android .phone-pair { grid-template-columns: 1fr; justify-items: center; gap: 12px; } }  /* a phone: the QR code over its steps */
 .android .setup .card > p:not(.hint) { margin: 0 0 6px; }
 
 /* what Catlas reads, in the map's corner while it tracks. Its ring says how that goes, as the dot in the top row does */
