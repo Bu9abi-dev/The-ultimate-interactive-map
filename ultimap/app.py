@@ -1938,7 +1938,7 @@ class MainWindow(QMainWindow):
         """First launch of a new version: what was added to whatsnew.json since the last one you ran, or only a toast
         when nothing was. A first install has nothing to compare with, and the setup wizard to show."""
         news = json.loads((HERE / "web" / "whatsnew.json").read_text(encoding="utf-8"))
-        new = news[int(self.settings.value("newsSeen", 0)):]
+        new = [n for n in news[int(self.settings.value("newsSeen", 0)):] if n.get("store", True) or not self.store]  # "store": false isn't in the Microsoft Store build
         updated = self.settings.value("version", VERSION) != VERSION
         self.settings.setValue("newsSeen", len(news))
         self.settings.setValue("version", VERSION)

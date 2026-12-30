@@ -126,8 +126,23 @@ def test_whats_new_is_in_every_language():
     web = os.path.join(os.path.dirname(importer.__file__), "web")
     langs = {f[:-5] for f in os.listdir(os.path.join(web, "i18n"))}
     for item in json.load(open(os.path.join(web, "whatsnew.json"), encoding="utf-8")):
+        assert item.pop("store", False) is False, item["en"]
         assert set(item) == langs, item["en"]
         assert all(len(v) == 2 and all(s.strip() for s in v) for v in item.values()), item["en"]
+
+
+def test_store_build_leaves_out_news_it_does_not_have(tmp_path):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QSettings
+
+    def titles(store):
+        s = QSettings(str(tmp_path / f"{store}.ini"), QSettings.IniFormat)
+        s.setValue("done", "true")
+        sent = []
+        w = SimpleNamespace(settings=s, store=store, setup_key=lambda: "done", js=lambda f, news: sent.extend(n["en"][0] for n in news["items"]))
+        app.MainWindow.whats_new(w)
+        return set(sent)
+    assert titles(False) - titles(True) == {"Updates with one click", "Hotkeys ready from the start", "Updates without the setup window"}
 
 
 def test_tour_starts_by_itself_once(tmp_path):

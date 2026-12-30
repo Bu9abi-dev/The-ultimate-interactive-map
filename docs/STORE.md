@@ -35,7 +35,17 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
 
 ## Later versions
 
-New submission, upload the `UltimateMap-Store.msix` of the newest `main` run, submit. Windows updates people by itself.
+Live since 29 December 2026: <https://apps.microsoft.com/detail/9NC3BT4N55H5>. Main releases don't get there by themselves.
+
+1. Get the package: `UltimateMap-Store.msix` of the newest `main` run. The download link works only when signed in to GitHub.
+2. In Partner Center, next to *Product release*: *Start update*. The new submission starts as a copy of the last one.
+3. *Packages*: add the new file once, remove the old version, *Save*. The `runFullTrust` warning is normal: the reason under
+   *Submission options* is kept.
+4. *Store listings*, each language: *What's new in this version*, new screenshots when the app looks different, and a
+   description that still says what it does.
+5. New buttons that open a page, or anything new it reads or sends: *Additional Testing Information* and
+   [PRIVACY.md](../PRIVACY.md).
+6. *Submit for certification*. Once it passes, Windows updates people by itself.
 
 ## Texts
 
@@ -142,7 +152,7 @@ The next two are for Microsoft only, in English.
 > "Use my phone as the second screen" is off until you turn it on. It then serves the map to devices on the same home
 > network that have its private link, on port 47830, so Windows Firewall may ask for permission.
 >
-> "Support the app" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
+> "Support" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
 > provider handle the payment. It gives nothing in return: no features, no digital goods.
 >
 > "Feedback" opens a Google form in the browser, with the app's version and the Windows version filled in. The app itself
@@ -161,11 +171,12 @@ The next two are for Microsoft only, in English.
 - keeps its files in a private copy of AppData, which Windows deletes when the app is uninstalled, so a backup folder
   matters more here. After the installer version, it goes on using that version's claims, where they are.
 
-Tested on 23 December 2026 with version 0.1.170 on GitHub's Windows Server 2025 machine: installs, starts, downloads the
-map, finds old claims, captures a window without the yellow frame, serves the phone map and closes completely.
-Uninstalling leaves nothing but the installer version's claims. Microsoft's Windows App Certification Kit passes every
-required test, with one warning (no DPI entry in the exe's manifest; Qt sets that when it starts) and one optional failure
-("Blocked executables": Python and Qt can start other programs, which only matters for Windows in S mode).
+Tested on 23 December 2026 with version 0.1.170, and on 30 December with 0.1.273, new and as an update of 0.1.174, on
+GitHub's Windows Server 2025 machine: installs, starts, downloads the map, finds old claims, captures a window without
+the yellow frame, serves the phone map and closes completely. Uninstalling leaves nothing but the installer version's
+claims. Microsoft's Windows App Certification Kit passes every required test, with one warning (no DPI entry in the
+exe's manifest; Qt sets that when it starts) and one optional failure ("Blocked executables": Python and Qt can start
+other programs, which only matters for Windows in S mode).
 
 ## What could still stop it
 
