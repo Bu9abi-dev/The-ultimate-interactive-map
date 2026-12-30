@@ -19,7 +19,7 @@
 - **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. So hotkeys only reach the app in game when it runs as administrator too. Reading the game's picture doesn't need it (tested on Windows Server 2025 with a window that runs as administrator). So the app asks Windows for it each time it starts. Say No, or switch off *Start as administrator* in *Settings*, and it runs as a normal user: everything else works, and every hotkey also has a button in the app. It asks only on an administrator's account, and the Microsoft Store version never does.
-- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [Code signing policy](#code-signing-policy).
+- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The [Microsoft Store version](https://apps.microsoft.com/detail/9NC3BT4N55H5) is signed by Microsoft and never gets that warning. For signing the direct download too, see [Code signing policy](#code-signing-policy).
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It doesn't touch the game itself, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
 The app says the same under *About & safety* (*Settings*, then *Help and safety*), and its very first page has the short version. Privacy policy: [PRIVACY.md](PRIVACY.md).
@@ -93,6 +93,10 @@ Prototype. Tracking works on real game screenshots (8/8 found). Real map art and
 
 ## Install (Windows)
 
+**From the Microsoft Store:** [Catlas Interactive Map](https://apps.microsoft.com/detail/9NC3BT4N55H5). No SmartScreen warning, and Windows keeps it up to date. Two differences: its hotkeys don't work while the game is in front (every one has a button), and new versions arrive there later, because Microsoft checks each one.
+
+**From GitHub:**
+
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
 3. Run it and pick a language. Windows SmartScreen may say the app is unrecognised (it isn't code-signed): click *More info*, then *Run anyway*. It installs for your user only (`%LOCALAPPDATA%\Programs\Catlas`), no administrator needed. Have an older version that installed to Program Files for all users? Uninstall it first so you don't end up with two.
@@ -115,19 +119,22 @@ New things are tried in **Catlas Beta** first. Expect bugs, and now and then a v
 
 Catlas as an Android app, for playing Genshin on the same device. It runs the PC app's own code, and it has been tried on very few devices: expect bugs.
 
-- There is no public download yet. It will come to the [Releases page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases). It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
+- Download it from the [Android beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta), which always has the newest build. It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
 - **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
 - **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
+- **Pins on the game's own minimap** (*Experimental*, or *Custom* with its switches): the nearest things and the route's line are drawn right on Genshin's minimap, with arrows on its rim for what is just off it. Android's screen capture sees what is drawn there, unlike the PC's, so Catlas draws at most six pins and takes them off for a moment whenever it loses you. If it loses you often, use *Medium*.
 - **On a device with two screens** (an AYN Thor, for one) Catlas sits on the second screen and follows you there. The game has to be on the device's main screen, the only one Android lets an app read. After you touch the map, tap the game's screen once so your controls go back to it.
-- Not in it yet: hotkeys, icons on the game's minimap, the tour, a backup folder (there is *Save a copy*), the phone as a second screen, and updating by itself (it tells you and opens the download page).
+- **With a second phone**, which Catlas recommends if you have one: the device with the game reads the minimap, and the map opens in the other phone's browser, as the PC's [phone map](#phone-as-a-second-screen) does. Nothing shows over the game. Both have to be on the same Wi-Fi, or the second phone on the first one's hotspot. Pick *Second phone* in setup, or *More* > *Second phone as the map*, press *Start*, open the game and scan the QR code with the other phone. It reads the screen as the other two ways do.
+- Not in it yet: hotkeys, the tour, a backup folder (there is *Save a copy*), and updating by itself (it tells you and opens the download page).
 
 What it touches on Android:
 
 - **The screen, read only, and only while you track.** Android asks you each time you press *Start*, and shows its own sign while it runs. Android then gives the app the picture of the whole main screen, other apps and notifications included. The app copies only the top left corner out of it, where the game's minimap is, finds you with it and throws it away. Nothing is saved or sent. *Stop*, in the app or on its notification, ends it (Android 13 and newer ask you first whether Catlas may show notifications), and it ends by itself when the game hasn't been found for 30 minutes.
-- **Over the game:** the floating map is the app's own page, made small by Android. The badge is a window over other apps, which you allow in Android's settings, or not: tracking works without it.
+- **Over the game:** the floating map is the app's own page, made small by Android. The badge is a window over other apps, and so are the pins on the game's minimap in *Experimental*, a window your touches pass through. You allow them in Android's settings, or not: tracking works without them.
 - **The clipboard, only when you press *Import what I copied***. Android 12 and newer tell you when an app does that.
 - **Never the game itself.** It never reads or writes game memory, and never sends touches or key presses to it.
 - **Network:** as on the PC, HoYoLAB's map data and pictures, and `api.github.com` for the number of the newest version.
+- **Your Wi-Fi or hotspot, only if you turn on the map for a second phone:** the device then shows the map, your position and your marked pins to devices on that network that have its private code. Off by default. The game's picture is never sent, and nothing about it goes over the internet. The connection is plain `http`, so use it on a network you trust.
 - **Your data** stays in the app's own storage. Uninstalling the app deletes it: save a copy of your claims first, under *More*.
 - **Is it allowed?** As on the PC: a third-party tool, not made or endorsed by HoYoverse. The risk is low, but it isn't zero: use it at your own risk under HoYoverse's terms.
 
