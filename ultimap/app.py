@@ -76,7 +76,8 @@ NAME = "Catlas Beta" if BETA else "Catlas"
 FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
 SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
 LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new"}
+         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
+         "feedback": "https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform"}
 # "latest" is never a pre-release, which the beta is: one release that every beta build replaces
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
 SETUP = Path(tempfile.gettempdir()) / ("Catlas-Beta-Setup.exe" if BETA else "UltimateMap-Setup.exe")  # an update waits here to be run; clean_up() deletes it
@@ -1973,13 +1974,14 @@ class MainWindow(QMainWindow):
             self.js("toast", msg("admin.failed"))
 
     def report_info(self) -> str:
-        """What "Report a problem" fills in on GitHub. The dialog shows it first, as opening the link already sends it."""
+        """What Feedback fills in, in the form or on GitHub. The dialog shows it first, as opening the link already sends it."""
         return f"{NAME} {VERSION}{' (Microsoft Store)' if self.store else ''}, {platform.platform()}"
 
     def open_link(self, name):
         if name in LINKS:  # only our fixed links, never a URL from the page
-            form = "?" + urlencode({"body": tr("report.form") + "\n\n" + self.report_info()}) if name == "report" else ""
-            QDesktopServices.openUrl(QUrl(LINKS[name] + form))
+            fill = {"report": {"body": tr("report.form") + "\n\n" + self.report_info()},
+                    "feedback": {"usp": "pp_url", "entry.1807102158": self.report_info()}}.get(name)  # entry: the form's "Version and device"
+            QDesktopServices.openUrl(QUrl(LINKS[name] + ("?" + urlencode(fill) if fill else "")))
 
     def send_maps(self):
         self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})

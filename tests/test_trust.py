@@ -1,4 +1,6 @@
 """What the app promises in About & safety, README and PRIVACY.md."""
+import re
+from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
@@ -70,13 +72,22 @@ def test_report_link_carries_only_what_the_dialog_showed(monkeypatch):
     monkeypatch.setattr(app, "QDesktopServices", SimpleNamespace(openUrl=lambda u: opened.append(u.toString(u.ComponentFormattingOption.FullyEncoded))))
     win = SimpleNamespace(store=False)
     win.report_info = lambda: MainWindow.report_info(win)
-    for name in ("repo", "report", "https://example.com"):
+    for name in ("repo", "report", "https://example.com", "feedback"):
         MainWindow.open_link(win, name)
-    assert len(opened) == 2 and opened[0] == app.REPO
+    assert len(opened) == 3 and opened[0] == app.REPO
     url = urlsplit(opened[1])
     assert url.path.endswith("/issues/new")
     assert parse_qs(url.query) == {"body": [app.tr("report.form") + "\n\n" + win.report_info()]}
     assert VERSION in win.report_info()
+    form = urlsplit(opened[2])
+    assert form.netloc == "docs.google.com" and list(parse_qs(form.query).values()) == [["pp_url"], [win.report_info()]]
+
+
+def test_feedback_and_support_are_always_in_sight_and_in_settings():
+    page = (Path(app.HERE) / "web" / "index.html").read_text(encoding="utf-8")
+    rail, settings = page.split('<div class="extras">')[1].split("</nav>")[0], page.split('<section data-in="settings">')[1].split("</section>")[0]
+    for part in (rail, settings):
+        assert re.search(r'class="[^"]*\bfeedback\b', part) and 'data-link="tip"' in part
 
 
 @pytest.mark.parametrize("saved, shown", [({}, True), ({"helloSeen": "true"}, False), ({"done": "true"}, False)])

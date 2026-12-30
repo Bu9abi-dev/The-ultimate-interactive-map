@@ -263,5 +263,10 @@
     "en": ["Pins beside your route", "On a route, pins that are not part of it stay faint and get clearer as you come near, so you notice them on the way. They are never as solid as the route's own, and you can still click one to claim it."],
     "ar": ["العلامات بجانب مسارك", "أثناء المسار تبقى العلامات التي ليست منه باهتة، وتزداد وضوحًا كلما اقتربت منها لتلاحظها في طريقك. لا تصير أبدًا بوضوح علامات المسار نفسه، ويمكنك النقر على أيٍّ منها لتحديدها كمُجمَّعة."],
     "de": ["Pins neben deiner Route", "Auf einer Route bleiben Pins, die nicht dazugehören, blass und werden deutlicher, je näher du kommst, damit du sie unterwegs bemerkst. Sie sind nie so kräftig wie die der Route, und du kannst sie weiterhin anklicken und abhaken."]
+  },
+  {
+    "en": ["Feedback, and answers to common questions", "The new Feedback button at the bottom left opens a short form for bugs, ideas and questions. For a bug, attach the full log and a screenshot. Settings now has an FAQ too."],
+    "ar": ["ملاحظاتك، وإجابات عن الأسئلة الشائعة", "يفتح زر «ملاحظات» الجديد في أسفل الشريط الجانبي نموذجًا قصيرًا للمشكلات والأفكار والأسئلة. إذا كانت مشكلة، فأرفق السجل الكامل ولقطة شاشة. وفي «الإعدادات» صفحة جديدة للأسئلة الشائعة."],
+    "de": ["Feedback und Antworten auf häufige Fragen", "Der neue Knopf „Feedback“ unten am Rand öffnet ein kurzes Formular für Fehler, Ideen und Fragen. Häng bei einem Fehler das volle Protokoll und einen Screenshot an. In den Einstellungen gibt es jetzt auch häufige Fragen."]
   }
 ]

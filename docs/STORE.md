@@ -29,7 +29,7 @@ days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
    description in each. *App tile icon*, 300 x 300: `installer/store/listing-logo.png`. Screenshots: at least one PNG of
    the app's own window in each listing, 1366 x 768 or larger (Microsoft suggests four); no photos with a player's UID
    or the game's logo in them. Where it asks about purchases, say the app uses a secure third-party purchase API: that's
-   the *Support the app* link to Ko-fi. Policy 10.8.2 allows voluntary tips that way as long as they unlock nothing, so
+   the *Support* button, which opens Ko-fi. Policy 10.8.2 allows voluntary tips that way as long as they unlock nothing, so
    never give anything in return for one.
 6. Submit. Certification takes up to three business days.
 
@@ -144,6 +144,9 @@ The next two are for Microsoft only, in English.
 >
 > "Support the app" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
 > provider handle the payment. It gives nothing in return: no features, no digital goods.
+>
+> "Feedback" opens a Google form in the browser, with the app's version and the Windows version filled in. The app itself
+> sends nothing.
 
 ## How it differs from the installer version
 
