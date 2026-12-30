@@ -243,5 +243,10 @@
     "en": ["A reminder when the map is old", "When your map was downloaded over 30 days ago, Catlas offers Update map, so new chests and regions are not missing. The window also opens where and how large you left it."],
     "ar": ["تذكير عندما تصبح الخريطة قديمة", "إذا مرّ أكثر من 30 يومًا على تنزيل خريطتك، يعرض عليك Catlas «تحديث الخريطة» حتى لا تنقصك صناديق ومناطق جديدة. كما تُفتح النافذة في المكان والحجم اللذين تركتها عليهما."],
     "de": ["Ein Hinweis, wenn die Karte alt ist", "Wurde deine Karte vor über 30 Tagen heruntergeladen, bietet Catlas „Karte aktualisieren“ an, damit keine neuen Truhen und Gebiete fehlen. Außerdem öffnet sich das Fenster dort und so groß, wie du es verlassen hast."]
+  },
+  {
+    "en": ["Auto-collect is more careful", "It no longer claims a chest, oculus or puzzle that you only run past. Walk right up to it, or stand still next to it for two seconds, and it is claimed as before."],
+    "ar": ["الجمع التلقائي صار أدقّ", "لم يعد يحدّد كمُجمَّع صندوقًا أو Oculus أو لغزًا مررت بقربه فقط. اقترب منه تمامًا، أو قف بجانبه ثانيتين دون حركة، فيُحدَّد كما كان."],
+    "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."]
   }
 ]
