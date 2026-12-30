@@ -4,13 +4,15 @@ The APK brings a stand-in for PySide6 (android/app/src/main/python/PySide6) that
 settings, and draws nothing. The page runs in a WebView, the game's picture comes from Android's screen capture, and the
 badge over the game is an Android view. All of that is behind `host`, the Kotlin object Host.
 
-Two ways to see the map while you play. On a phone the page itself floats over the game, as Android's
+Three ways to see the map while you play. On a phone the page itself floats over the game, as Android's
 picture-in-picture. On a device with two screens (an AYN Thor) Catlas sits on the other one, as it does on a PC's second
-monitor. Never imported on the PC."""
+monitor. Or a second phone shows it in its browser (phone.py, as from the PC), and nothing is over the game.
+Never imported on the PC."""
 from __future__ import annotations
 
 import base64
 import json
+import re
 import sys
 import threading
 import time
@@ -40,8 +42,10 @@ EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge"
 HOST = None  # the Kotlin object Host; main() sets both
 WINDOW: "Droid | None" = None
 GIVE_UP = 1800  # seconds without a fix after which tracking stops: the capture shows every app, and costs battery
-# The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys, the map for a phone)
-PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "setPhone", "newPhoneCode", "recordKey", "setHotkey", "resetHotkeys"}
+# The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys)
+PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "recordKey", "setHotkey", "resetHotkeys"}
+# Network interfaces by name. The mobile network's or a VPN's: no second phone is there. The device's own hotspot or tether
+MOBILE, HOTSPOT = re.compile(r"rmnet|ccmni|pdp|clat|tun|ppp|dummy|radio"), re.compile(r"^(ap|swlan|softap|wlan[1-9]|rndis|bt-pan)")
 
 # A phone's minimap is larger than the PC's and further from the corner, more so beside a camera cutout
 tracker.SIZES = range(140, 345, 4)
@@ -58,6 +62,13 @@ def picture(data: bytes) -> np.ndarray | None:
     and PNG only): the map came out empty, and tracking found nothing on it. Android itself reads it."""
     f = HOST.picture(data)
     return None if f is None else np.ascontiguousarray(np.frombuffer(bytes(f.data), np.uint8).reshape(f.h, f.w, 4)[:, :, 2::-1])
+
+
+def lan_ip() -> str:
+    """phone.lan_ip for Android: this device's address on the Wi-Fi it is on, or on its own hotspot. With both up the
+    hotspot's wins: a second phone that could use the Wi-Fi needs no hotspot."""
+    found = [(name, ip) for name, ip in json.loads(HOST.addresses() or "[]") if not MOBILE.search(name)]
+    return min(found, key=lambda net: not HOTSPOT.search(net[0]), default=("", ""))[1]
 
 
 def forget_empty_maps():
@@ -248,6 +259,7 @@ class Droid(MainWindow):
         code = f"{fn}({', '.join(json.dumps(a) for a in args)})"
         if self.mute and fn == "toast":
             return
+        self.phone.send(fn, args)  # the map on a second phone: it is told at once, whether or not our own page can be seen
         if self.shown:
             self.host.js(code)
         elif fn in LATEST:
@@ -306,9 +318,6 @@ class Droid(MainWindow):
     def send_about(self):
         self.js("setAbout", {"version": VERSION, "admin": False, "adminNotice": False, "store": False, "beta": True,
                              "report": self.report_info(), "updates": self.opts["updates"]})
-
-    def send_phone(self):
-        pass  # the map on a second phone: not from here
 
     def send_windows(self):
         self.js("setWindows", ["Genshin Impact"], "Genshin Impact")  # so Start starts: there are no windows to pick from
@@ -529,6 +538,7 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     applog.setup(Path(home) / "catlas" / "logs")
     log.info("start %s lite=%s %s", applog.system_info(), lite, host.device())
     importer.decode = picture
+    phone.lan_ip = lan_ip
     red = picture(base64.b64decode(RED))  # in every log, and the emulator test looks for it: without it there is no map
     log.info("webp: %s %s", getattr(red, "shape", None), None if red is None else red[0, 0].tolist())
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)

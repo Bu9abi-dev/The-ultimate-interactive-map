@@ -2,6 +2,7 @@
 map, and a host that plays the Kotlin side and a phone's screen. tests/test_droid.py runs it and reads what it prints.
 
 Usage: python tests/droid_session.py <empty folder> <full|lite>, with android/app/src/main/python first on PYTHONPATH."""
+import http.client
 import json
 import logging
 import os
@@ -60,6 +61,7 @@ class Host:
         self.screen, self.at, self.layout, self.url, self.screens = False, None, (276, (161, 17)), None, 1
         self.badges, self.blank, self.shade = [], False, 60  # every badge as it was sent; blank: another app is on the screen, this grey
         self.pictures, self.blind = 0, False  # pictures read for the app; blind: a file that is no picture
+        self.nets = []  # this device's networks: [interface, address]
 
     def __getattr__(self, name):
         return lambda *args: self.other.append((name, args))
@@ -80,6 +82,9 @@ class Host:
 
     def clipboard(self):
         return ""
+
+    def addresses(self):
+        return json.dumps(self.nets)
 
     def capturing(self):
         return self.screen
@@ -167,7 +172,7 @@ out["url"], out["page"] = host.url, [s in page for s in ("phone.js", "android.js
 out["qt_left"] = "qwebchannel" in page
 droid.call("ready", "[]")
 droid.call("noSuchSlot", "[]")
-droid.call("setPhone", "[true]")  # the PC's: the map for a phone on the same Wi-Fi. Not from here
+droid.call("installUpdate", "[]")  # the PC's. Not from here
 droid.call("__init__", "[]")
 wait("the map", lambda: host.last("init") and host.last("setMarkers"))
 out["tiles"] = host.last("init")[0]["tileUrl"]
@@ -299,6 +304,52 @@ wait("the screen once more", lambda: host.screen and win().worker)
 out["two_screens"] = [len([1 for n, _ in host.other if n == "otherScreen"]) > moves, [a[0] for n, a in host.other if n == "pip"][-1]]
 droid.call("stop", "[]")
 wait("stop", lambda: not host.screen and not win().worker)
+
+# a second phone as the map: off until asked for. Its link has this device's address on the Wi-Fi, or on its own hotspot
+out["phone_off"] = [bool(win().phone.server), host.last("setPhone")[0]["on"], droid.lan_ip()]
+host.nets = [["rmnet_data0", "10.40.1.7"], ["wlan0", "192.168.1.23"]]
+droid.call("setPhone", "[true]")
+wait("the link", lambda: host.last("setPhone")[0]["on"])
+port, code, link = win().phone.server.server_port, win().phone.code, host.last("setPhone")[0]
+out["phone_link"] = [link["url"] == f"http://192.168.1.23:{port}/{code}/", link["qr"][:18]]
+host.nets.append(["swlan0", "192.168.214.71"])
+out["hotspot"] = droid.lan_ip()
+
+
+def ask(path, body=None):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+    c.request("POST" if body else "GET", path, body)
+    return c.getresponse()
+
+
+# the other phone's browser gets the page in this one's language, and nothing without the link's code
+page = ask(f"/{code}/").read().decode()
+out["phone_page"] = [s in page for s in (f'<base href="/{code}/">', "phone.js", "android.js", "Catlas auf dem anderen Handy")]
+out["phone_code"] = [ask(path).status for path in ("/", "/wrong/", f"/{code}x/events")]
+# while you play, this device's own page can't be seen: the other phone is told where you are all the same
+droid.event("shown", '["gone"]')
+droid.call("startWindow", '["Genshin Impact"]')
+wait("the screen for the phone", lambda: host.screen and win().worker and found())
+stream, got = ask(f"/{code}/events"), {}
+while "setPlayer" not in got:
+    line = stream.readline().decode()
+    if line.startswith("data: ["):
+        got[json.loads(line[6:])[0]] = json.loads(line[6:])[1:]
+tile = got["init"][0]["tileUrl"]  # the map's files come from this server, not from the WebView's addresses
+out["phone_links"] = [fn for fn, args in got.items() if droid.SITE in json.dumps(args)]
+some = next((win().phone.data / tile[5:]).parents[1].rglob("*.jpg")).relative_to(win().phone.data).as_posix()
+out["phone_gets"] = [tile.startswith("data/"), ask(f"/{code}/data/{some}").read()[:3] == b"\xff\xd8\xff", {"init", "setMarkers", "setOpts"} <= set(got),
+                     abs(got["setPlayer"][0] - host.at[0]) < 6, len(win().phone.phones)]
+# what is tapped there is claimed here
+was = "far" in win().db.claimed
+out["phone_claims"] = [was, ask(f"/{code}/call/toggleClaim", '["far"]').status]
+wait("the claim", lambda: ("far" in win().db.claimed) is not was)
+stream.close()
+droid.event("shown", '["full"]')
+droid.call("stop", "[]")
+wait("stop", lambda: not host.screen and not win().worker)
+droid.call("setPhone", "[false]")
+wait("the phone map off", lambda: not host.last("setPhone")[0]["on"])
 
 # tracking switched off: no start, no index
 droid.call("setOption", '["track", "false"]')

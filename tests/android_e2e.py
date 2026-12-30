@@ -1,6 +1,7 @@
 """The debug APK on an Android emulator, with a made-up map and pictures in the place of the game (FakeGameActivity).
 Does the page come up in Android's WebView, does the screen capture reach the tracker, does the page float over the game,
-does the badge show there and claim at a touch, does Catlas move to a second screen and go on following from there.
+does the badge show there and claim at a touch, does Catlas move to a second screen and go on following from there,
+does a second phone get the map from it.
 Lite is installed as a person installs it, so Android's question about notifications comes up and is answered there.
 
 .github/workflows/android.yml runs it after the build and prints the screenshots into the job's log.
@@ -302,6 +303,33 @@ check("the map shows what Catlas reads", wait("the preview", lambda: ev("!docume
       str(ev("JSON.stringify([document.getElementById('seen').hidden, document.getElementById('seen').dataset.s])")))
 shot("8-game-screen")
 shot("9-second-screen", page=True)
+
+# ---------- a second phone as the map: this machine plays that phone, through adb ----------
+call("setPhone", True)
+link = wait("the link", lambda: ev("last.phone && last.phone.on && last.phone.url"), 30) or ""
+check("the map for a second phone is on, with a link to this device", re.fullmatch(r"http://[\d.]+:\d+/\w+/", link), link or str(ev("JSON.stringify(last.phone)")))
+if link:
+    code, there = link.split("/")[3], link.split("/")[2].split(":")[1]
+    adb("forward", f"tcp:{PORT + 100}", f"tcp:{there}")
+    here, told = f"http://127.0.0.1:{PORT + 100}/", set()
+    try:
+        page = urllib.request.urlopen(here + code + "/", timeout=20).read().decode()
+        with urllib.request.urlopen(here + code + "/events", timeout=30) as stream:
+            end = time.time() + 40
+            while time.time() < end and not {"init", "setMarkers", "setPlayer"} <= told:
+                line = stream.readline().decode()
+                told |= {json.loads(line[6:])[0]} if line.startswith("data: [") else set()
+    except OSError as e:
+        page = str(e)
+    check("the other phone's browser gets the page from the app", "phone.js" in page and "android.js" not in page, page[:120])
+    check("and is told the map, the pins and where you are", {"init", "setMarkers", "setPlayer"} <= told, str(sorted(told)))
+    try:
+        urllib.request.urlopen(here + "nocode/", timeout=20)
+        check("without the link's code there is nothing", False)
+    except OSError as e:
+        check("without the link's code there is nothing", getattr(e, "code", 0) == 404, str(e))
+    call("setPhone", False)
+    check("and it is off again", wait("off", lambda: ev("last.phone && !last.phone.on"), 20))
 say("screens:", re.findall(r"mDisplayId=\d+|mCurrentOrientation=\d|DisplayDeviceInfo\{\"[^\"]*\"", shell("dumpsys display"))[:12])
 shell("settings put global overlay_display_devices null; wm user-rotation free")
 time.sleep(3)

@@ -33,7 +33,12 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["badge_done"] == [True] and out["modes"] == ["explore", "gamePhoto"]
     assert out["badge_sent_once"] and out["only_the_shown"]  # a finger on the badge keeps its touch, and claims only what it shows
     assert out["gave_up"] == ["error", "android.gaveUp"]  # another app on the screen for half an hour: reading it ends
-    assert out["after_stop"] == ["Genshin Impact", False] and not out["phone_server"]
+    assert out["after_stop"] == ["Genshin Impact", False]
+    # a second phone as the map: off until asked for, then served on the Wi-Fi's address, or the hotspot's when that is on
+    assert out["phone_off"] == [False, False, ""] and out["phone_link"] == [True, "data:image/svg+xml"] and out["hotspot"] == "192.168.214.71"
+    assert out["phone_page"] == [True, True, False, True] and out["phone_code"] == [404, 404, 404]
+    assert out["phone_gets"] == [True, True, True, True, 1] and out["phone_claims"] == [False, 204]
+    assert out["phone_links"] == [] and not out["phone_server"]  # no address only the WebView knows; and off again
     assert out["floats"] is not lite and out["floats_after"] is lite  # the map over the game: Full's default, Lite's choice
     assert out["rare_previews"] >= 2  # the page sees what the app reads, also while it reads only every 3 seconds
     assert out["one_screen"] is False and out["two_screens"] == [True, False]  # on the other screen nothing needs to float

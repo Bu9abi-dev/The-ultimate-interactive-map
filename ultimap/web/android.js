@@ -9,8 +9,8 @@
     `<span class="what"><b data-i18n="${title}"></b>${sub ? `<small data-i18n="${sub}"></small>` : ""}</span></button>`;
   body.classList.add("android");
 
-  // ---------- what only a PC has: windows, hotkeys, a backup folder, the phone as its second screen ----------
-  for (const e of [...all(".nav-row[data-go=keys], #phoneBtn, #runTour, #backup, #faqKeys, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
+  // ---------- what only a PC has: windows, hotkeys, a backup folder ----------
+  for (const e of [...all(".nav-row[data-go=keys], #runTour, #backup, #faqKeys, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
     $("win").closest("section"), $("autoStart").closest("label"), $("software").closest("section"), $("overlay").closest("label"), $("path").closest("label"),
     ...["panelW", "cardW", "iconSize"].map(id => $(id).closest(".field")), document.querySelector("[data-i18n='about.adminTitle']").closest("section")]) e.classList.add("no-droid");
   const backup = document.querySelector("#setup section[data-title='setup.backup.title']");
@@ -37,17 +37,25 @@
   document.querySelector("#setup section[data-title='setup.options.title']").prepend(make(
     `<div class="card">${flip("android.track", "track")}<p class="hint" data-i18n="android.trackHint"></p></div>`));
 
-  // ---------- setup asks it first: one screen or two. Which of the two the game is on is not ours to offer ----------
+  // ---------- setup asks it first: where the map is while you play. Which of two screens the game is on is not ours to offer ----------
   const pic = d => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const how = make(`<section data-title="android.how.title" hidden><p data-i18n="android.how.text"></p>
     <div class="seg how" role="radiogroup" data-i18n-aria="android.how.title">
+      <label><input type="radio" name="how" value="phone">${pic("M3 4.5h7.5v15H3zM13.5 4.5H21v15h-7.5zM5.5 16.5h2.5M16 16.5h2.5")}<span><span data-i18n="android.how.phone"></span> <small data-i18n="mode.recommended"></small></span></label>
       <label><input type="radio" name="how" value="one">${pic("M3 6h18v12H3zM13 8.5h6v4h-6z")}<span data-i18n="android.how.one"></span></label>
       <label><input type="radio" name="how" value="two">${pic("M5 2.5h14v8.5H5zM7 13h10v8.5H7z")}<span data-i18n="android.twoScreens"></span></label>
     </div>
+    <div class="card" data-how="phone"><p data-i18n="android.how.phoneHelp"></p><button class="ghost" id="howPhone" data-i18n="android.how.phoneGo"></button></div>
     <div class="card" data-how="one"><p data-i18n="android.how.oneHelp"></p>${flip("opt.popout", "popout")}<p class="hint" data-i18n="opt.popoutHint"></p></div>
     <div class="card" data-how="two"><p data-i18n="android.twoScreensHint"></p></div></section>`);
   document.querySelector("#setup section[data-title='setup.welcome.title']").after(how);
-  for (const r of how.querySelectorAll("[name=how]")) r.addEventListener("change", () => CatlasHost.call("setOption", JSON.stringify(["twoScreens", String(r.value === "two")])));
+  // each choice is a few of the settings under More, set together. A second phone: nothing floats, no badge, the map is served
+  const set = (k, v) => CatlasHost.call("setOption", JSON.stringify([k, v]));
+  for (const r of how.querySelectorAll("[name=how]")) r.addEventListener("change", () => {
+    set("twoScreens", String(r.value === "two"));
+    if (r.value === "phone") { set("popout", "false"); set("mode", "safe"); }
+    CatlasHost.call("setPhone", JSON.stringify([r.value === "phone"]));
+  });
 
   // ---------- what Catlas reads, on the map while it tracks: the game's minimap, a picture a second. Tap it for the rest ----------
   const seen = make('<button class="seen" id="seen" hidden data-i18n-aria="preview.label"><img alt=""></button>');
@@ -69,11 +77,15 @@
     window.showPage = name => { show(name); panel.dataset.sub = name; };
     const idle = () => { if (cfg && (last.status || ["idle"])[0] === "idle") $("statusSub").textContent = t(cfg.opts.track ? "status.pickWindow" : "android.trackOff"); };
     window.setStatusSub = () => { sub(); idle(); };
-    window.setOpts = o => {
-      opts(o); body.classList.toggle("no-track", !o.track); idle();
-      for (const r of how.querySelectorAll("[name=how]")) r.checked = (r.value === "two") === o.twoScreens;
-      for (const c of how.querySelectorAll("[data-how]")) c.hidden = (c.dataset.how === "two") !== o.twoScreens;
+    let two = false;
+    const phone = setPhone, picked = () => {  // setup's page shows what the settings say
+      const v = (last.phone || {}).on ? "phone" : two ? "two" : "one";
+      for (const r of how.querySelectorAll("[name=how]")) r.checked = r.value === v;
+      for (const c of how.querySelectorAll("[data-how]")) c.hidden = c.dataset.how !== v;
     };
+    window.setOpts = o => { opts(o); body.classList.toggle("no-track", !o.track); idle(); two = o.twoScreens; picked(); };
+    window.setPhone = p => { phone(p); picked(); };
+    $("howPhone").addEventListener("click", openPhone);
     const status = setStatus, preview = setPreview, stepTo = setupStep;
     window.setStatus = (state, sub) => { status(state, sub); seen.dataset.s = state; if (!tracking) seen.hidden = true; };
     window.setPreview = url => { preview(url); seen.firstChild.src = url; seen.hidden = !tracking; };
