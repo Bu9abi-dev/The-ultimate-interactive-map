@@ -19,7 +19,7 @@
 - **Your home network, only if you turn on the phone map:** the PC then shows this map to devices on your network that have its private code (see *Phone as a second screen*). Off by default, and nothing goes over the internet.
 - **Your data:** claims stay on your PC (`%APPDATA%\UltimateMap`), plus a copy in the backup folder you choose, if you choose one.
 - **Administrator: optional, only for hotkeys.** Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. So hotkeys only reach the app in game when it runs as administrator too. Reading the game's picture doesn't need it (tested on Windows Server 2025 with a window that runs as administrator). So the app asks Windows for it each time it starts. Say No, or switch off *Start as administrator* in *Settings*, and it runs as a normal user: everything else works, and every hotkey also has a button in the app. It asks only on an administrator's account, and the Microsoft Store version never does.
-- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The fix is a Microsoft Store version, which Microsoft signs: [docs/STORE.md](docs/STORE.md). For signing the direct download too, see [Code signing policy](#code-signing-policy).
+- **Why SmartScreen warns:** the app isn't code-signed yet and the publisher is new, so Windows calls it unrecognised. Every release lists SHA256 checksums (also in `SHA256SUMS.txt`). Check your download in PowerShell with `Get-FileHash .\UltimateMap-Setup.exe` and compare. The [Microsoft Store version](https://apps.microsoft.com/detail/9NC3BT4N55H5) is signed by Microsoft and never gets that warning. For signing the direct download too, see [Code signing policy](#code-signing-policy).
 - **Is it allowed?** This is a third-party tool, not made or endorsed by HoYoverse. It doesn't touch the game itself, so the risk is low, but it isn't zero in any mode, *Safest* included: use it at your own risk under HoYoverse's terms.
 
 The app says the same under *About & safety* (*Settings*, then *Help and safety*), and its very first page has the short version. Privacy policy: [PRIVACY.md](PRIVACY.md).
@@ -92,6 +92,10 @@ The app is free, with no ads and nothing locked. If it helped you, you can [leav
 Prototype. Tracking works on real game screenshots (8/8 found). Real map art and pins come from the HoYoLAB interactive map via `tools/import_hoyolab.py` (see *Map data*).
 
 ## Install (Windows)
+
+**From the Microsoft Store:** [Catlas Interactive Map](https://apps.microsoft.com/detail/9NC3BT4N55H5). No SmartScreen warning, and Windows keeps it up to date. Two differences: its hotkeys don't work while the game is in front (every one has a button), and new versions arrive there later, because Microsoft checks each one.
+
+**From GitHub:**
 
 1. Open [Releases](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/latest) and download **UltimateMap-Setup.exe** (or **UltimateMap-portable.zip** if you don't want to install).
 2. Optional but recommended: check it. In PowerShell, `Get-FileHash .\UltimateMap-Setup.exe` must print the SHA256 listed in the release notes.
@@ -216,7 +220,7 @@ Which items each character needs is in `ultimap/web/characters.json`, built from
 
 GitHub Actions (`.github/workflows/build.yml`) builds the exe, the zip and the installer on every push to `main` and publishes them as a Release, with `SHA256SUMS.txt` and the hashes (plus VirusTotal links) in the release notes. A push to `beta` builds Catlas Beta from the same code (`BETA` in `ultimap/version.py`) and replaces the one `catlas-beta` pre-release. Locally: `build_exe.bat` gives `dist\UltimateMap\UltimateMap.exe`. The installer installs per user, without administrator. The exe has no administrator manifest either: it asks for it itself when it starts (`start_as_admin`), so saying No still opens the app.
 
-Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` in every language: a title and a sentence. The first launch after an update shows what was added since the version before. Never remove or reorder items, because the app remembers how many you have seen.
+Something players will notice? Add it to the end of `ultimap/web/whatsnew.json` in every language: a title and a sentence. The first launch after an update shows what was added since the version before. Never remove or reorder items, because the app remembers how many you have seen. `"store": false` keeps an item out of the Microsoft Store version, for example one about hotkeys in the game.
 
 `installer/store/pack.ps1` packs the same build for the Microsoft Store (`UltimateMap-Store.msix`, under *Artifacts* of each `main` run): [docs/STORE.md](docs/STORE.md).
 
