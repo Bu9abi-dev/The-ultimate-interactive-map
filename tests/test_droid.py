@@ -35,6 +35,7 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["gave_up"] == ["error", "android.gaveUp"]  # another app on the screen for half an hour: reading it ends
     assert out["after_stop"] == ["Genshin Impact", False] and not out["phone_server"]
     assert out["floats"] is not lite and out["floats_after"] is lite  # the map over the game: Full's default, Lite's choice
+    assert out["rare_previews"] >= 2  # the page sees what the app reads, also while it reads only every 3 seconds
     assert out["one_screen"] is False and out["two_screens"] == [True, False]  # on the other screen nothing needs to float
     assert max(abs(a - b) for a, b in zip(out["layout"], (236, 30, 300, 300))) < 12
     assert out["caught_up"][:3] == [True, False, True] and out["caught_up"][3] == 1

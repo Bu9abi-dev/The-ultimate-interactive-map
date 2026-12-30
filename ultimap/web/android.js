@@ -33,7 +33,32 @@
   play.firstElementChild.after(float); document.querySelector("section[data-in=over]").before(play);
   document.querySelector("section[data-in=track]").before(make(`<section data-in="track" data-phone="more">${flip("android.track", "track")}<p class="hint" data-i18n="android.trackHint"></p></section>`));
   document.querySelector("#setup section[data-title='setup.options.title']").prepend(make(
-    `<div class="card"><p class="label" data-i18n="android.play"></p>${flip("opt.popout", "popout")}${flip("android.twoScreens", "twoScreens")}<p class="hint" data-i18n="android.twoScreensHint"></p>${flip("android.track", "track")}</div>`));
+    `<div class="card">${flip("android.track", "track")}<p class="hint" data-i18n="android.trackHint"></p></div>`));
+
+  // ---------- setup asks it first: one screen or two. Which of the two the game is on is not ours to offer ----------
+  const pic = d => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const how = make(`<section data-title="android.how.title" hidden><p data-i18n="android.how.text"></p>
+    <div class="seg how" role="radiogroup" data-i18n-aria="android.how.title">
+      <label><input type="radio" name="how" value="one">${pic("M3 6h18v12H3zM13 8.5h6v4h-6z")}<span data-i18n="android.how.one"></span></label>
+      <label><input type="radio" name="how" value="two">${pic("M5 2.5h14v8.5H5zM7 13h10v8.5H7z")}<span data-i18n="android.twoScreens"></span></label>
+    </div>
+    <div class="card" data-how="one"><p data-i18n="android.how.oneHelp"></p>${flip("opt.popout", "popout")}<p class="hint" data-i18n="opt.popoutHint"></p></div>
+    <div class="card" data-how="two"><p data-i18n="android.twoScreensHint"></p></div></section>`);
+  document.querySelector("#setup section[data-title='setup.welcome.title']").after(how);
+  for (const r of how.querySelectorAll("[name=how]")) r.addEventListener("change", () => CatlasHost.call("setOption", JSON.stringify(["twoScreens", String(r.value === "two")])));
+
+  // ---------- what Catlas reads, on the map while it tracks: the game's minimap, a picture a second. Tap it for the rest ----------
+  const seen = make('<button class="seen" id="seen" hidden data-i18n-aria="preview.label"><img alt=""></button>');
+  body.append(seen);
+
+  // ---------- the on-screen keyboard: it takes half the screen, more on a handheld's small one ----------
+  let wide = innerWidth, high = innerHeight;  // the page's height without it
+  addEventListener("resize", () => {
+    if (innerWidth !== wide) [wide, high] = [innerWidth, innerHeight];  // turned, floating, on the other screen
+    high = Math.max(high, innerHeight);
+    const field = (document.activeElement || body).closest(".search, .txt");
+    if (body.classList.toggle("typing", !!field && high - innerHeight > 120)) field.scrollIntoView({ block: "start" });
+  });
 
   // ---------- once the page's script has run: its functions are there to build on. Then the app is told ----------
   app.ready = () => {
@@ -42,7 +67,16 @@
     window.showPage = name => { show(name); panel.dataset.sub = name; };
     const idle = () => { if (cfg && (last.status || ["idle"])[0] === "idle") $("statusSub").textContent = t(cfg.opts.track ? "status.pickWindow" : "android.trackOff"); };
     window.setStatusSub = () => { sub(); idle(); };
-    window.setOpts = o => { opts(o); body.classList.toggle("no-track", !o.track); idle(); };
+    window.setOpts = o => {
+      opts(o); body.classList.toggle("no-track", !o.track); idle();
+      for (const r of how.querySelectorAll("[name=how]")) r.checked = (r.value === "two") === o.twoScreens;
+      for (const c of how.querySelectorAll("[data-how]")) c.hidden = (c.dataset.how === "two") !== o.twoScreens;
+    };
+    const status = setStatus, preview = setPreview, stepTo = setupStep;
+    window.setStatus = (state, sub) => { status(state, sub); seen.dataset.s = state; if (!tracking) seen.hidden = true; };
+    window.setPreview = url => { preview(url); seen.firstChild.src = url; seen.hidden = !tracking; };
+    seen.addEventListener("click", openCap);
+    window.setupStep = i => { stepTo(i); if (document.activeElement.matches(".txt")) $("setupNext").focus(); };  // no keyboard nobody asked for
     CatlasHost.call("ready", "[]");
   };
   // Android made the app a small window over the game, or full again. There it's only the map around you, and it can't
