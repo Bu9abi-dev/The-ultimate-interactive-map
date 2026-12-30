@@ -115,7 +115,7 @@ New things are tried in **Catlas Beta** first. Expect bugs, and now and then a v
 
 Catlas as an Android app, for playing Genshin on the same device. It runs the PC app's own code, and it has been tried on very few devices: expect bugs.
 
-- There is no public download yet. It will come to the [Releases page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases). It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
+- Download it from the [Android beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta), which always has the newest build. It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
 - **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
 - **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
 - **Pins on the game's own minimap** (*Experimental*, or *Custom* with its switches): the nearest things and the route's line are drawn right on Genshin's minimap, with arrows on its rim for what is just off it. Android's screen capture sees what is drawn there, unlike the PC's, so Catlas draws at most six pins and takes them off for a moment whenever it loses you. If it loses you often, use *Medium*.
