@@ -155,9 +155,10 @@ jobs:
           name: Catlas-Android
           path: out/*
       # One release that every build replaces, like the PC's beta: the link never changes. A build signed with the test
-      # key stays a draft, for the owner's own tests: anyone could sign an "update" to it.
-      # For now EVERY build stays a draft, whatever the key: the owner said on 2026-12-30 that nothing goes on the public
-      # Releases page until the app is usable. To publish then: put ${TEST_KEY:+--draft} back in the place of --draft.
+      # key stays a draft, for the owner's own tests: anyone could sign an "update" to it. Signed with the real key it is
+      # public, as the owner asked on 2026-12-30 ("add apks to releases").
+      # Always a pre-release and never the latest one: every Catlas on a PC asks GitHub for releases/latest, and that has
+      # to stay the PC app. For the same reason no file here may be called UltimateMap-Setup.exe.
       - name: Beta release
         if: github.ref == 'refs/heads/beta'
         env:
@@ -165,5 +166,5 @@ jobs:
         run: |
           gh release delete catlas-android-beta --yes > /dev/null 2>&1 || true  # a draft has no tag yet, a published one has
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/catlas-android-beta" > /dev/null 2>&1 || true
-          gh release create catlas-android-beta out/* --draft --prerelease --latest=false --target "$GITHUB_SHA" \
+          gh release create catlas-android-beta out/* ${TEST_KEY:+--draft} --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "Catlas Android Beta $VERSION${TEST_KEY:+ (test build)}" --notes-file body.md
