@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 import sys
 import threading
@@ -50,9 +51,9 @@ MOBILE, HOTSPOT = re.compile(r"rmnet|ccmni|pdp|clat|tun|ppp|dummy|radio"), re.co
 # A phone's minimap is larger than the PC's and further from the corner, more so beside a camera cutout
 tracker.SIZES = range(140, 345, 4)
 tracker.CORNER_1080P = (0, 0, 648, 360)
-# Over the game Catlas draws only the badge. Not icons on the game's minimap: screen capture would read them back as
-# part of it. The floating map ("popout") is no overlay mode here: it's the page itself, made small by Android.
-MODES.update(full=("explore", "gamePhoto"), custom=("explore", "gamePhoto"))
+# Over the game Catlas draws the badge and, in Experimental, pins and the route's line on the game's minimap (MiniMap).
+# The floating map ("popout") is no overlay mode here: it's the page itself, made small by Android.
+MODES.update(custom=("explore", "gamePhoto", "overlay", "path"))
 app.LATEST = app.REPO.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/tags/catlas-android-beta"
 app.LINKS["releases"] = RELEASE
 
@@ -226,8 +227,65 @@ class Badge(QObject):
             HOST.badge(said)
 
 
+class MiniMap(QObject):
+    """app.MinimapOverlay for Android: pins and the route's line on the game's own minimap, in a window no finger
+    touches. This says what to draw, in px of a screen 1080 px high from the window's corner; Mini.kt draws it.
+
+    Unlike the PC's window capture, Android's screen capture sees what is drawn there. On an AYN Thor's minimap the
+    tracker went on finding the player with 8 pins, the line and 3 arrows on it, and got slow with twice as much
+    (own.py and own_worker.py, with the device's pictures in the project files). So: never more than PINS, at the PC's
+    size, and nothing for a moment after a miss, which gives the tracker a clean picture to find you again."""
+    PINS, REST = 6, 1.0
+
+    def __init__(self):
+        super().__init__()
+        self._icons, self.sent, self.rest = {}, "null", 0.0
+
+    def hide(self):
+        if self.sent != "null":
+            self.sent = "null"
+            HOST.minimap("null")
+
+    close = hide
+
+    def miss(self):
+        self.rest = time.monotonic() + self.REST
+        self.hide()
+
+    def update_view(self, items, scale, near_id, game_rect, path=(), hop=False, pct=100, minimap=RECT):
+        seen = WINDOW.worker and WINDOW.worker.source.size
+        if not seen or time.monotonic() < self.rest:
+            return self.hide()
+        x0, y0, side = minimap[:3]
+        u = scale * seen[1] / 1080  # map px in one of ours: the tracker's scale is in px of the captured picture
+        c, r, f = side / 2, side * 0.46, side / 218  # as MinimapOverlay.paintEvent, whose minimap is 218 px wide
+        ico, gap = side * 0.09 * pct / 100, side * 0.07
+        pts = [(c + x / u, c + y / u) for leg in path for x, y in leg]
+        far = lambda p: math.hypot(p[0] - c, p[1] - c)
+        line = pts[next((k for k, q in enumerate(pts) if far(q) > gap), len(pts)):]  # from gap px out: your own arrow stays clear
+        if pts and far(pts[0]) > gap:
+            line.insert(0, tuple(c + (v - c) * gap / far(pts[0]) for v in pts[0]))
+        pins, arrows = [], []
+        for m, dx, dy in items:  # nearest first
+            px, py, stop = dx / u, dy / u, m.get("route")
+            dist, colour = math.hypot(px, py), app.ROUTE_HEX if stop else app.CAT_HEX[app.category(m)]
+            icon = map_dir() / m["icon"] if m.get("icon") else None
+            if dist <= r - ico / 2 and len(pins) < self.PINS:
+                strong = m["id"] == near_id or stop == 1
+                pins.append([c + px, c + py, ico, ico / 2 + (4 if strong else 2) * f, (2.5 if stop == 1 else 2) * f,
+                             "#F2C46D" if m["id"] == near_id else colour, str(icon) if icon and icon.exists() else "", bool(m.get("floorId"))])
+            elif dist > r - ico / 2 and (stop == 1 or not stop and len(arrows) < 3):  # off the minimap: an arrow on its rim
+                arrows.append([c + px / dist * (r - 2 * f), c + py / dist * (r - 2 * f), px / dist, py / dist, colour])
+        said = json.dumps({"at": [x0, y0, side], "r": r, "f": f, "line": line, "stops": [(c + leg[-1][0] / u, c + leg[-1][1] / u) for leg in path],
+                           "pins": pins, "arrows": arrows, "hop": tr("guide.pill") if hop else ""}, separators=(",", ":"))
+        said = re.sub(r"(\.\d)\d+", r"\1", said)  # tenths of a px are plenty
+        if said != self.sent:
+            self.sent = said
+            HOST.minimap(said)
+
+
 class Nothing(QObject):
-    """app.MinimapOverlay and app.PopoutMap: neither is drawn on Android, see MODES above."""
+    """app.PopoutMap: not drawn on Android, where the map over the game is the page itself."""
     SIZE = ()
     closed = Signal()
 
@@ -418,7 +476,8 @@ class Droid(MainWindow):
 
     def no_fix(self):
         """A menu, a loading screen, or another app on the screen: the capture can't tell which. Look less often after
-        a minute, and stop after half an hour."""
+        a minute, and stop after half an hour. Meanwhile nothing of ours is on the game's minimap, where it looks."""
+        self.overlay.miss()
         gone = time.monotonic() - self.seen
         if self.worker and gone > GIVE_UP:
             self.stop()
@@ -543,7 +602,7 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     log.info("webp: %s %s", getattr(red, "shape", None), None if red is None else red[0, 0].tolist())
     sys.excepthook = lambda *exc: log.critical("uncaught exception", exc_info=exc)
     threading.excepthook = lambda a: log.critical("uncaught exception in %s", a.thread, exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
-    app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, Nothing, Nothing, View
+    app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, MiniMap, Nothing, View
     # "the game is in front": it is followed and our page isn't over its screen. After Stop, anything may be there
     app.is_foreground = lambda title: bool(WINDOW.worker) and not WINDOW.covers
     if lite:  # lighter: half as many pictures a second, no full-size map art, and the map doesn't float unless you switch it on

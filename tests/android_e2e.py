@@ -231,6 +231,20 @@ shot("5-over-the-game")
 if not lite:
     check("the floating map follows you", ev("map.hasLayer(player) && follow"), str(ev("JSON.stringify([map.getZoom(), map.getSize()])")))
 
+# ---------- Experimental: the chest as a pin on the game's own minimap, which the screen capture reads too ----------
+call("setOption", "mode", "full")
+drawn = lambda: "Catlas minimap" in shell("dumpsys window windows")
+mini = wait("the pin on the minimap", lambda: logcat("minimap at") and drawn(), 60)
+check("Experimental draws on the game's minimap", mini, str(logcat("minimap")[-2:]))
+if mini:
+    before = fixes()
+    time.sleep(25)  # the app's log counts its fixes every ten seconds
+    check("and the tracker goes on finding you under it", fixes() > before and drawn(), str([line[-60:] for line in logcat("minimap")[-3:]]))
+    say("the drawing was put up", len(logcat("minimap at")), "time(s): once more for every time the tracker missed")
+    shot("5b-on-the-minimap")
+call("setOption", "mode", "nearby")
+check("Medium takes it off the minimap", wait("the minimap free", lambda: not drawn(), 20))
+
 # ---------- the badge over the game: it shows next to the chest and claims at a touch ----------
 badge = wait("the badge", lambda: logcat("badge at"), 60)
 check("the badge shows over the game", badge and "Catlas badge" in shell("dumpsys window windows"), badge[-1][-30:] if badge else "")

@@ -73,7 +73,7 @@ object Badge {
     }
 
     /** A context of the device's first screen, where the game is, also while Catlas itself is on the other one. */
-    private fun screenContext(app: Context): Context {
+    fun screenContext(app: Context): Context {
         val first = app.createDisplayContext(app.service<DisplayManager>().getDisplay(Display.DEFAULT_DISPLAY))
         return if (Build.VERSION.SDK_INT >= 30) first.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null) else first
     }

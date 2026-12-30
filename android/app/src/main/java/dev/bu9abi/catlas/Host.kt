@@ -148,6 +148,8 @@ object Host {
 
     fun badge(json: String) = ui { Badge.show(app, if (json == "null") null else JSONObject(json)) }
 
+    fun minimap(json: String) = ui { Mini.show(app, if (json == "null") null else JSONObject(json)) }
+
     fun pip(on: Boolean) {
         floats = on
         ui { activity?.floats() }

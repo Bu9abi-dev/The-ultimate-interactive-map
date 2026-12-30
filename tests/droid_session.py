@@ -209,6 +209,23 @@ out["badge"] = {k: host.shown[k] for k in ("claim", "skip", "spot")} | {"ids": [
 for _ in range(6):  # more fixes beside it: the badge is not sent again, or a finger on it would lose its touch
     walk(1, lambda: True)
 out["badge_sent_once"] = all(a != b for a, b in zip(host.badges, host.badges[1:]))
+
+# Experimental: the chest is also a pin on the game's own minimap, where the screen capture reads. It is where the chest is,
+# it goes at once when the tracker misses, and it comes back with the next fixes
+mini = lambda: [a[0] != "null" and json.loads(a[0]) for n, a in host.other if n == "minimap"]
+droid.call("setOption", '["mode", "full"]')
+wait("the pin on the minimap", lambda: mini() and mini()[-1] and mini()[-1]["pins"])
+m, (x, y), (x0, y0, side, _) = mini()[-1], player(), win().worker.source.rect
+u, pin = win().scale * (720 if lite else 1080) / 1080, mini()[-1]["pins"][0]
+out["minimap"] = [max(abs(a - b) for a, b in zip(m["at"], (x0, y0, side))) < 0.2, abs(pin[0] - side / 2 - (905 - x) / u) < 8, abs(pin[1] - side / 2 - (705 - y) / u) < 8,
+                  pin[5:], len(m["pins"]), m["line"], m["hop"]]
+host.blank = True
+wait("the minimap free again", lambda: mini()[-1] is False, 10)
+host.blank = False
+wait("the pin back", lambda: mini()[-1] and mini()[-1]["pins"], 20)
+droid.call("setOption", '["mode", "nearby"]')
+wait("no pins in Medium", lambda: mini()[-1] is False, 10)
+wait("the badge back", lambda: (host.shown or {}).get("slots"), 20)
 droid.event("badge", '["claim", "far"]')  # not what the badge shows: a touch claims only that
 droid.event("badge", '["claim", "near"]')
 wait("the claim", lambda: "near" in win().db.claimed)
