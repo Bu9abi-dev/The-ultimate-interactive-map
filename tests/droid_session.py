@@ -58,7 +58,7 @@ class Host:
     def __init__(self):
         self.js_calls, self.other, self.shown, self.files = [], [], None, {}  # shown: the badge over the game
         self.screen, self.at, self.layout, self.url, self.screens = False, None, (276, (161, 17)), None, 1
-        self.badges, self.blank = [], False  # every badge as it was sent; blank: another app is on the screen
+        self.badges, self.blank, self.shade = [], False, 60  # every badge as it was sent; blank: another app is on the screen, this grey
         self.pictures, self.blind = 0, False  # pictures read for the app; blind: a file that is no picture
 
     def __getattr__(self, name):
@@ -101,7 +101,7 @@ class Host:
         mm = fake_minimap(MAP, *self.at, 182 / 218)
         cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
         cv2.polylines(mm, [np.array([(104, 29), (104, 17), (114, 29), (114, 17)])], False, (255, 255, 255), 2, cv2.LINE_AA)
-        img = np.full((360, 648, 3), 60, np.uint8)
+        img = np.full((360, 648, 3), self.shade, np.uint8)
         if not self.blank:
             img[top:top + size, left:left + size] = cv2.resize(mm, (size, size), interpolation=cv2.INTER_AREA)
         if lite:  # it captures at 720 px of height
@@ -260,7 +260,13 @@ host.blank = True
 wait("the game to go", lambda: win().cap["state"] in ("paused", "searching"))
 win().seen -= 100
 wait("the rest", lambda: win().worker.source.rare)
-time.sleep(1)  # it goes on looking, less often: nothing may raise meanwhile (problems)
+# it goes on looking, less often, and shows what it sees each time: nothing may raise meanwhile (problems)
+previews = []
+win().worker.preview.connect(previews.append)
+for host.shade in (120, 180):
+    wait("a picture of what it sees", lambda: len(previews) * 60 + 60 >= host.shade, 8)
+host.shade = 60
+out["rare_previews"] = len(previews)
 win().seen -= droid.GIVE_UP
 wait("giving up", lambda: not win().worker and not host.screen, 15)
 out["gave_up"] = [win().cap["state"], json.loads(win().cap["shown"][1])["k"]]  # the page isn't on the screen: it is told once it is

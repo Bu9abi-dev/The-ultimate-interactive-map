@@ -708,6 +708,7 @@ class TrackWorker(QThread):
         win = {"t": time.perf_counter(), "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
         logged, errors = time.perf_counter(), 0
         seen, state, fix, shown = None, None, None, False  # the last crop that was matched, what came of it, and is the preview up to date
+        previewed = 0.0  # when the page last got one
         while self.running and not self.source.closed:
             t0 = time.perf_counter()
             cmd, self.cmd = self.cmd, None
@@ -734,7 +735,8 @@ class TrackWorker(QThread):
                     still = state == "fix" and same and fix[-1] == self.tracker.floor_seen  # else a new floor still has to prove itself
                     slow = (state == "paused" and self.gate.visible(mm) is False
                             or state == "lost" and t0 - lost_since > 3 and not self.guard.pending)
-                    matched = bool(cmd) or not (still or slow and n % self.EVERY)
+                    # (a source that already reads only now and then, as Android's does without the game in sight, has every picture matched)
+                    matched = bool(cmd) or not (still or slow and n % self.EVERY and not getattr(self.source, "rare", False))
                     if matched:
                         seen = mm
                         state, f = self.step(mm)
@@ -766,8 +768,8 @@ class TrackWorker(QThread):
                         win["paused"] += 1
                         self.paused.emit()
                     n += 1
-                    if n % 10 == 1 and not shown:  # once a second is enough to see what the app sees
-                        shown = True
+                    if not shown and t0 - previewed >= 1:  # once a second is enough to see what the app sees
+                        shown, previewed = True, t0
                         jpg = cv2.imencode(".jpg", mm, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                         self.preview.emit("data:image/jpeg;base64," + base64.b64encode(jpg).decode())
                 errors = 0

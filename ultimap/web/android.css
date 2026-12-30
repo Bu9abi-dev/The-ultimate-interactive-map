@@ -18,7 +18,24 @@
 .android .setup { padding: 12px; }
 .android .setup .dlg { max-height: calc(100dvh - 24px); padding: 18px; }
 .android .dlg-grip { display: none; }
+.android .seg.how { grid-template-columns: 1fr 1fr; }  /* one screen or two: a picture and a name each */
+.android .seg.how label { min-height: 68px; align-content: center; gap: 4px; font-size: 15px; }
+.android .setup .card > p:not(.hint) { margin: 0 0 6px; }
+
+/* what Catlas reads, in the map's corner while it tracks. Its ring says how that goes, as the dot in the top row does */
+.seen { position: absolute; z-index: 999; left: calc(12px + var(--notch, 0px)); bottom: calc(var(--sheet) + 12px); width: 52px; height: 52px; padding: 0; overflow: hidden;
+  border: 3px solid var(--amber); border-radius: 50%; background: var(--fill); }
+[dir=rtl] .seen { left: auto; right: calc(12px + var(--notch, 0px)); }
+.seen[data-s=tracking] { border-color: var(--green); }
+.seen[data-s=paused] { border-color: var(--blue); }
+.seen[hidden] { display: none; }
+.seen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* typing: the keyboard has half the screen, so the sheet takes what is left and shows the field with what it finds */
+.typing .panel { height: 100dvh; border-radius: 0; }
+.typing :is(.status, .ptabs, .seen) { display: none; }
+.typing :is(.search, .txt) { scroll-margin-top: 12px; }
 
 /* floating over the game, as Android's picture-in-picture: only the map around you. It can't be touched there */
-.pip :is(.panel, .near, #pin, .fabs, .toast, .notices, .loader, .setup, .gps, .leaflet-control-container) { display: none !important; }
+.pip :is(.panel, .near, #pin, .fabs, .seen, .toast, .notices, .loader, .setup, .gps, .leaflet-control-container) { display: none !important; }
 .pip #map { inset: 0 !important; }
