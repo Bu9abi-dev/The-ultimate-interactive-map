@@ -191,7 +191,7 @@ def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_telepor
     (tmp_path / "m.json").write_text("[]")
     ways = [{"x": 0, "y": 0}, {"x": 5000, "y": 0}]
     stops = region_route([{"id": f"stop-{x}", "x": x, "y": 0} for x in (50, 100, 150, 5050, 5100)], ways, best_first=True)
-    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}), opts={"radius": 40}, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")), js=lambda *a: calls.append(a))
+    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}, far=lambda m: walk_to), opts={"radius": 40}, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")), js=lambda *a: calls.append(a))
     w.route_items = {90: {"id": 90, "group": "Materials", "count": 5}}
     w.route = {"id": 90, "name": "Crystal Core", "stops": stops, "next": 0, "farm": True}
     w.send_farmed = lambda: None
@@ -240,10 +240,10 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     pins = [{"id": i, "type": t, "cat": c, "x": x, "y": 0} for i, t, c, x in (
         ("ice", "Prime Ice Construct", "puzzles", 1), ("o1", "Cryoculus", "oculi", 20), ("chest", "Common Chest", "chests", 25), ("o2", "Cryoculus", "oculi", 300))]
     (tmp_path / "m.json").write_text(json.dumps(pins))
-    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=1, heading=None, route=None,
+    w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=1, heading=None, route=None, line=[],
                   opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "spot": "", "iconSize": 100, "autoCollect": True, "mode": "full"},
                   setup_open=False, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")))
-    w.routes.doors, w.shows, w.spots_around = {}, lambda key: True, lambda: [{"id": "farm-0", "type": "Hilichurl", "x": 5, "y": 5}]
+    w.routes.doors, w.routes.far, w.shows, w.spots_around = {}, lambda m: walk_to, lambda key: True, lambda: [{"id": "farm-0", "type": "Hilichurl", "x": 5, "y": 5}]
     for name in ("only", "offered", "here", "to_get", "route_pin", "advance_route", "update_nearby"):
         setattr(w, name, getattr(W, name).__get__(w))
 

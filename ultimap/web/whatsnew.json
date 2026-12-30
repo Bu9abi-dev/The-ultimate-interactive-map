@@ -248,5 +248,10 @@
     "en": ["Auto-collect is more careful", "It no longer claims a chest, oculus or puzzle that you only run past. Walk right up to it, or stand still next to it for two seconds, and it is claimed as before."],
     "ar": ["الجمع التلقائي صار أدقّ", "لم يعد يحدّد كمُجمَّع صندوقًا أو Oculus أو لغزًا مررت بقربه فقط. اقترب منه تمامًا، أو قف بجانبه ثانيتين دون حركة، فيُحدَّد كما كان."],
     "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."]
+  },
+  {
+    "en": ["Softer routes that know the ground", "Route lines are now smooth curves that bend around water and cliffs, follow roads and stay in a cave's halls. Routes also teleport instead of sending you on a long swim when that's quicker."],
+    "ar": ["مسارات أنعم تعرف الأرض", "أصبحت خطوط المسارات منحنيات ناعمة تلتف حول الماء والمنحدرات، وتتبع الطرق وتبقى داخل ممرات الكهوف. كما تنقلك المسارات إلى نقطة انتقال بدل السباحة الطويلة عندما يكون ذلك أسرع."],
+    "de": ["Weichere Routen, die das Gelände kennen", "Routenlinien sind jetzt weiche Kurven, die Wasser und Klippen ausweichen, Straßen folgen und in den Gängen der Höhlen bleiben. Und Routen teleportieren dich, statt dich weit schwimmen zu lassen, wenn das schneller ist."]
   }
 ]
