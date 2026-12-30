@@ -43,15 +43,24 @@ def wanted(marker: dict, cats=None, rarity=(), diff=(), ids=None) -> bool:
     return not diff or str(marker.get("diff", 0)) in diff
 
 
+TOGETHER = 10  # map px: two pins this close are one spot (their icons overlap at any zoom), and you say which
+
+
+def together(a: dict, b: dict) -> bool:
+    return np.hypot(a["x"] - b["x"], a["y"] - b["y"]) <= TOGETHER
+
+
 def claimable(shown: list[str], near: list[tuple[dict, float]], radius: float,
               first: str | None = None) -> list[dict]:
-    """The one or two markers next to you, in the order of their claim keys. near: (marker, distance) pairs.
+    """The marker next to you, and a second one only if the two are in one spot (anything further off is plainly not
+    what you're at: asking about it was a question at 9 pins in 10), in the order of their claim keys. near: (marker, distance) pairs.
 
     Tracking jitters by a few px, so one already shown (ids) counts as 20% closer and keeps its key: two overlapping
     ones mustn't trade places just as you press. first: a guided route's stop (id), if you're at it, always gets the
     first key, as the directions say."""
     d = sorted((-1 if m["id"] == first else d * (0.8 if m["id"] in shown else 1), i) for i, (m, d) in enumerate(near))
-    out = [near[i][0] for dist, i in d if dist <= radius][:2]
+    out = [near[i][0] for dist, i in d if dist <= radius]
+    out = out[:1] + [m for m in out[1:] if together(out[0], m)][:1]
     ids = [m["id"] for m in out]
     return out[::-1] if len(out) == 2 and ids[0] != first and (ids[1] in shown[:1] or ids[0] in shown[1:]) else out
 

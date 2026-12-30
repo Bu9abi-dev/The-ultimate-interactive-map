@@ -630,7 +630,6 @@
   .gps li .way i { background: var(--teal); color: var(--on-teal); }
   .gps li .past { opacity: .5; }
   .gps li [aria-current] { background: var(--teal-row); }
-  body.guiding .leaflet-pins-pane { opacity: .4; }  /* the rest of the pins step back */
   body.guiding .rstop.way.next { transform: scale(2); background: #07080C; box-shadow: 0 0 0 5px rgba(45,212,191,.45); }
   body.guiding .toast { top: auto; bottom: 76px; }  /* the directions have its place */
   #guideArea { height: 44px; margin-bottom: 8px; }
@@ -1540,7 +1539,7 @@ function setArt(hd) {
 // All drawn on one canvas: as page elements, thousands of them made dragging and zooming stutter.
 const Pins = L.Renderer.extend({
   options: { pane: "pins", padding: .3 },
-  list: [], hits: [], imgs: new Map(), sprites: new Map(),
+  list: [], hits: [], imgs: new Map(), sprites: new Map(), from: { x: 0, y: 0 },  // from: where you were when it was last drawn
   _initContainer() { this._container = document.createElement("canvas"); this._ctx = this._container.getContext("2d"); },
   _destroyContainer() { this._container.remove(); },
   _updatePaths() {},
@@ -1557,7 +1556,7 @@ const Pins = L.Renderer.extend({
   redraw() { if (!this._frame) this._frame = requestAnimationFrame(() => { this._frame = 0; this._update(); }); },
   retry() { for (const [k, v] of this.imgs) if (!v) this.imgs.delete(k); this.redraw(); },  // icons may have been downloaded since
   _draw() {
-    this.hits = [];
+    this.hits = []; this.from = { x: cam.x, y: cam.y };
     const z = map.getZoom(), icons = z >= iconZoom(), far = z < dotZoom();
     if (far && !spots.length) return;
     const g = this._ctx, r = this._dpr, s = 2 ** (z - maxZoom), o = map.getPixelOrigin().add(this._bounds.min), { x: w, y: h } = this._bounds.getSize();
@@ -1566,7 +1565,7 @@ const Pins = L.Renderer.extend({
     const put = (m, x, y) => {
       const done = claimed.has(m.id), skip = !done && skipped.has(m.id), near = nearIds.has(m.id), pic = icons || m.item && few;
       const sp = pic ? this._icon(m, m.item ? size * 1.3 : size, done, near, skip) : this._dot(m);
-      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1);
+      g.globalAlpha = (done ? (icons ? .35 : .2) : skip ? .5 : pic ? 1 : .9) * (deep && m.floorId !== deep ? .3 : 1) * aside(m);
       g.drawImage(sp, Math.round(x * r - sp.width / 2), Math.round(y * r - sp.height / 2));
       if (icons && m.floorId) { const u = this._floorTag(m.floorShort || ""), k = Math.max(.7, size / 30); g.drawImage(u, (x + size / 2 + 9 * k) * r - u.width * k, (y + size / 2 + 6 * k) * r - u.height * k, u.width * k, u.height * k); }
       if (pic) this.hits.push([x + this._bounds.min.x, y + this._bounds.min.y, size / 2 + 1, m]);
@@ -1999,6 +1998,7 @@ function glide(now) {
     }
   }
   if (!cam.line || cam.line.distanceTo(at) > 8) { cam.line = at; drawRoute(); drawRouteLine(); }  // they end under your dot, so a few px late doesn't show
+  if (onRoute() && Math.hypot(cam.x - pins.from.x, cam.y - pins.from.y) > 8) pins.redraw();  // what's beside the route comes up as you near it
   if (!still) next(0);
 }
 // The buttons and pages float over the left of the map (the right in right-to-left languages), so "centre" means
@@ -2012,6 +2012,12 @@ function setFollow(on) { follow = on; $("follow").hidden = on || !tracking; }
 function recenter() { setFollow(true); if (map.hasLayer(player)) centerOn(player.getLatLng(), Math.max(map.getZoom(), iconZoom())); }
 
 const onRoute = () => !!routeData && routeData.next < routeData.stops.length;  // it says where to go, and only its stops are offered
+// On a route, what isn't part of it steps back: faint, clearer as you come near (you may want it on the way), never as solid as the route's own
+function aside(m) {
+  if (!onRoute() || routeData.ids.has(m.id) || routeData.farm && m.item === routeData.id) return 1;
+  const d = map.hasLayer(player) ? Math.hypot(m.x - cam.x, m.y - cam.y) : Infinity;
+  return .4 + .35 * Math.min(1, Math.max(0, (160 - d) / 120));  // map px: .75 from 40 (about 10 s of running), .4 beyond 160
+}
 // The line to where you're going, points per leg (terrain.py: it bends round water and cliffs). It comes a moment after a
 // change; until then, and where there's none, a plain one is drawn
 let line = [];
@@ -2212,6 +2218,8 @@ const over = s => s.done || gone(s.id);  // done: farming, been there
 let guideFollow = false;  // the map left you to show a waypoint: follow you again once you've teleported
 function setRoute(r, fit) {
   routeData = r;
+  if (r) r.ids = new Set(r.stops.map(s => s.id));
+  if (pins) pins.redraw();
   if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
   if (r && document.querySelector("#guideGo[aria-busy], #routeGo[aria-busy]")) showPage("near");  // it began: back to the map, that's where the directions are
   routeBusy();
@@ -2267,6 +2275,7 @@ function setRouteNext(i, got = []) {  // got: farming, the stops you just reache
     } else if (guideFollow) { guideFollow = false; recenter(); }
   }
   updateGuide(); fillSteps(); drawFloors();
+  if (!s) pins.redraw();  // finished: the rest of the map is solid again
 }
 function setRouteDoor(d) { if (routeData) { routeData.door = d; drawDoor(); drawRouteLine(); updateGuide(); } }
 function doorName(d) {  // what's really there: a mouth of the cave, or a passage from inside another one
