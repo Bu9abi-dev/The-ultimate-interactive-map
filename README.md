@@ -108,14 +108,14 @@ New things are tried in **Catlas Beta** first. Expect bugs, and now and then a v
 
 - Download **Catlas-Beta-Setup.exe** from the [beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-beta), which always has the newest one.
 - It's an app of its own with a violet cat. Catlas stays installed and keeps working, and never offers you a beta as an update.
-- It starts with a copy of your Catlas settings, claims and map, and never changes the ones in Catlas. What you claim in the beta isn't added there either.
+- It starts with a copy of your Catlas settings, claims and map, and never changes the ones in Catlas. What you claim in the beta isn't added there either; to bring it over, press *Save a copy* in the beta and *From a Catlas file* in Catlas (both under *My progress*).
 - Its data is in `%APPDATA%\CatlasBeta` and `%LOCALAPPDATA%\CatlasBeta`.
 
 ## Catlas for Android (beta)
 
 Catlas as an Android app, for playing Genshin on the same device. It runs the PC app's own code, and it has been tried on very few devices: expect bugs.
 
-- Download it from the [Android beta page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta), which always has the newest build. It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
+- There is no public download yet. It will come to the [Releases page](https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases). It needs a 64-bit ARM device with Android 8 or newer, as the game itself does.
 - **Catlas-Android-Beta.apk** is the full app. **Catlas-Android-Lite-Beta.apk** is for weaker devices: it looks for you half as often and on a smaller picture, and leaves out the full-size map art. In both, a switch turns tracking off, which leaves the map and your checklist. Both can be installed side by side.
 - **On a phone** the map floats over the game as a small window (Android's picture-in-picture) once you press *Start* and switch to the game. What's next to you shows as a badge over the game, with *Claim* and *Skip* on it.
 - **On a device with two screens** (an AYN Thor, for one) Catlas sits on the second screen and follows you there. The game has to be on the device's main screen, the only one Android lets an app read. After you touch the map, tap the game's screen once so your controls go back to it.
