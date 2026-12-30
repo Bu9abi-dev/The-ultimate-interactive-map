@@ -1224,9 +1224,10 @@ def _anchor(spot: str) -> tuple[str, int, int]:
     return BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
 
 
-CAT_COLORS = {"chests": QColor("#F2C46D"), "oculi": QColor("#4FD1C5"), "puzzles": QColor("#F472B6"), "other": QColor("#A78BFA"),
-              "farm": QColor("#A3E635"), "foe": QColor("#F87171")}  # items: to gather, to fight
-ROUTE_COLOR = QColor("#2DD4BF")  # farming route stops (teal), apart from the gold nearest-target line
+CAT_HEX = {"chests": "#F2C46D", "oculi": "#4FD1C5", "puzzles": "#F472B6", "other": "#A78BFA",
+           "farm": "#A3E635", "foe": "#F87171"}  # items: to gather, to fight
+ROUTE_HEX = "#2DD4BF"  # farming route stops (teal), apart from the gold nearest-target line
+CAT_COLORS, ROUTE_COLOR = {k: QColor(v) for k, v in CAT_HEX.items()}, QColor(ROUTE_HEX)
 
 
 def icon_pixmap(cache: dict, path: str | None, size: int) -> QPixmap:

@@ -43,8 +43,8 @@ def shell(cmd: str) -> str:
     return adb("shell", cmd)
 
 
-def say(*what):
-    print(*what, flush=True)
+def say(*what, **how):
+    print(*what, flush=True, **how)
 
 
 def check(name: str, ok, detail=""):
@@ -154,7 +154,7 @@ game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
 size, left, top = round(276 * s), round(161 * s), round(17 * s)  # a phone's minimap, see droid.RECT
-for i in range(90):  # east up to the chest, 3 map px a picture, and half a minute beside it; then from the start again
+for i in range(200):  # east up to the chest, 3 map px a picture, and 80 s beside it, for all that is tried there; then from the start again
     at = (800 + 3 * min(i, 35), 700)
     mm = fake_minimap(MAP, *at, 182 / 218)
     cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
@@ -215,7 +215,7 @@ if lite:
 if not logcat("screen capture:"):  # this Android asks all the same
     say("Android's question about the screen:", tap_text("Start now", "Start", "Share screen", "Share entire screen", "Start recording"))
 capture = wait("the capture", lambda: logcat("screen capture:"), 30)
-check("Android's screen capture starts", capture, capture[-1][-40:] if capture else "")
+check("Android's screen capture starts", capture, capture[-1][-40:] if capture else "\n".join(ended() + [line[-200:] for line in adb("logcat", "-d", "-s", "Catlas:V", "AndroidRuntime:E", "python.stderr:V").splitlines()[-25:]]))
 check("its service is running, with a notification", "TrackService" in shell(f"dumpsys activity services {PKG}"))
 shell("input keyevent KEYCODE_HOME")
 time.sleep(3)
@@ -230,6 +230,20 @@ time.sleep(4)
 shot("5-over-the-game")
 if not lite:
     check("the floating map follows you", ev("map.hasLayer(player) && follow"), str(ev("JSON.stringify([map.getZoom(), map.getSize()])")))
+
+# ---------- Experimental: the chest as a pin on the game's own minimap, which the screen capture reads too ----------
+call("setOption", "mode", "full")
+drawn = lambda: "Catlas minimap" in shell("dumpsys window windows")
+mini = wait("the pin on the minimap", lambda: logcat("minimap at") and drawn(), 60)
+check("Experimental draws on the game's minimap", mini, str(logcat("minimap")[-2:]))
+if mini:
+    before = fixes()
+    time.sleep(25)  # the app's log counts its fixes every ten seconds
+    check("and the tracker goes on finding you under it", fixes() > before and drawn(), str([line[-60:] for line in logcat("minimap")[-3:]]))
+    say("the drawing was put up", len(logcat("minimap at")), "time(s): once more for every time the tracker missed")
+    shot("5b-on-the-minimap")
+call("setOption", "mode", "nearby")
+check("Medium takes it off the minimap", wait("the minimap free", lambda: not drawn(), 20))
 
 # ---------- the badge over the game: it shows next to the chest and claims at a touch ----------
 badge = wait("the badge", lambda: logcat("badge at"), 60)

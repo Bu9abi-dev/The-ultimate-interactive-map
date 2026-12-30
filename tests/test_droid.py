@@ -30,7 +30,10 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["found"] and out["size"] == ([1600, 720] if lite else [2400, 1080])
     assert out["asked_overlay"] is True and "setPlayer" in out["held"]
     assert out["badge"] == {"claim": "Abhaken", "skip": "Überspringen", "spot": ["center", 960, 70], "ids": ["near"]}  # German: the phone's language
-    assert out["badge_done"] == [True] and out["modes"] == ["explore", "gamePhoto"]
+    assert out["badge_done"] == [True] and out["modes"] == ["explore", "gamePhoto", "overlay", "path"]
+    # Experimental: the chest as a pin on the game's minimap, in its place and gold as the one to claim (this map has no icon files);
+    # no route, so no line. It left when the tracker missed and came back, or the session would have stopped there
+    assert out["minimap"] == [True, True, True, ["#F2C46D", "", False], 1, [], ""]
     assert out["badge_sent_once"] and out["only_the_shown"]  # a finger on the badge keeps its touch, and claims only what it shows
     assert out["gave_up"] == ["error", "android.gaveUp"]  # another app on the screen for half an hour: reading it ends
     assert out["after_stop"] == ["Genshin Impact", False]
