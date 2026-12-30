@@ -253,5 +253,10 @@
     "en": ["Softer routes that know the ground", "Route lines are now smooth curves that bend around water and cliffs, follow roads and stay in a cave's halls. Routes also teleport instead of sending you on a long swim when that's quicker."],
     "ar": ["مسارات أنعم تعرف الأرض", "أصبحت خطوط المسارات منحنيات ناعمة تلتف حول الماء والمنحدرات، وتتبع الطرق وتبقى داخل ممرات الكهوف. كما تنقلك المسارات إلى نقطة انتقال بدل السباحة الطويلة عندما يكون ذلك أسرع."],
     "de": ["Weichere Routen, die das Gelände kennen", "Routenlinien sind jetzt weiche Kurven, die Wasser und Klippen ausweichen, Straßen folgen und in den Gängen der Höhlen bleiben. Und Routen teleportieren dich, statt dich weit schwimmen zu lassen, wenn das schneller ist."]
+  },
+  {
+    "en": ["Feedback, and answers to common questions", "The new Feedback button at the bottom left opens a short form for bugs, ideas and questions. For a bug, attach the full log and a screenshot. Settings now has an FAQ too."],
+    "ar": ["ملاحظاتك، وإجابات عن الأسئلة الشائعة", "يفتح زر «ملاحظات» الجديد في أسفل الشريط الجانبي نموذجًا قصيرًا للمشكلات والأفكار والأسئلة. إذا كانت مشكلة، فأرفق السجل الكامل ولقطة شاشة. وفي «الإعدادات» صفحة جديدة للأسئلة الشائعة."],
+    "de": ["Feedback und Antworten auf häufige Fragen", "Der neue Knopf „Feedback“ unten am Rand öffnet ein kurzes Formular für Fehler, Ideen und Fragen. Häng bei einem Fehler das volle Protokoll und einen Screenshot an. In den Einstellungen gibt es jetzt auch häufige Fragen."]
   }
 ]
