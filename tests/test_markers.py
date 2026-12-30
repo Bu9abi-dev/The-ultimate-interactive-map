@@ -59,23 +59,29 @@ def test_a_damaged_claims_file_goes_back_one_change(tmp_path):
     assert MarkerDB(str(mk), str(local)).claimed == {"a"}
 
 
-def test_auto_collect_needs_two_fixes_then_leave_or_dwell():
+def test_auto_collect_needs_you_right_at_it_or_standing_still():
     from ultimap.markers import AutoCollect
 
-    a, b, ug = {"id": "a", "type": "Chest"}, {"id": "b", "type": "Chest"}, {"id": "u", "type": "Chest", "floorId": 3}
-    ac = AutoCollect(hits=2, dwell=2.0)
-    assert ac.update([(a, 5)], 20, 0.0) == []        # one fix in range: not yet
-    assert ac.update([(a, 50)], 20, 0.1) == []       # a single jittery fix never claims
-    assert ac.update([(a, 5)], 20, 0.2) == []
-    assert ac.update([(a, 6)], 20, 0.3) == []        # two in a row, still standing there
-    assert ac.update([(a, 40)], 20, 0.4) == [a]      # ...then walked away: claimed
-    assert ac.update([], 20, 0.5) == []              # only once
-    assert ac.update([(b, 3)], 20, 1.0) == []
-    assert ac.update([(b, 3)], 20, 2.0) == []
-    assert ac.update([(b, 3)], 20, 3.1) == [b]       # stood there 2 s: claimed without leaving
-    assert ac.update([(ug, 1)], 20, 9.0) == [] and ac.update([(ug, 1)], 20, 9.5) == []
-    ac.reset()                                       # changed floors: that's not walking away from it
-    assert ac.update([], 20, 9.6) == []
+    a, b, c, ug = {"id": "a", "type": "Chest"}, {"id": "b", "type": "Chest"}, {"id": "c", "type": "Chest"}, {"id": "u", "type": "Chest", "floorId": 3}
+    ac = AutoCollect(hits=2, dwell=2.0, close=5, still=2)
+    assert ac.update([(a, 4)], 20, 0.0, (4, 0)) == []        # one fix right at it: not yet
+    assert ac.update([(a, 50)], 20, 0.1, (50, 0)) == []      # a single jittery fix never claims
+    assert ac.update([(a, 4)], 20, 0.2, (4, 0)) == []
+    assert ac.update([(a, 3)], 20, 0.3, (3, 0)) == []        # two in a row, still there
+    assert ac.update([(a, 40)], 20, 0.4, (40, 0)) == [a]     # ...then walked away: claimed
+    assert ac.update([], 20, 0.5, (41, 0)) == []             # only once
+    for k in range(13):                                      # past b at 4 px a second, never closer than 8 px
+        x = -18 + 3 * k
+        assert ac.update([(b, (x * x + 64) ** .5)], 20, 1 + .75 * k, (x, 8)) == []
+    assert ac.update([(b, 40)], 20, 11.0, (40, 8)) == []     # 9 s within reach, but only passing: still yours to get
+    assert ac.update([(c, 12)], 20, 20.0, (0, 0)) == []
+    assert ac.update([(c, 12.5)], 20, 21.0, (.4, .3)) == []  # the position wobbles while you stand
+    assert ac.update([(c, 12)], 20, 22.1, (0, 0)) == [c]     # stood near it 2 s: claimed without coming closer
+    assert ac.update([(ug, 1)], 20, 30.0, (0, 0)) == [] and ac.update([(ug, 1)], 20, 30.5, (0, 0)) == []
+    ac.reset()                                               # changed floors: that's not walking away from it
+    assert ac.update([], 20, 30.6, (0, 0)) == []
+    assert ac.update([(ug, 1)], 20, 31.0, (0, 0)) == [] and ac.update([(ug, 1)], 20, 32.5, (0, 0)) == []  # nor is the time before it standing
+    assert ac.update([(ug, 1)], 20, 33.0, (0, 0)) == [ug]
 
 
 def test_underground_only_what_is_down_there_is_nearby(tmp_path):
@@ -92,16 +98,17 @@ def test_auto_collect_leaves_overlapping_ones_to_you():
     a, b, ug = {"id": "a"}, {"id": "b"}, {"id": "u", "floorId": 3}
     for other in (b, ug):
         ac = AutoCollect(hits=2, dwell=2.0)
-        got = [ac.update([(a, 5), (other, 30)], 20, t) for t in range(5)]  # the prompt shows both: stand there as long as you like
-        got += [ac.update([(a, 5)], 20, 5.0), ac.update([], 20, 6.0)]  # ...and walk away
+        here, away = (0, 0), (40, 0)
+        got = [ac.update([(a, 5), (other, 30)], 20, t, here) for t in range(5)]  # the prompt shows both: stand there as long as you like
+        got += [ac.update([(a, 5)], 20, 5.0, here), ac.update([], 20, 6.0, away)]  # ...and walk away
         assert got == [[]] * 7
-        ac.update([(a, 5)], 20, 10.0)
-        assert ac.update([(a, 5)], 20, 12.5) == [a]  # back at it, alone this time
+        ac.update([(a, 5)], 20, 10.0, here)
+        assert ac.update([(a, 5)], 20, 12.5, here) == [a]  # back at it, alone this time
         ac.spared.add("a")  # ...but you undo that: not again while you stand there, even after a menu
         ac.reset()
-        assert [ac.update([(a, 5)], 20, 13.0 + t) for t in range(5)] == [[]] * 5 and ac.update([], 20, 19.0) == []
-        ac.update([(a, 5)], 20, 20.0)
-        assert ac.update([(a, 5)], 20, 22.5) == [a]
+        assert [ac.update([(a, 5)], 20, 13.0 + t, here) for t in range(5)] == [[]] * 5 and ac.update([], 20, 19.0, away) == []
+        ac.update([(a, 5)], 20, 20.0, here)
+        assert ac.update([(a, 5)], 20, 22.5, here) == [a]
 
 
 def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
@@ -125,6 +132,9 @@ def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
         return w.db.claimed
 
     w = start()
+    for x in (-18, -9, 0, 9, 18, 100):  # past it, 8 px off: only seen, not taken
+        W.on_fix(w, x, 8, 1, 9, False, None)
+    assert w.db.claimed == set()
     assert visit(w, 0) == {"a"}
     W.undo_claim(w)
     assert visit(w, 0, 0) == set() and w.db.left(w.db.markers[0])  # still to get, however often you pass by

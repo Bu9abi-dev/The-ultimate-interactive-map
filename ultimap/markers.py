@@ -222,33 +222,39 @@ class AutoCollect:
     """Decides when you've picked something up, for the optional auto-collect mode.
 
     Conservative on purpose: a marker counts only after `hits` fixes in a row within range (one jittery
-    fix never claims), and then only once you walk away again or have stood there `dwell` seconds.
+    fix never claims), and then only once you have stood still there `dwell` seconds, or came right up to it
+    (`hits` fixes within `close`) and walk away again. Only passing it claims nothing.
     One with another next to it is never auto-claimed: you pick which with a key, and both stay unclaimed if you don't."""
 
-    def __init__(self, hits: int = 2, dwell: float = 2.0):
-        self.hits, self.dwell = hits, dwell
-        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, time of the first, had company]
+    def __init__(self, hits: int = 2, dwell: float = 2.0, close: float = 5, still: float = 2):
+        # close, still: map px. In a recording of the game, running is 3 to 8 px a second and standing wobbles under 1
+        self.hits, self.dwell, self.close, self.still = hits, dwell, close, still
+        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, those of them right at it, had company, time of the first]
+        self.stood = None  # (where, since when) you've been standing: moving more than `still` starts it again
         self.spared: set[str] = set()  # a whole region's or import's claims you undid: left alone until you walk away. For single ones see MarkerDB.undone
 
     def reset(self):
         self.seen.clear()
 
-    def update(self, near: list[tuple[dict, float]], radius: float, now: float) -> list[dict]:
+    def update(self, near: list[tuple[dict, float]], radius: float, now: float, pos: tuple[float, float]) -> list[dict]:
         """near: unclaimed (marker, distance) pairs around this fix, on the floor you're on, as far out as the claim prompt looks. radius: how
-        close counts as standing at it. Returns the markers to claim now."""
-        inside = {m["id"]: m for m, d in near if d <= radius}
+        close counts as standing at it. pos: where you are. Returns the markers to claim now."""
+        if not self.stood or np.hypot(pos[0] - self.stood[0][0], pos[1] - self.stood[0][1]) > self.still:
+            self.stood = pos, now
+        inside = {m["id"]: (m, d) for m, d in near if d <= radius}
         self.spared &= inside.keys()
         out = []
-        for mid, (m, n, _, crowd) in list(self.seen.items()):
-            if mid not in inside:  # walked away (or it got claimed): counts if you were there long enough
+        for mid, (m, _, at, crowd, _) in list(self.seen.items()):
+            if mid not in inside:  # walked away (or it got claimed): counts if you were right at it
                 del self.seen[mid]
-                if n >= self.hits and not crowd:
+                if at >= self.hits and not crowd:
                     out.append(m)
-        for mid, m in inside.items():
-            s = self.seen.setdefault(mid, [m, 0, now, False])
+        for mid, (m, d) in inside.items():
+            s = self.seen.setdefault(mid, [m, 0, 0, False, now])
             s[1] += 1
+            s[2] += d <= self.close
             s[3] |= len(near) > 1 or mid in self.spared
-            if not s[3] and s[1] >= self.hits and now - s[2] >= self.dwell:  # stood at it: you're opening it
+            if not s[3] and s[1] >= self.hits and now - max(s[4], self.stood[1]) >= self.dwell:  # stood at it: you're opening it
                 del self.seen[mid]
                 out.append(m)
         return out

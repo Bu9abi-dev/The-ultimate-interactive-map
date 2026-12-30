@@ -2458,7 +2458,7 @@ class MainWindow(QMainWindow):
                     if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
             mine = [n for n in near if wanted(n[0], **offer)]  # on a route: only its stops...
             near = mine if mine[:1] == near[:1] else []  # ...and not while you stand at something else
-            got = [m for m in self.auto.update(near, r, time.monotonic()) if self.db.left(m) and m["id"] not in self.db.undone]
+            got = [m for m in self.auto.update(near, r, time.monotonic(), (x, y)) if self.db.left(m) and m["id"] not in self.db.undone]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
