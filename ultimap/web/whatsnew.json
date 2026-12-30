@@ -248,5 +248,15 @@
     "en": ["Auto-collect is more careful", "It no longer claims a chest, oculus or puzzle that you only run past. Walk right up to it, or stand still next to it for two seconds, and it is claimed as before."],
     "ar": ["الجمع التلقائي صار أدقّ", "لم يعد يحدّد كمُجمَّع صندوقًا أو Oculus أو لغزًا مررت بقربه فقط. اقترب منه تمامًا، أو قف بجانبه ثانيتين دون حركة، فيُحدَّد كما كان."],
     "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."]
+  },
+  {
+    "en": ["Asks “which of the two” less often", "Catlas now asks which of two things you picked up only when they are in the same spot. With some distance between them, it offers just the one closer to you."],
+    "ar": ["يسأل «أيّهما؟» أقل من قبل", "صار Catlas يسألك أيّ العنصرين جمعت فقط حين يكونان في المكان نفسه. وإذا كانت بينهما مسافة، يعرض عليك الأقرب إليك فقط."],
+    "de": ["Fragt seltener „welches von beiden“", "Catlas fragt jetzt nur noch, welches von zwei Dingen du eingesammelt hast, wenn beide an derselben Stelle liegen. Liegt etwas Abstand dazwischen, bietet es nur das nähere an."]
+  },
+  {
+    "en": ["Pins beside your route", "On a route, pins that are not part of it stay faint and get clearer as you come near, so you notice them on the way. They are never as solid as the route's own, and you can still click one to claim it."],
+    "ar": ["العلامات بجانب مسارك", "أثناء المسار تبقى العلامات التي ليست منه باهتة، وتزداد وضوحًا كلما اقتربت منها لتلاحظها في طريقك. لا تصير أبدًا بوضوح علامات المسار نفسه، ويمكنك النقر على أيٍّ منها لتحديدها كمُجمَّعة."],
+    "de": ["Pins neben deiner Route", "Auf einer Route bleiben Pins, die nicht dazugehören, blass und werden deutlicher, je näher du kommst, damit du sie unterwegs bemerkst. Sie sind nie so kräftig wie die der Route, und du kannst sie weiterhin anklicken und abhaken."]
   }
 ]

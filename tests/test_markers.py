@@ -158,8 +158,10 @@ def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
 
 
 def test_claim_keys_stay_put_while_tracking_jitters():
-    a, b, c = {"id": "a"}, {"id": "b"}, {"id": "c"}
+    a, b, c, far = ({"id": i, "x": x, "y": 0} for i, x in (("a", 0), ("b", 4), ("c", 8), ("far", 30)))  # a, b, c: one spot
     ids = lambda *args: [m["id"] for m in claimable(*args)]
+    assert ids([], [(a, 5), (far, 25)], 40) == ["a"] and ids(["a"], [(far, 5), (a, 25)], 40) == ["far"]  # apart: the one you're at, no question
+    assert ids(["a"], [(a, 12), (far, 18), (b, 16)], 40) == ["a", "b"]  # the second key is for what shares the spot, not for what is next nearest
     assert ids([], [(a, 41)], 40) == [] and ids([], [(a, 5), (b, 6), (c, 7)], 40) == ["a", "b"]
     assert ids(["a", "b"], [(b, 5), (a, 6)], 40) == ["a", "b"]  # b is nearer now: same keys
     assert ids(["a"], [(a, 45)], 40) == ["a"] and ids(["a"], [(a, 51)], 40) == []  # a little past the edge: still there

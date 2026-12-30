@@ -252,7 +252,7 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
         ids = lambda view, k: [i[0]["id"] for i in view.update_view.call_args.args[k]]
         return [m["id"] for m in w.closest], [m["id"] for m, _ in w.nearby], ids(w.overlay, 0), ids(w.popout, 2)
     everything = ["ice", "o1", "chest", "o2", "farm-0"]
-    assert seen() == (["ice", "o1"], everything[:4], everything, everything)
+    assert seen() == (["ice"], everything[:4], everything, everything)
     stop = lambda i, x: {"id": i, "x": x, "y": 0, "ug": False}
     w.route = {"name": "Snezhnaya", "icon": None, "farm": False, "next": 0, "stops": [stop("o1", 20), stop("o2", 300)]}
     big = ["o1", "o2", "ice", "chest", "farm-0"]
@@ -267,6 +267,6 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     assert stand(19) == {"o1"}  # at the oculus, with both of them in reach
     w.pos, w.closest = (0, 0), []
     w.db.set_claimed("o2")
-    assert seen()[0] == ["ice", "chest"]  # finished: back to everything
+    assert seen()[0] == ["ice"]  # finished: back to everything
     w.route = {"name": "Crystal Core", "icon": None, "farm": True, "next": 0, "stops": [stop("stop-0", 60)]}
     assert seen() == ([], [], ["stop-0"], ["stop-0", "ice", "chest", "farm-0"])  # farming: nothing to claim
