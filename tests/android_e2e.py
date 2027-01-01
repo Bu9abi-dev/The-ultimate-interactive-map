@@ -250,17 +250,19 @@ if not lite:
     # the floating map dragged onto the game's minimap: the app would read its own map there. It rests and says so on that map.
     # Done here, before the badge is put anywhere: a drag that starts on the badge moves the badge
     said = lambda how: adb("logcat", "-d", "-s", "python.stderr:V").count(f"map is {how} the game's minimap")
-    drag = lambda x1, y1, x2, y2: shell(f"input swipe {x1} {y1} {x2} {y2} 1500")
+    # Slowly, and past the screen's middle by a wide margin. Of a quick swipe's moves too few got through on this slow
+    # emulator: Android left the window where the last one was, and from there it sprang back to the edge it came from
+    drag = lambda x1, y1, x2, y2: shell(f"input swipe {x1} {y1} {x2} {y2} 6000")
     check("on its way in, still as large as the screen, it is not taken for lying on the minimap", not said("on"), str(told()))
     if small:
-        drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, left + size // 2, top + size // 2)
+        drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, 150, top + size // 2)  # Android puts it at the left edge from there
         over = wait("the floating map on the minimap", lambda: said("on"), 20)
         check("on the game's minimap the floating map stops tracking and says why", over and ev("document.body.classList.contains('over')"),
               f"{floating()} {told()} {ev('JSON.stringify(last.status)')}")
         shot("5a-map-on-the-minimap")
         if over and (small := floating()):
             before = fixes()
-            drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, W * 3 // 4, H // 2)  # not by the bottom's middle: Android closes it there
+            drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, W - 150, H // 2)  # not by the bottom's middle: Android closes it there
             off = wait("the floating map off the minimap", lambda: said("off"), 20)
             check("dragged off it, tracking goes on", off and wait("a fix", lambda: fixes() > before, 40) and not ev("document.body.classList.contains('over')"),
                   f"{floating()} {told()}")
