@@ -59,29 +59,43 @@ def test_a_damaged_claims_file_goes_back_one_change(tmp_path):
     assert MarkerDB(str(mk), str(local)).claimed == {"a"}
 
 
-def test_auto_collect_needs_you_right_at_it_or_standing_still():
+def walk(ac, pins, *steps):
+    """steps: (seconds, x). Ten fixes a second, from one x to the next along y = 0. Returns what was claimed, in order."""
+    got, t, x = [], getattr(ac, "t", 0.0), steps[0][1]
+    for secs, to in steps:
+        n = max(1, round(secs * 10))
+        for k in range(1, n + 1):
+            at, t = x + (to - x) * k / n, t + .1
+            near = sorted(((m, abs(m["x"] - at)) for m in pins if m["id"] not in got and abs(m["x"] - at) <= ac.away), key=lambda n: n[1])
+            got += [m["id"] for m in ac.update(near, t, (at, 0))]
+        x = to
+    ac.t = t
+    return got
+
+
+def test_auto_collect_takes_what_you_stood_at_or_stopped_at_and_left():
     from ultimap.markers import AutoCollect
 
-    a, b, c, ug = {"id": "a", "type": "Chest"}, {"id": "b", "type": "Chest"}, {"id": "c", "type": "Chest"}, {"id": "u", "type": "Chest", "floorId": 3}
-    ac = AutoCollect(hits=2, dwell=2.0, close=5, still=2)
-    assert ac.update([(a, 4)], 20, 0.0, (4, 0)) == []        # one fix right at it: not yet
-    assert ac.update([(a, 50)], 20, 0.1, (50, 0)) == []      # a single jittery fix never claims
-    assert ac.update([(a, 4)], 20, 0.2, (4, 0)) == []
-    assert ac.update([(a, 3)], 20, 0.3, (3, 0)) == []        # two in a row, still there
-    assert ac.update([(a, 40)], 20, 0.4, (40, 0)) == [a]     # ...then walked away: claimed
-    assert ac.update([], 20, 0.5, (41, 0)) == []             # only once
-    for k in range(13):                                      # past b at 4 px a second, never closer than 8 px
-        x = -18 + 3 * k
-        assert ac.update([(b, (x * x + 64) ** .5)], 20, 1 + .75 * k, (x, 8)) == []
-    assert ac.update([(b, 40)], 20, 11.0, (40, 8)) == []     # 9 s within reach, but only passing: still yours to get
-    assert ac.update([(c, 12)], 20, 20.0, (0, 0)) == []
-    assert ac.update([(c, 12.5)], 20, 21.0, (.4, .3)) == []  # the position wobbles while you stand
-    assert ac.update([(c, 12)], 20, 22.1, (0, 0)) == [c]     # stood near it 2 s: claimed without coming closer
-    assert ac.update([(ug, 1)], 20, 30.0, (0, 0)) == [] and ac.update([(ug, 1)], 20, 30.5, (0, 0)) == []
-    ac.reset()                                               # changed floors: that's not walking away from it
-    assert ac.update([], 20, 30.6, (0, 0)) == []
-    assert ac.update([(ug, 1)], 20, 31.0, (0, 0)) == [] and ac.update([(ug, 1)], 20, 32.5, (0, 0)) == []  # nor is the time before it standing
-    assert ac.update([(ug, 1)], 20, 33.0, (0, 0)) == [ug]
+    chest, next_one, oculus = ({"id": i, "type": t, "x": x, "y": 0} for i, t, x in (("a", "Chest", 0), ("b", "Chest", 40), ("o", "Anemoculus", 0)))
+    assert walk(AutoCollect(), [chest], (0, -40), (20, 40)) == []  # running past it, right over it
+    assert walk(AutoCollect(), [chest], (0, 4), (5.5, 4)) == [] and walk(AutoCollect(), [chest], (0, 4), (6.5, 4)) == ["a"]  # six seconds there
+    assert walk(AutoCollect(), [chest], (0, 9), (60, 9), (10, 40)) == []  # too far from it
+    ac = AutoCollect()
+    assert walk(ac, [chest, next_one], (0, -20), (5, 0), (1.5, 0), (4, 14)) == []  # opened it, still near
+    assert walk(ac, [chest, next_one], (0, 14), (1, 17)) == ["a"]  # on the way to the next one
+    assert walk(AutoCollect(), [chest], (0, 0), *[(2, x) for x in (6, 0) * 10]) == []  # a fight around it: moving isn't standing
+    assert walk(AutoCollect(), [oculus], (0, -40), (20, 40)) == ["o"]  # you needn't stop for an oculus
+    ac = AutoCollect()
+    assert ac.update([(oculus, 0)], 0, (0, 0)) == [] and ac.update([], .1, (40, 0)) == []  # a single jittery fix never claims
+
+    ac = AutoCollect()
+    walk(ac, [chest], (0, 0), (2, 0))
+    ac.pause()  # the big map, from the chest...
+    assert ac.update([], ac.t + 9, (500, 0)) == [chest]  # ...and teleported away
+    walk(ac, [chest], (0, 0), (5, 0))
+    ac.pause()
+    ac.t += 9
+    assert walk(ac, [chest], (0, 0), (5, 0)) == []  # time in a menu isn't time at it
 
 
 def test_underground_only_what_is_down_there_is_nearby(tmp_path):
@@ -92,23 +106,15 @@ def test_underground_only_what_is_down_there_is_nearby(tmp_path):
     assert near() == ["hill", "cave"] and near(deep=True) == ["cave"]
 
 
-def test_auto_collect_leaves_overlapping_ones_to_you():
+def test_auto_collect_takes_the_nearest_first():
     from ultimap.markers import AutoCollect
 
-    a, b, ug = {"id": "a"}, {"id": "b"}, {"id": "u", "floorId": 3}
-    for other in (b, ug):
-        ac = AutoCollect(hits=2, dwell=2.0)
-        here, away = (0, 0), (40, 0)
-        got = [ac.update([(a, 5), (other, 30)], 20, t, here) for t in range(5)]  # the prompt shows both: stand there as long as you like
-        got += [ac.update([(a, 5)], 20, 5.0, here), ac.update([], 20, 6.0, away)]  # ...and walk away
-        assert got == [[]] * 7
-        ac.update([(a, 5)], 20, 10.0, here)
-        assert ac.update([(a, 5)], 20, 12.5, here) == [a]  # back at it, alone this time
-        ac.spared.add("a")  # ...but you undo that: not again while you stand there, even after a menu
-        ac.reset()
-        assert [ac.update([(a, 5)], 20, 13.0 + t, here) for t in range(5)] == [[]] * 5 and ac.update([], 20, 19.0, away) == []
-        ac.update([(a, 5)], 20, 20.0, here)
-        assert ac.update([(a, 5)], 20, 22.5, here) == [a]
+    a, b = ({"id": i, "type": "Chest", "x": x, "y": 0} for i, x in (("a", 0), ("b", 4)))
+    assert walk(AutoCollect(), [a, b], (0, 1), (2, 1), (5, 30)) == ["a"]  # the other one is for you to claim
+    assert walk(AutoCollect(), [a, b], (0, 1), (11.5, 1)) == ["a"] and walk(AutoCollect(), [a, b], (0, 1), (13, 1)) == ["a", "b"]  # as long again for the second
+    ac = AutoCollect()
+    ac.spared.add("a")  # claimed with its region, which you undid: not again until you've walked away
+    assert walk(ac, [a], (0, 1), (9, 1), (4, 30)) == [] and walk(ac, [a], (0, 30), (5, 1), (7, 1)) == ["a"]
 
 
 def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
@@ -116,12 +122,12 @@ def test_auto_collect_leaves_what_you_undid_or_skipped(tmp_path):
     from ultimap.app import CATS, MainWindow as W
     from ultimap.markers import AutoCollect
     mk = tmp_path / "m.json"
-    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "area": "Mondstadt", "x": x, "y": 0} for i, x in (("a", 0), ("b", 300), ("c", 600))]))
+    mk.write_text(json.dumps([{"id": i, "type": "Anemoculus", "area": "Mondstadt", "x": x, "y": 0} for i, x in (("a", 0), ("b", 300), ("c", 600))]))
 
     def start():
         w = MagicMock(floor=0, route=None, setup_open=False, undo_stack=[], db=MarkerDB(str(mk), str(tmp_path / "claimed-alt.json")), auto=AutoCollect(),
-                      opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "autoCollect": True})
-        for name in ("only", "offered", "set_claimed", "set_skipped"):
+                      opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "autoCollect": True, "hold": False})
+        for name in ("only", "offered", "holding", "set_claimed", "set_skipped"):
             setattr(w, name, getattr(W, name).__get__(w))
         return w
 
@@ -227,6 +233,26 @@ def test_a_whole_nation_at_once_and_undo_puts_back_what_was_there(tmp_path):
 
     mark("Mondstadt|", "Liyue|*")  # setup sends several; "" is only what's outside every region
     assert saved().claimed == {"a", "c", "d"}
+
+
+def test_all_of_one_kind_at_once(tmp_path):
+    from unittest.mock import MagicMock
+    from ultimap.app import MainWindow
+
+    mk = tmp_path / "markers.json"
+    kinds = {"o": ("Anemoculus", "icons/5.png", "Mondstadt"), "c": ("Common Chest", "icons/17.png", "Mondstadt"), "l": ("Luxurious Chest", "icons/46.png", "Mondstadt"), "g": ("Geoculus", "icons/6.png", "Liyue")}
+    mk.write_text(json.dumps([{"id": i, "type": t, "icon": p, "x": 0, "y": 0, "area": a, "region": "r"} for i, (t, p, a) in kinds.items()]))
+    w = MagicMock(db=MarkerDB(str(mk), str(tmp_path / "claimed.json")), undo_stack=[])
+    def mark(key, kind, explored=True):
+        MainWindow.mark_regions(w, [key], explored, kind)
+        return w.db.claimed, next(c.args[1] for c in reversed(w.js.call_args_list) if c.args[0].startswith("toast"))
+    assert mark("*|*", "oculi") == ({"o", "g"}, {"k": "msg.kindClaimed", "p": {"n": 2, "name": "Whole map", "what": "Oculi"}})
+    assert mark("Mondstadt|*", "icons/46.png") == ({"o", "g", "l"}, {"k": "msg.kindClaimed", "p": {"n": 1, "name": "Mondstadt", "what": "Luxurious Chest"}})
+    assert mark("Mondstadt|r", "oculi", False) == ({"g", "l"}, {"k": "msg.kindReset", "p": {"n": 1, "name": "r", "what": "Oculi"}})
+    for _ in range(3):
+        MainWindow.undo_claim(w)
+    assert w.db.claimed == set()
+    assert mark("*|*", "")[0] == set(kinds)
 
 
 def test_only_main_puzzles_count_as_puzzles(tmp_path):
