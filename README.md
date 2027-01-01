@@ -26,7 +26,7 @@ The app says the same under *About & safety* (*Settings*, then *Help and safety*
 
 ## What it does
 
-The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with a photo card of the nearest chest, oculus or puzzle on the map. In every mode but *Safest*, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap (5 positions to choose from); press **F8** (or *Claim* on the card) to claim it.
+The app watches the game's minimap, works out where you are on the world map, zooms in on you and follows you as you move, with a photo card of the nearest chest, oculus or puzzle on the map. In every mode but *Safest*, walking up to an unclaimed chest or oculus shows a small round badge with its icon next to your minimap, or wherever you drag it; press **F8** (or *Claim* on the card) to claim it.
 
 ### Overlay modes
 
@@ -37,7 +37,9 @@ Pick one in *Settings* or in setup. All of them read the screen the same way; th
 | **Safest** (default) | Nothing | The map on a second screen |
 | **Medium** (recommended) | Only the exploration badge, when something is close | One screen, as little as possible on it |
 | **Experimental** | Badge, location photo, minimap icons and route path | The full overlay |
-| **Custom** | Only what you switch on: badge, location photo, minimap icons, route path, pop-out map, each with its own switch | For example the route path without the icons |
+| **Custom** | Only what you switch on: badge, location photo, minimap icons, route path, pop-out map | For example the route path without the icons |
+
+Each overlay has its own switch under the modes, in every mode; changing one turns the mode into *Custom*. To see the way without leaving the game, switch on the route path or the pop-out map and start a route.
 
 *Experimental* and *Custom* work like the Discord or Xbox Game Bar overlay: the app's own window on top of the game, which doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat, and the risk is never zero.
 
@@ -57,10 +59,11 @@ No second monitor? Press *Map on phone* at the side, switch it on and scan the Q
 
 - **Follows you**: the map zooms in on you and follows as you walk. Drag to look around, then press F6 or click *Follow me*.
 - **Icons on the in-game minimap** (F10, *Experimental* or *Custom*): chest and oculus icons drawn right on top of Genshin's minimap, plus small arrows on its rim pointing to the nearest things just off it.
+- **Put each overlay where you want it**: *Place them on the screen* (*Settings*, then *Over the game*) dims the game, and you drag the badge, its photo and the pop-out map to where they should be, or move them with the arrow keys. Each one stays there, at the same distance from its side of the screen on any screen size. Only the game's minimap stays free, because the app reads it. *Back to the original places* undoes it all.
 - **Pop-out map** (*Custom*): a small always-on-top map around you, north up, with the same icons and route stops, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom. It stays up when you alt-tab and keeps your last position after you stop tracking.
 - **One thing at a time**: five buttons on the left, *Near me*, *Follow a route*, *Farm an item*, *My progress* and *Settings*, plus *Map on phone*. The map fills the window, each button opens one page over its side, and *Back* or Esc closes it. What the map shows and the *Start* and *Stop* button are at the top of the map. *Settings* is a list with a page for each topic: language and look, overlays, tracking, hotkeys, phone, sizes, profiles, help.
 - **Resizable**: drag the edge of an open page to make it wider or narrower, and click the photo on the card to make it large. *Sizes* in *Settings* has sliders for both, for the badge, its photo and the minimap icons, and one click back to the original sizes. Sizes are kept between runs. Windows like *Capture status* resize from their lower corner; those sizes last until you close the app.
-- **Exploration badge** (F7, every mode but *Safest*): when you're next to something unclaimed, a small round icon appears near the minimap (5 positions). F8 claims it. In *Experimental* and *Custom* its photo and instructions show under it too. A claimed one turns green, blinks four times and fades.
+- **Exploration badge** (F7, every mode but *Safest*): when you're next to something unclaimed, a small round icon appears near the minimap (or where you put it). F8 claims it. In *Experimental* and *Custom* its photo and instructions show under it too. A claimed one turns green, blinks four times and fades.
 - **Near me**: in every mode, a card in the corner of the map shows the nearest unclaimed thing: its photo, how to get it, *Claim* and *Skip*. When two things overlap it shows both. *Show all* lists what else is near. Esc or ✕ hides it: then it only comes up when you reach something, until you press *Near me*.
 - **Auto-collect** (on by default, a switch in *Settings*): stand at a chest, oculus or puzzle for six seconds, or stop at it and walk on (or teleport away), and it's claimed, with an Undo button for a few seconds. An oculus needs no stop. Running past a chest claims nothing. It goes by where you stand and can't see whether you opened it.
 - **Two in one spot**: both show, each with its own key: F8 for the first, F9 for the second. Auto-collect takes the one closer to you and leaves the other.

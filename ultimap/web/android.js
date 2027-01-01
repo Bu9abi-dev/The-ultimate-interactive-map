@@ -27,6 +27,7 @@
   const asks = make('<div class="asks"></div>'); asks.append(...all(".extras .hi")); body.append(asks);  // Feedback and Support: on the map, not only in the fourth tab
   $("reportFaq").addEventListener("click", () => document.querySelector(".ptabs [data-page=more]").click());  // the FAQ is a page of that tab
   document.querySelector(".ptabs [data-page=more]").addEventListener("click", () => showPage("settings"));
+  for (const b of all(".way")) b.addEventListener("click", () => document.querySelector(".ptabs [data-page=more]").click());  // so is "Over the game"
   document.querySelector(".nav-row[data-go=sizes]").dataset.modes = "nearby full custom";  // only the badge has a size here
 
   // ---------- how you see the map while you play, and tracking itself ----------

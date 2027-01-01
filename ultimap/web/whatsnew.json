@@ -316,5 +316,10 @@
     "en": ["Hotkeys in the Microsoft Store version", "That version starts without administrator rights, so its hotkeys don't reach it in the game. Right-click Catlas in the Start menu and pick Run as administrator, and they do."],
     "ar": ["الاختصارات في نسخة Microsoft Store", "تبدأ تلك النسخة من دون صلاحيات المسؤول، لذا لا تصلها الاختصارات داخل اللعبة. انقر على Catlas في قائمة «ابدأ» بزر الفأرة الأيمن واختر «تشغيل كمسؤول»، فتعمل."],
     "de": ["Hotkeys in der Version aus dem Microsoft Store", "Diese Version startet ohne Administratorrechte, deshalb kommen Hotkeys im Spiel nicht bei ihr an. Klick Catlas im Startmenü mit der rechten Maustaste an und wähle „Als Administrator ausführen“, dann klappt es."]
+  },
+  {
+    "en": ["Put each overlay where you want it", "In Settings, under Over the game, press Place them on the screen and drag the badge, its photo and the pop-out map to where you want them. Each overlay now has its switch in every mode, also the two that show you the way in the game: the route path and the pop-out map."],
+    "ar": ["ضع كل عنصر فوق اللعبة حيث تريد", "في «الإعدادات»، ضمن «فوق اللعبة»، اضغط «حدّد أماكنها على الشاشة» واسحب الشارة وصورتها والخريطة المنبثقة إلى حيث تريد. ولكل عنصر الآن مفتاح تشغيل في كل وضع، ومنها ما يريك الطريق داخل اللعبة: مسار الطريق والخريطة المنبثقة."],
+    "de": ["Alles über dem Spiel dort, wo du es willst", "Klick in den Einstellungen unter „Über dem Spiel“ auf „Auf dem Bildschirm platzieren“ und zieh die Anzeige, ihr Foto und die schwebende Karte dorthin, wo du sie haben willst. Jedes Overlay hat jetzt in jedem Modus seinen Schalter, auch die beiden, die dir im Spiel den Weg zeigen: Routenlinie und schwebende Karte."]
   }
 ]

@@ -27,10 +27,11 @@ def test_what_each_mode_draws_over_the_game():
     assert drawn("custom", overlay=False, popout=False) == {"explore", "gamePhoto", "path"}
 
 
-def test_the_switches_are_in_the_panel_in_custom_only():
+def test_every_overlay_has_its_switch_in_every_mode():
+    """In Custom only, players who wanted the way in the game never found the overlays that show it."""
     for key in ON:
-        row = re.search(rf'<label class="switch" data-modes="([\w ]+)"[^\n]*data-opt="{key}"', HTML)
-        assert row.group(1) == "custom", key
+        assert re.search(rf'<label class="switch"(?! data-modes)[^\n]*data-opt="{key}"', HTML), key
+    assert "el.checked = draws(el.dataset.opt)" in HTML  # what is drawn, not what Custom would draw
 
 
 def window(tmp_path, **saved):
