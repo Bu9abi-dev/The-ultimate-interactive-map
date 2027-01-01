@@ -22,7 +22,7 @@ send with *Feedback*.
   in your own browser, never in the app.
 
 **What it keeps on your PC.** The pins you marked, your settings, the downloaded map, and a log file for finding
-problems. If you choose a backup folder, it copies your marked pins there. If that folder belongs to a cloud service
+problems. If you choose a backup folder, it copies your marked pins there, and your settings when it closes. If that folder belongs to a cloud service
 such as OneDrive, that service's own privacy policy covers the copy.
 
 **What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. It asks for
