@@ -28,6 +28,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
+from .markers import category
 from .tiles import make_tiles, read_image, top_zoom, write_image
 
 log = _logger("importer")
@@ -599,6 +600,7 @@ def rename(out: str, lang: str, map_id: int = 2):
     with open(path, encoding="utf-8") as f:
         markers = json.load(f)
     for m in markers:
+        m["cat"] = category(m)  # older maps have no group for chests: it was in the English name
         m["type"] = names.get(int(m["icon"][6:-4])) or m["type"]
         if m.get("floorId") in by_id:
             m.update(floor=by_id[m["floorId"]]["name"], floorShort=by_id[m["floorId"]]["short"])

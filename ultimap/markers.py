@@ -21,10 +21,15 @@ PUZZLES = {f"icons/{i}.png" for i in (
     69, 72, 73, 75)}  # buried chests, large and small rock piles, sealed chests
 
 
+OCULI = {f"icons/{i}.png" for i in (5, 6, 194, 403, 508, 626, 694, 833)}
+
+
 def category(marker: dict) -> str:
     """Coarse group used by the filters: chests, oculi, puzzles, or everything else."""
     if marker.get("cat"):
         return marker["cat"]
+    if marker.get("icon") in OCULI:  # by picture, not name: in Russian an Anemoculus is "Анемокул"
+        return "oculi"
     t = marker["type"].lower()
     return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
 
@@ -82,6 +87,7 @@ class MarkerDB:
         for m in self.markers:
             if m.get("cat") == "puzzles" and m.get("icon") not in PUZZLES:  # here, not in the importer: maps downloaded earlier have them as puzzles
                 m["cat"] = "other"
+            m["cat"] = category(m)  # the page asks for it too, and can only go by the name
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back

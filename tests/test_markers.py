@@ -265,6 +265,13 @@ def test_only_main_puzzles_count_as_puzzles(tmp_path):
     assert [category(m) for m in db.markers] == ["other", "puzzles", "other"]
 
 
+def test_oculi_are_oculi_in_every_language(tmp_path):
+    (tmp_path / "m.json").write_text(json.dumps([
+        {"id": "a", "type": "Анемокул", "icon": "icons/5.png", "x": 0, "y": 0},
+        {"id": "b", "type": "Алый агат", "icon": "icons/141.png", "x": 9, "y": 0}]))
+    assert [m["cat"] for m in MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")).markers] == ["oculi", "other"]
+
+
 def test_farmed_spots_are_kept_until_they_are_back(tmp_path):
     (tmp_path / "m.json").write_text("[]")
     load = lambda: MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed-alt.json"))
