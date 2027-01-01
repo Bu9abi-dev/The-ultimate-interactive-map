@@ -48,7 +48,8 @@
   html[dir=ltr] [dir=auto] { text-align: left; }  /* Arabic in the left-to-right layout: lines up with the rest */
   html[lang=ar] .label { letter-spacing: 0; text-transform: none; }
   #map { position: absolute; inset: 0; background: #10181E;  /* the art's own colour past the map's edge */ direction: ltr; }  /* Leaflet lays out in ltr */
-  [dir=rtl] .leaflet-popup-content { direction: rtl; }
+  [dir=rtl] .leaflet-popup-content { direction: rtl; text-align: right; }
+  [dir=rtl] .leaflet-container a.leaflet-popup-close-button { right: auto; left: 0; }
   button, select, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
