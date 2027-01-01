@@ -191,11 +191,11 @@ def test_farming_ticks_off_where_you_have_been_and_skips_a_walk_you_cant_telepor
     (tmp_path / "m.json").write_text("[]")
     ways = [{"x": 0, "y": 0}, {"x": 5000, "y": 0}]
     stops = region_route([{"id": f"stop-{x}", "x": x, "y": 0} for x in (50, 100, 150, 5050, 5100)], ways, best_first=True)
-    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}, far=lambda m: walk_to), opts={"radius": 40}, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")), js=lambda *a: calls.append(a))
+    calls, w = [], SimpleNamespace(pos=None, floor=0, routes=SimpleNamespace(doors={}, far=lambda m: walk_to), opts={"radius": 40, "hold": True}, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed.json")), js=lambda *a: calls.append(a))
     w.route_items = {90: {"id": 90, "group": "Materials", "count": 5}}
     w.route = {"id": 90, "name": "Crystal Core", "stops": stops, "next": 0, "farm": True}
     w.send_farmed = lambda: None
-    w.here = lambda: W.here(w)
+    w.here, w.holding = lambda: W.here(w), lambda: W.holding(w)
     w.to_get, w.update_nearby = lambda s: W.to_get(w, s), lambda: W.advance_route(w)
     go = lambda x: (setattr(w, "pos", (x, 0)), W.advance_route(w), w.route["next"])[-1]
     assert go(2000) == 0 and go(5) == 1  # teleport, then the first spot
@@ -238,13 +238,13 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     from ultimap.app import CATS, MainWindow as W
     from ultimap.markers import AutoCollect, MarkerDB
     pins = [{"id": i, "type": t, "cat": c, "x": x, "y": 0} for i, t, c, x in (
-        ("ice", "Prime Ice Construct", "puzzles", 1), ("o1", "Cryoculus", "oculi", 20), ("chest", "Common Chest", "chests", 25), ("o2", "Cryoculus", "oculi", 300))]
+        ("ice", "Prime Ice Construct", "puzzles", 1), ("o1", "Cryoculus", "oculi", 20), ("chest", "Common Chest", "chests", 30), ("o2", "Cryoculus", "oculi", 300))]
     (tmp_path / "m.json").write_text(json.dumps(pins))
     w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=1, heading=None, route=None, line=[],
-                  opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "spot": "", "iconSize": 100, "autoCollect": True, "mode": "full"},
+                  opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "spot": "", "iconSize": 100, "autoCollect": True, "hold": False, "mode": "full"},
                   setup_open=False, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")))
     w.routes.doors, w.routes.far, w.shows, w.spots_around = {}, lambda m: walk_to, lambda key: True, lambda: [{"id": "farm-0", "type": "Hilichurl", "x": 5, "y": 5}]
-    for name in ("only", "offered", "here", "to_get", "route_pin", "advance_route", "update_nearby"):
+    for name in ("only", "offered", "here", "to_get", "route_pin", "holding", "advance_route", "update_nearby"):
         setattr(w, name, getattr(W, name).__get__(w))
 
     def seen():
@@ -260,11 +260,17 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     w.opts["oculi"] = False  # hidden on the map: still what the route is for
     assert seen()[:3] == (["o1"], ["o1", "o2"], ["o1", "o2"])
     w.opts["oculi"] = True
-    w.auto = AutoCollect(hits=2, dwell=0)
+    w.auto, w.just, w.flash.isActive.return_value = AutoCollect(dwell=0), [], False
+    w.badge.reset_mock()
     stand = lambda x: [W.on_fix(w, x, 0, 1, 9, False, None) for _ in range(3)] and w.db.claimed
-    assert stand(2) == set() and stand(26) == set()  # auto-collect: at the puzzle, then at the chest
+    assert stand(2) == set() and stand(31) == set()  # auto-collect: at the puzzle, then at the chest
     w.auto.reset()
-    assert stand(19) == {"o1"}  # at the oculus, with both of them in reach
+    w.opts["hold"] = True  # the stop stays until you claim or skip it
+    assert stand(19) == set() and w.route["next"] == 0
+    w.opts["hold"] = False
+    assert stand(19) == {"o1"}
+    assert [[m["id"] for m in c.args[0]] for c in w.badge.show_markers.call_args_list[-4:]] == [["o1"], [], [], []]  # back on the badge...
+    w.badge.claimed.assert_called_once_with({"o1"})  # ...to blink
     w.pos, w.closest = (0, 0), []
     w.db.set_claimed("o2")
     assert seen()[0] == ["ice"]  # finished: back to everything

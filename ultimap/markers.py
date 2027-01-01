@@ -262,42 +262,50 @@ def _pins(data: dict, kind: str) -> set[str]:
 
 
 class AutoCollect:
-    """Decides when you've picked something up, for the optional auto-collect mode.
+    """Decides when you've picked something up, for the optional auto-collect mode. Only ever the marker you're nearest to,
+    within `at` of it: once you've stood there `dwell` seconds, or when you walk on (`away` from it) after you had stopped
+    there. An oculus is yours without stopping. Running past a chest, or looking around for it, claims nothing.
 
-    Conservative on purpose: a marker counts only after `hits` fixes in a row within range (one jittery
-    fix never claims), and then only once you have stood still there `dwell` seconds, or came right up to it
-    (`hits` fixes within `close`) and walk away again. Only passing it claims nothing.
-    One with another next to it is never auto-claimed: you pick which with a key, and both stay unclaimed if you don't."""
+    The numbers come from 100 simulated play sessions on the real map, for each of some 200 settings. Under 5 seconds it
+    claims chests you're still fighting for; over 6 it catches no more."""
 
-    def __init__(self, hits: int = 2, dwell: float = 2.0, close: float = 5, still: float = 2):
-        # close, still: map px. In a recording of the game, running is 3 to 8 px a second and standing wobbles under 1
-        self.hits, self.dwell, self.close, self.still = hits, dwell, close, still
-        self.seen: dict[str, list] = {}  # marker id -> [marker, fixes in a row in range, those of them right at it, had company, time of the first]
-        self.stood = None  # (where, since when) you've been standing: moving more than `still` starts it again
+    def __init__(self, dwell: float = 6, at: float = 7, away: float = 15, stop: float = 1, still: float = 2):
+        # at, away, still: map px. In a recording of the game, running is 3 to 8 px a second and standing wobbles under 1
+        self.dwell, self.at, self.away, self.stop, self.still = dwell, at, away, stop, still
+        self.seen: dict[str, list] = {}  # marker id -> [marker, have you stopped at it]
+        self.stood = None  # (where, since when, nearest marker) you've been standing: moving more than `still`, or another being nearest, starts it again
         self.spared: set[str] = set()  # a whole region's or import's claims you undid: left alone until you walk away. For single ones see MarkerDB.undone
+
+    def pause(self):
+        """A menu or the big map is open, or you changed floors: that isn't standing at a spot. What you had stopped at still
+        counts once you go on from somewhere else, as many teleport away from a chest."""
+        self.stood = None
 
     def reset(self):
         self.seen.clear()
+        self.pause()
 
-    def update(self, near: list[tuple[dict, float]], radius: float, now: float, pos: tuple[float, float]) -> list[dict]:
-        """near: unclaimed (marker, distance) pairs around this fix, on the floor you're on, as far out as the claim prompt looks. radius: how
-        close counts as standing at it. pos: where you are. Returns the markers to claim now."""
-        if not self.stood or np.hypot(pos[0] - self.stood[0][0], pos[1] - self.stood[0][1]) > self.still:
-            self.stood = pos, now
-        inside = {m["id"]: (m, d) for m, d in near if d <= radius}
-        self.spared &= inside.keys()
+    def update(self, near: list[tuple[dict, float]], now: float, pos: tuple[float, float]) -> list[dict]:
+        """near: the unclaimed (marker, distance) pairs within `away` of this fix, nearest first, on the floor you're on. pos:
+        where you are. Returns the markers to claim now."""
         out = []
-        for mid, (m, _, at, crowd, _) in list(self.seen.items()):
-            if mid not in inside:  # walked away (or it got claimed): counts if you were right at it
+        for mid, (m, stopped) in list(self.seen.items()):
+            if np.hypot(m["x"] - pos[0], m["y"] - pos[1]) > self.away:
                 del self.seen[mid]
-                if at >= self.hits and not crowd:
+                if stopped:
                     out.append(m)
-        for mid, (m, d) in inside.items():
-            s = self.seen.setdefault(mid, [m, 0, 0, False, now])
-            s[1] += 1
-            s[2] += d <= self.close
-            s[3] |= len(near) > 1 or mid in self.spared
-            if not s[3] and s[1] >= self.hits and now - max(s[4], self.stood[1]) >= self.dwell:  # stood at it: you're opening it
-                del self.seen[mid]
+        self.spared &= {m["id"] for m, _ in near}
+        m, d = next((n for n in near if n[0]["id"] not in self.spared), ({"id": None}, np.inf))
+        if not self.stood or self.stood[2] != m["id"] or np.hypot(pos[0] - self.stood[0][0], pos[1] - self.stood[0][1]) > self.still:
+            self.stood = pos, now, m["id"]
+        if d <= self.at:
+            s, standing = self.seen.get(m["id"]), now - self.stood[1]
+            if not s:
+                s = self.seen[m["id"]] = [m, False]
+            elif category(m) == "oculi":  # the second fix here: one alone may be a jump
+                s[1] = True
+            s[1] |= standing >= self.stop
+            if standing >= self.dwell:
+                del self.seen[m["id"]]
                 out.append(m)
         return out

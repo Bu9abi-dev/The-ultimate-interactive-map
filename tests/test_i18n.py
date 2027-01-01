@@ -66,3 +66,17 @@ def test_language_pick_and_lookup():
     assert i18n.tr("msg.restored", "de", n=3, s=2, m=1) == "3 abgehakte und 2 übersprungene Pins hinzugefügt (1 auf dieser Karte)"
     assert i18n.tr("no.such.key", "ar") == "no.such.key"
     assert [c for c, _ in i18n.languages()][0] == "en"
+
+
+def test_hints_come_from_our_file_when_hoyolab_only_has_english(monkeypatch):
+    monkeypatch.setattr(i18n, "hints", lambda lang: {i18n.hint_key("Dig here."): "احفر هنا"} if lang == "ar" else {})
+    assert i18n.hint(" dig  here", "ar") == i18n.hint("Dig here.", "ar-ltr") == "\u200fاحفر هنا"
+    assert i18n.hint("Dig there", "ar") == "Dig there"  # changed on HoYoLAB since, or new: English
+    assert i18n.hint("Dig here.", "de") == "Dig here." and i18n.hint("", "ar") == ""
+
+
+def test_hint_files_are_whole():
+    for p in (ROOT / "web" / "hints").glob("*.json"):
+        assert p.stem in LANGS
+        for k, v in json.loads(p.read_text(encoding="utf-8")).items():
+            assert re.fullmatch(r"[0-9a-f]{10}", k) and v.strip() == v != "" and not re.search(r"\$|#\d(?!\d)", v), (p.name, k, v)
