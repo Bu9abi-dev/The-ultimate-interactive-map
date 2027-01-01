@@ -520,7 +520,7 @@
   .guide .path { margin: 8px 0 0; }
   .hoyo-note { padding: 12px 14px; border-radius: 12px; background: var(--note); border: 1px solid var(--note-line); }
   .hoyo-note p { color: var(--fg); }
-  .hoyo-note .row { margin-top: 10px; }
+  .hoyo-note .row, .hoyo-note > .ghost { margin-top: 10px; }
   .row[hidden] { display: none; }
   .hoyo-note .primary { width: auto; margin: 0; padding: 0 20px; }
   .hoyo-help { margin: 8px 0 0; font-size: 13px; }
@@ -763,12 +763,13 @@
   </section>
   <section data-in="progress">
     <p class="label" data-i18n="row.bring">Bring in what you already found</p>
-    <button class="nav-row" id="import"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg></span><span class="what"><b data-i18n="row.file">From a Catlas file</b><small data-i18n="row.fileSub">Claimed and skipped pins, saved from this app</small></span></button>
+    <button class="nav-row" id="import"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg></span><span class="what"><b data-i18n="row.file">From a Catlas file</b><small data-i18n="row.fileSub">Claimed and skipped pins, profiles, settings and hotkeys</small></span></button>
     <button class="nav-row" id="hoyoBtn" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="what"><b data-i18n="row.hoyo">From HoYoLAB</b><small data-i18n="row.hoyoSub">What you marked as found on their map</small></span></button>
+    <button class="nav-row" id="apsBtn" aria-haspopup="dialog"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="what"><b data-i18n="row.aps">From the AppSample map</b><small data-i18n="row.apsSub">Every kind of pin that you finished there</small></span></button>
   </section>
   <section data-in="progress">
     <p class="label" data-i18n="row.keep">Keep it safe</p>
-    <button class="nav-row" id="export"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span><span class="what"><b data-i18n="row.save">Save a copy</b><small data-i18n="row.saveSub">One file that you can bring in again</small></span></button>
+    <button class="nav-row" id="export"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span><span class="what"><b data-i18n="row.save">Save a copy</b><small data-i18n="row.saveSub">Everything in one file: pins, profiles, settings, hotkeys</small></span></button>
     <button class="nav-row" id="backup"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="what"><b data-i18n="row.backup">Back up by itself</b><small id="backupNow"></small></span></button>
   </section>
   <section data-in="progress">
@@ -978,7 +979,7 @@
   </section>
 
   <section class="faq" data-in="faq">
-    <details><summary data-i18n="faq.ban.q">Can I get banned for using it?</summary><p data-i18n="faq.ban.a">Catlas isn't made or approved by HoYoverse. It only looks at the game's picture and never touches the game itself, so the risk is low. But it's never zero, and it grows the more is drawn over the game. The mode Safest draws nothing there.</p></details>
+    <details><summary data-i18n="faq.ban.q">Can I get banned for using it?</summary><p data-i18n="faq.ban.a">Nobody can promise you that you won't. Catlas isn't made or approved by HoYoverse. It looks at the game's picture, as OBS and other recording software do, and never reads or changes the game's memory or files or presses keys in it. So we think the risk is low, but it's never zero, and it grows the more is drawn over the game. To be as careful as you can, use the mode Safest, which draws nothing there, and look at the map on a second screen or a phone.</p></details>
     <details><summary data-i18n="faq.known.q">Does it know what I already collected?</summary><p data-i18n="faq.known.a">No, it only sees your minimap. Under My progress you can import what you marked on the HoYoLAB map, or mark whole regions as done. After that, Auto-collect ticks things off as you walk up to them.</p></details>
     <details><summary data-i18n="faq.import.q">Why does the HoYoLAB import find so little?</summary><p data-i18n="faq.import.a">HoYoLAB only knows the pins you marked as found on its map, not what you opened in the game. Each map has its own list: for The Chasm or Enkanomiya, switch to that map first, then import again.</p></details>
     <details><summary data-i18n="faq.lost.q">It doesn't find me, or shows the wrong place</summary><p data-i18n="faq.lost.a">Keep the game's minimap free of other windows, and lock its direction in the game's settings so the N stays at the top. Then press Find me, or pick your spot on the map. The round i at the top of the map shows what the app sees, with more fixes.</p></details>
@@ -1208,7 +1209,10 @@
         <h3 data-i18n="hello.never">What it never does</h3>
         <ul class="does not"><li data-i18n="hello.n1">Read or change the game's memory or files.</li><li data-i18n="hello.n2">Press keys or click for you.</li><li data-i18n="hello.n3">Send your screen or your key presses anywhere.</li></ul>
       </section>
-      <p data-i18n="hello.risk">It's made by a fan, not by HoYoverse. The risk for your account is low, but it's never zero, whatever you switch on or off.</p>
+      <section>
+        <h3 data-i18n="hello.ban">Can I get banned?</h3>
+        <p data-i18n="hello.risk">It's made by a fan, not by HoYoverse. The risk for your account is low, but it's never zero, whatever you switch on or off.</p>
+      </section>
       <p class="credit" id="helloWait" data-i18n="hello.wait">Your map is downloading in the meantime. That takes a few minutes.</p>
     </div>
     <footer>
@@ -1227,7 +1231,7 @@
       </button>
     </header>
     <div class="body">
-      <p data-i18n="hoyo.pitch">Bring in everything you marked as found on the HoYoLAB map. HoYoLAB shows your list in your own browser, you copy it, and this app reads what you copied. You never sign in to this app.</p>
+      <p data-i18n="hoyo.pitch">Bring in the pins you ticked as found on the HoYoLAB map. HoYoLAB doesn't know what you opened in the game: if you never ticked anything there, your list is empty. HoYoLAB shows the list in your own browser, you copy it, and this app reads what you copied. You never sign in to this app.</p>
       <section>
         <ol class="fixes guide">
           <li><b data-i18n="hoyo.s1">Sign in to HoYoLAB</b><span data-i18n="hoyo.s1t">Open the HoYoLAB map. If the round picture at the top right isn't your profile picture, click it and sign in. If it is, go on to step 2.</span>
@@ -1245,6 +1249,7 @@
       </section>
       <div class="hoyo-note" id="hoyoNote" hidden>
         <p id="hoyoText" role="status"></p>
+        <button class="ghost tall" id="hoyoRegions" data-i18n="hoyo.regions" hidden>Mark finished regions</button>
         <div class="row" id="hoyoAsk"><button class="primary" id="hoyoYes" data-i18n="hoyo.add">Yes, claim them</button><button class="ghost" id="hoyoNo" data-i18n="hoyo.no">No</button></div>
       </div>
       <p id="hoyoMine" hidden><span id="hoyoCount"></span> <button class="link" id="hoyoDrop" data-i18n="hoyo.drop">Take them out again</button></p>
@@ -1263,6 +1268,34 @@
         </dl>
       </details>
       <p class="credit" data-i18n="hoyo.safe">The list holds only pin numbers. This app never sees your HoYoLAB account and sends your list nowhere.</p>
+    </div>
+  </div>
+</div>
+
+<div class="setup about" id="aps" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="apsTitle">
+    <header>
+      <h2 id="apsTitle" data-i18n="aps.title">Import from the AppSample map</h2>
+      <button class="icon-btn" id="apsX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="body">
+      <p data-i18n="aps.pitch">For genshin-impact-map.appsample.com. Its page shows how many of each kind you found, but not which ones, and it has no export. So Catlas can take over the kinds you finished, such as all 66 Anemoculi. Kinds you only began stay as they are.</p>
+      <section>
+        <ol class="fixes guide">
+          <li><b data-i18n="aps.s1">Open the AppSample map</b><span data-i18n="aps.s1t">Use Chrome or Edge on a PC, sign in there as usual and set its language to English. Show the same map as here, with the Markers tab open.</span>
+            <button class="ghost" id="apsOpen" data-link="appsample" data-i18n="aps.open">Open AppSample map</button></li>
+          <li><b data-i18n="aps.s2">Copy the page</b><span data-i18n="aps.s2t">Click an empty spot in the list on the left, press Ctrl+A, then Ctrl+C.</span></li>
+          <li><b data-i18n="hoyo.s3">Import it</b><span data-i18n="hoyo.s3t">Come back here and click the button. First you see what it found. Nothing changes until you say yes.</span>
+            <button class="primary" id="apsRead" data-i18n="hoyo.read">Import what I copied</button></li>
+        </ol>
+      </section>
+      <div class="hoyo-note" id="apsNote" hidden>
+        <div id="apsText" role="status"></div>
+        <div class="row" id="apsAsk"><button class="primary" id="apsYes" data-i18n="hoyo.add">Yes, claim them</button><button class="ghost" id="apsNo" data-i18n="hoyo.no">No</button></div>
+      </div>
+      <p class="credit" data-i18n="aps.safe">This app never sees your AppSample account and sends nothing there.</p>
     </div>
   </div>
 </div>
@@ -1476,6 +1509,7 @@ function setLang(i18n) {
   if (last.status) setStatus(...last.status);
   if (last.phone) setPhone(last.phone);
   if (last.hoyo) setHoyo(last.hoyo);
+  if (last.aps) setAps(last.aps);
   if (!$("cap").hidden) renderCap();
   if (last.progress && !$("loader").classList.contains("done")) setProgress(...last.progress);
   if (last.failed) importFailed(last.failed, true);
@@ -2802,9 +2836,9 @@ const tourWatch = new ResizeObserver(placeTour);  // the window, or something in
 for (const el of [document.body, $("topbar"), $("status"), ...document.querySelector(".panel").children]) tourWatch.observe(el);
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "report", "about", "langPage", "hello", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "news", "tour", "hoyo", "aps", "phone", "report", "about", "langPage", "hello", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape") page !== "near" ? goBack() : $("near").hidden || hideNear(); return; }
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, report: closeReport, about: closeAbout, langPage: closeLang, hello: closeHello, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, aps: closeAps, phone: closePhone, report: closeReport, about: closeAbout, langPage: closeLang, hello: closeHello, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
   const f = [...dlg.querySelectorAll("button, input, select, summary")].filter(el => !el.disabled && el.offsetParent);
   const first = f[0], last = f[f.length - 1];
@@ -2853,7 +2887,7 @@ $("hoyoX").addEventListener("click", closeHoyo);
 $("hoyo").addEventListener("click", e => { if (e.target === $("hoyo")) closeHoyo(); });
 function setHoyo(h) {  // {note: message, add: ask whether to claim them, imported: claims that came from HoYoLAB}
   last.hoyo = h;
-  $("hoyoNote").hidden = !h.note; $("hoyoText").textContent = msg(h.note); $("hoyoAsk").hidden = !h.add;
+  $("hoyoNote").hidden = !h.note; $("hoyoText").textContent = msg(h.note); $("hoyoRegions").hidden = !h.note || h.note.k !== "hoyo.empty"; $("hoyoAsk").hidden = !h.add;
   $("hoyoMine").hidden = !h.imported; $("hoyoCount").textContent = t("hoyo.imported", { n: h.imported });
   if (!h.note) return;
   $("hoyoNote").scrollIntoView({ block: "nearest" });
@@ -2865,6 +2899,23 @@ $("hoyoPick").addEventListener("click", () => bridge.readHoyolab(true));
 $("hoyoYes").addEventListener("click", () => bridge.addHoyolab());
 $("hoyoNo").addEventListener("click", () => bridge.hoyolabState());
 $("hoyoDrop").addEventListener("click", () => bridge.dropHoyolab());
+$("hoyoRegions").addEventListener("click", () => { closeHoyo(); showPage("regions"); $("region").focus(); });
+// the AppSample map: the same in small. It gives counts only, so what comes over is every pin of a finished kind
+function closeAps() { $("aps").hidden = true; $("apsBtn").focus(); }
+$("apsBtn").addEventListener("click", () => { $("aps").hidden = false; setAps({ note: [], add: false }); $("apsOpen").focus(); });
+$("apsX").addEventListener("click", closeAps);
+$("aps").addEventListener("click", e => { if (e.target === $("aps")) closeAps(); });
+function setAps(a) {  // {note: [messages], add: ask whether to claim them}
+  last.aps = a;
+  $("apsNote").hidden = !a.note.length; $("apsAsk").hidden = !a.add;
+  $("apsText").replaceChildren(...a.note.map(n => { const p = document.createElement("p"); p.textContent = msg(n); return p; }));
+  if (!a.note.length || $("aps").hidden) return;
+  $("apsNote").scrollIntoView({ block: "nearest" });
+  (a.add ? $("apsYes") : $("apsRead")).focus({ preventScroll: true });
+}
+$("apsRead").addEventListener("click", () => bridge.readAppsample());
+$("apsYes").addEventListener("click", () => bridge.addAppsample());
+$("apsNo").addEventListener("click", () => setAps({ note: [], add: false }));
 // Phone as a second screen: the app serves this page on the home network (ultimap/phone.py, phone.js)
 let phoneFrom = null;
 function setPhone(p) {  // {on, url, qr, connected}
