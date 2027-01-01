@@ -382,7 +382,7 @@
      comes and goes as you walk changes nothing about its size: the photo, three lines of hint and the buttons keep their places */
   .near { --card: min(var(--cardW, 400px), 100vw - var(--panel) - 32px, (100vh - var(--topH, 60px) - 290px) * 1.78);
     position: absolute; z-index: 1000; bottom: 16px; inset-inline-start: calc(var(--panel) + 16px); width: max(280px, var(--card)); max-height: calc(100vh - var(--topH, 60px) - 32px); overflow-y: auto; scrollbar-width: none;
-    display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; --blink: 1.8s;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; --blink: 3.2s;
     background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); transform: translateZ(0); }
   .open .near { display: none; }  /* one thing at a time */
   .near .ask { margin: 0; padding-inline-end: 48px; color: var(--accent); font-weight: 600; }
@@ -426,10 +426,12 @@
   .near.old article { opacity: .45; }  /* paused or lost: where you were, nothing to claim */
   .near.old :is(.ask, .take, .later) { visibility: hidden; }
   .near .got, .claimpop { animation: got var(--blink) linear forwards; }
-  .claimpop { --blink: 1.8s; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(7,8,12,.75); border: 2.5px solid var(--green); }
-  .claimpop img { width: 24px; height: 24px; }
-  @keyframes got { 15%, 45% { opacity: .2; } 0%, 30%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  .claimpop { --blink: 3.2s; position: relative; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(7,8,12,.75); border: 4px solid var(--green); }
+  .claimpop img { width: 30px; height: 30px; }
+  .claimpop::after { content: ""; position: absolute; inset: -4px; border: 4px solid var(--green); border-radius: 50%; animation: ring .8s ease-out 3 forwards; }
+  @keyframes got { 11%, 33%, 56%, 78% { opacity: .15; } 0%, 22%, 44%, 67%, 89% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes ring { to { transform: scale(2.4); opacity: 0; } }
 
   /* first-run setup */
   .setup { position: absolute; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 24px;
@@ -737,6 +739,8 @@
       <button class="chip pick" data-guide="puzzles" data-i18n="cat.puzzles">Puzzles</button>
       <button class="chip pick" data-guide="other" data-i18n="cat.other">Other</button>
     </div>
+    <label class="switch" style="margin-top:8px"><span data-i18n="opt.hold">Stay on a stop until I claim or skip it</span><input type="checkbox" role="switch" data-opt="hold" aria-describedby="holdHint"></label>
+    <p class="hint" id="holdHint" data-i18n="opt.holdHint">For puzzles that send you around. Auto-collect is off on the route then.</p>
     <div class="row"><button class="primary" id="guideGo" disabled data-i18n="guide.start">Start route</button><button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button></div>
     <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line bends around water and cliffs as far as the map's picture shows them, so still mind walls and heights. Until the route ends, only its stops are offered to claim.</p>
   </section>
@@ -772,16 +776,19 @@
   </section>
   <section data-in="progress">
     <p class="label" data-i18n="page.regions">Regions</p>
-    <button class="nav-row" data-go="regions"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-near"/></svg></span><span class="what"><b data-i18n="row.regions">See and mark regions</b><small data-i18n="row.regionsSub">Tick off a whole region or nation at once</small></span></button>
+    <button class="nav-row" data-go="regions"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-near"/></svg></span><span class="what"><b data-i18n="row.regions">See and mark regions</b><small data-i18n="row.regionsSub">A region, a nation or every oculus at once</small></span></button>
   </section>
 
   <section data-in="regions">
-    <select id="region" aria-label="Regions" data-i18n-aria="page.regions"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
+    <p class="label" id="kindLabel" data-i18n="regions.what">What?</p>
+    <select id="kind" aria-labelledby="kindLabel"></select>
+    <p class="label" id="regionLabel" data-i18n="guide.where">Where?</p>
+    <select id="region" aria-labelledby="regionLabel"><option value="" data-i18n="regions.loading">Regions load after the map…</option></select>
     <div class="row" id="regBtns" style="margin-top:8px">
-      <button class="ghost" id="regDone" title="Claim everything in this region (Undo reverts it)" data-i18n="regions.done" data-i18n-title="regions.doneHint">Mark 100% explored</button>
-      <button class="ghost" id="regReset" title="Unclaim everything in this region" data-i18n="regions.reset" data-i18n-title="regions.resetHint">Reset</button>
+      <button class="ghost" id="regDone" data-i18n="regions.done">Mark 100% explored</button>
+      <button class="ghost" id="regReset" data-i18n="regions.reset">Reset</button>
     </div>
-    <p class="hint" data-i18n="regions.doneHint">Claim everything in this region (Undo reverts it)</p>
+    <p class="hint" data-i18n="regions.hint">Claims everything there, or only the kind you pick. Reset takes those claims back. Undo reverts either.</p>
     <div class="hoyo-note" id="regAsk" role="group" aria-labelledby="regAskText" style="margin-top:8px" hidden>
       <p id="regAskText" style="margin:0"></p>
       <div class="row" style="flex-wrap:wrap"><button class="primary" id="regYes"></button><button class="ghost tall" id="regNo" aria-describedby="regAskText" data-i18n="update.cancel">Cancel</button></div>
@@ -910,7 +917,7 @@
   <section data-in="track">
     <label class="switch"><span data-i18n="opt.autoStart">Start by itself when Genshin is open</span><input type="checkbox" id="autoStart" role="switch" data-opt="autoStart"></label>
     <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" id="autoCollect" role="switch" data-opt="autoCollect"></label>
-    <p class="hint" data-i18n="opt.autoCollectHint">Claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo toast. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which. One you undo stays until you claim or skip it yourself.</p>
+    <p class="hint" data-i18n="opt.autoCollectHint">Claims the chest, oculus or puzzle closest to you once you've stood at it for 6 seconds, or stopped at it and walked on. It blinks, and you can undo it. Only on the level you're on, so not the chest above your cave. One you undo stays until you claim or skip it yourself.</p>
   </section>
   <section data-in="track">
     <p class="label" data-i18n="preview.label">Minimap the app sees</p>
@@ -1087,7 +1094,7 @@
       </div>
           <label class="switch"><span data-i18n="opt.autoCollect">Auto-collect while tracking</span><input type="checkbox" role="switch" data-opt="autoCollect" aria-describedby="setupAutoHelp"></label>
         </div>
-        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims a chest, oculus or puzzle once you've stood on it or walked up to it and away, with an Undo button for a few seconds. Only on the level you're on, so not the chest above your cave. When two are close together, you pick which.</p>
+        <p id="setupAutoHelp" style="font-size:13px" data-i18n="setup.autoHelp">Auto-collect claims the chest, oculus or puzzle closest to you once you've stood at it for 6 seconds, or stopped at it and walked on, with an Undo button for a few seconds. Only on the level you're on, so not the chest above your cave.</p>
       </section>
     </div>
     <footer>
@@ -1494,7 +1501,7 @@ function setLang(i18n) {
   for (const el of nearEls.values()) el.remove();
   nearEls.clear(); drawNear();  // its photo and hint follow in the new language
   if (last.about) setAbout(last.about);
-  if (markers.length) { updateCount(); marksChanged(); }
+  if (markers.length) { fillKinds(); updateCount(); marksChanged(); }
   fillCharacters();
   if (routeItems.length) fillRouteItems();
   if (routeData) setRouteNext(routeData.next);
@@ -1682,7 +1689,7 @@ const Pins = L.Renderer.extend({
 function setMarkers(list, done, skips) {
   markers = list; byId = new Map(list.map((m, i) => [m.id, i])); claimed = new Set(done);
   for (const m of list) { m.cat = catOf(m); m.key = (m.area || "") + "|" + (m.region || ""); }
-  redrawPins(); setSkipped(skips);
+  fillKinds(); redrawPins(); setSkipped(skips);
 }
 function setSkipped(ids) { skipped = new Set(ids); marksChanged(); }
 let counting = 0;
@@ -1825,8 +1832,8 @@ function setClaimed(id, isClaimed) {
   marksChanged();
 }
 
-// just claimed: blinks twice and fades, on the map and in the next-to-you card (same timing as the in-game badge)
-const BLINK_MS = 1800;
+// just claimed: blinks four times and fades, on the map and in the next-to-you card (same timing as the in-game badge)
+const BLINK_MS = 3200;
 function claimPop(id) {
   const m = markers[byId.get(id)], el = nearEls.get(id);
   if (el) {
@@ -1836,7 +1843,7 @@ function claimPop(id) {
   if (!m || map.getZoom() < iconZoom()) return;
   const d = document.createElement("div"), src = m.icon && pins._img(m.icon); d.className = "claimpop";
   if (src) { const i = new Image(); i.alt = ""; i.src = src.src; d.append(i); } else d.textContent = "✓";
-  const pop = L.marker(ll(m.x, m.y), { icon: L.divIcon({ className: "", html: d, iconSize: [34, 34] }), interactive: false, keyboard: false }).addTo(map);
+  const pop = L.marker(ll(m.x, m.y), { icon: L.divIcon({ className: "", html: d, iconSize: [48, 48] }), interactive: false, keyboard: false }).addTo(map);
   setTimeout(() => pop.remove(), BLINK_MS);
 }
 
@@ -1935,47 +1942,65 @@ function regionCounts() {
   for (const m of markers) {
     if (m.area === undefined) continue;
     let r = by.get(m.key);
-    if (!r) by.set(m.key, r = { n: 0, c: 0, left: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) });
+    if (!r) by.set(m.key, r = { n: 0, c: 0, left: 0, kn: 0, kc: 0, ord: m.ord, nation: Math.floor(m.ord / 1e5) });
     r.n++; r.c += claimed.has(m.id); r.left += guideHas(m);
+    if (isKind(m)) { r.kn++; r.kc += claimed.has(m.id); }
   }
   return new Map([...by].sort(([a, x], [b, y]) => x.ord - y.ord || (a < b ? -1 : 1)));
 }
 
-// region picker: nation groups, each with the whole nation first, then its regions, with their claimed/total
-let nations = new Map(), asking = null;  // "area|*" -> its claimed/total. asking: about to mark (true) or reset (false) the picked nation
+// marking many at once: what (everything, a category or one kind, by its icon) and where (the map, a nation, a region), with claimed/total
+let nations = new Map(), asking = null;  // "*|*", "area|*" -> its claimed/total. asking: about to mark (true) or reset (false) the picked one of these
+const isKind = m => !$("kind").value || m.cat === $("kind").value || m.icon === $("kind").value;  // same rule as MainWindow.mark_regions
+function fillKinds() {  // once per map and language: the kinds it has
+  const sel = $("kind"), keep = sel.value, kinds = new Map(CATS.map(c => [c, new Map()]));
+  for (const m of markers) if (m.icon) kinds.get(m.cat).set(m.icon, m.type);
+  sel.replaceChildren(new Option(t("guide.everything"), ""), ...CATS.filter(c => kinds.get(c).size).map(c => new Option(t("cat." + c), c)));
+  for (const [c, types] of kinds) {
+    const g = document.createElement("optgroup"); g.label = t("cat." + c);
+    g.append(...[...types].sort((a, b) => a[1].localeCompare(b[1])).map(([icon, type]) => new Option(type, icon)));
+    if (types.size) sel.append(g);
+  }
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : "";
+}
 function updateRegions(by) {
   const sel = $("region"), keep = sel.value;
   if (!by.size) return;
   const groups = new Map(), opt = (region, r, k) => new Option(t("regions.option", { region, pct: Math.floor(100 * r.c / r.n), c: r.c, n: r.n }), k);
-  nations = new Map();
-  for (const [k, r] of by) {
+  const map = { name: t("guide.wholeMap"), n: 0, c: 0 };
+  nations = new Map([["*|*", map]]);
+  for (const [k, { kn: n, kc: c, nation }] of by) {
+    if (!n) continue;
     const [area, region] = k.split("|"), all = nations.get(area + "|*") || { name: area || t("regions.other"), n: 0, c: 0 };
-    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = all.name; g.dataset.nation = r.nation; groups.set(area, g); }
-    all.n += r.n; all.c += r.c; nations.set(area + "|*", all);
-    groups.get(area).append(opt(region || t("regions.elsewhere"), r, k));
+    if (!groups.has(area)) { const g = document.createElement("optgroup"); g.label = all.name; g.dataset.nation = nation; groups.set(area, g); }
+    for (const sum of [all, map]) { sum.n += n; sum.c += c; }
+    nations.set(area + "|*", all);
+    groups.get(area).append(opt(region || t("regions.elsewhere"), { n, c }, k));
   }
-  for (const [k, all] of nations) groups.get(k.slice(0, -2)).prepend(opt(t("guide.allOf", { name: all.name }), all, k));
-  sel.replaceChildren(...groups.values());
-  if (keep && (by.has(keep) || nations.has(keep))) sel.value = keep;
+  for (const [area, g] of groups) { const all = nations.get(area + "|*"); g.prepend(opt(t("guide.allOf", { name: all.name }), all, area + "|*")); }
+  sel.replaceChildren(opt(map.name, map, "*|*"), ...groups.values());
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : "*|*";
   drawAsk();
 }
-function drawAsk() {  // a whole nation is thousands of claims: ask first
-  const all = asking !== null && nations.get($("region").value), n = all && (asking ? all.n - all.c : all.c);
+const kindName = () => $("kind").value && $("kind").selectedOptions[0].text;
+function drawAsk() {  // a whole nation or map is thousands of claims: ask first
+  const all = asking !== null && nations.get($("region").value), n = all && (asking ? all.n - all.c : all.c), what = kindName();
+  $("regDone").textContent = $("regYes").textContent = t(what ? "regions.claimAll" : "regions.done");
   $("regAsk").hidden = !n; $("regBtns").hidden = !!n;
   if (!n) { asking = null; return; }
-  $("regAskText").textContent = t(asking ? "regions.askDone" : "regions.askReset", { name: all.name, n });
-  $("regYes").textContent = t(asking ? "regions.done" : "regions.reset");
+  $("regAskText").textContent = t((asking ? "regions.askDone" : "regions.askReset") + (what ? "Kind" : ""), { name: all.name, what, n });
+  if (!asking) $("regYes").textContent = t("regions.reset");
 }
 function markRegion(explored) {
   const k = $("region").value;
   if (!k) return;
   asking = explored; drawAsk();
-  if (asking === null) bridge.markRegion(k, explored);  // one region, or nothing to change
+  if (asking === null) bridge.markRegion(k, explored, $("kind").value);  // one region, or nothing to change
   else $("regNo").focus();
 }
 function closeAsk(yes) {
   const explored = asking; asking = null; drawAsk(); $(explored ? "regDone" : "regReset").focus();
-  if (yes) bridge.markRegion($("region").value, explored);
+  if (yes) bridge.markRegion($("region").value, explored, $("kind").value);
 }
 
 // ---------- player ----------
@@ -2955,6 +2980,7 @@ $("regReset").addEventListener("click", () => markRegion(false));
 $("regYes").addEventListener("click", () => closeAsk(true));
 $("regNo").addEventListener("click", () => closeAsk(false));
 $("region").addEventListener("change", () => { asking = null; drawAsk(); });
+$("kind").addEventListener("change", () => { asking = null; updateRegions(regionCounts()); });
 $("guideArea").addEventListener("change", () => fillGuide());
 for (const el of document.querySelectorAll("[data-guide]")) el.addEventListener("click", () => {
   const v = el.dataset.guide; guideCats = !v ? [] : guideCats.includes(v) ? guideCats.filter(c => c !== v) : [...guideCats, v]; fillGuide();

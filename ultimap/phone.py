@@ -47,7 +47,7 @@ CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str,
 ANDROID = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta"  # where the phone app is
 CODE = re.compile(f"[{CODE_CHARS}]{{10}}")
 MARKER_CALLS = ("toggleClaim", "claim", "setSkipped", "pointInfo")  # their first argument must be a pin on this map
-OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "allFloors", "rarity", "diff", "items")
+OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "allFloors", "rarity", "diff", "items", "hold")
 FILE = re.compile(r"(?:[a-z0-9_-][a-z0-9_.-]*/)*[a-z0-9_-][a-z0-9_.-]*\.(?:js|css|mp4|png|jpe?g|webp)", re.I)  # no "..", no drive letters
 
 
