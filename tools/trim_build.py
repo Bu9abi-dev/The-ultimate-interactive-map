@@ -18,7 +18,7 @@ drop += [qt / n for n in ("QtOpenGL.pyd", "QtPositioning.pyd", "QtQml.pyd", "QtQ
                           "opengl32sw.dll")]  # software OpenGL: Qt draws with Direct3D, which has its own fallback
 drop += [p for p in (qt / "resources").iterdir() if "devtools" in p.name or ".debug." in p.name]
 drop += qt.glob("translations/*.qm")  # Qt's own texts: the app has its own
-drop += [p for p in qt.glob("translations/qtwebengine_locales/*.pak") if p.stem not in ("en-US", "ar", "de")]  # others fall back to English
+drop += [p for p in qt.glob("translations/qtwebengine_locales/*.pak") if p.stem not in ("en-US", "ar", "de", "ru")]  # others fall back to English
 
 before = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
 for p in drop:

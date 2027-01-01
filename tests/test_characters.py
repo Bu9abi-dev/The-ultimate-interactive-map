@@ -7,7 +7,7 @@ CHARS = json.loads((Path(__file__).resolve().parents[1] / "ultimap" / "web" / "c
 def test_every_character_has_names_and_items():
     assert len(CHARS) > 120 and len({c["id"] for c in CHARS}) == len(CHARS)
     for c in CHARS:
-        assert c["name"]["en"] and c["name"]["de"], c
+        assert all(c["name"][lang] for lang in ("en", "de", "ru")), c
         assert c["needs"] and len(set(c["needs"])) == len(c["needs"]), c
 
 

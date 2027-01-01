@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -419,17 +419,27 @@ class IndexWorker(QThread):
 
 class IconWorker(QThread):
     """Fetches pin icons an earlier import missed, so pins stop showing letters, and underground layers
-    (floor tags, overlay images) an older import never had. Silent on failure."""
+    (floor tags, overlay images) an older import never had. First it puts the names into your language, if they're in
+    another one. Silent on failure."""
     done = Signal(int, int)  # map id, how many things were added
+    renamed = Signal(int, str)  # map id, HoYoLAB's language its names are in now
 
-    def __init__(self, lang: str = "en-us"):
+    def __init__(self, lang: str = "en-us", want: str = ""):
         super().__init__()
-        self.lang = lang  # the language the map's pins were downloaded in, so additions match them
+        self.lang = lang  # the language the map's names are in, so additions match them
+        self.want = want or lang  # the one they should be in
         self.map_id = MAP_ID  # fixed at start: a map switch mid-run mustn't mix two maps' files
 
     def run(self):
         n, lang, m = 0, self.lang, self.map_id
         out = str(map_dir(m))
+        if self.want != lang:
+            try:
+                importer.rename(out, self.want, m)
+                n, lang = 1, self.want
+                self.renamed.emit(m, lang)
+            except Exception as e:  # offline: the old names stay, try again next launch
+                log.warning("names stay in %s: %s", lang, e)
         try:
             n += importer.ensure_puzzles(out, lang=lang, map_id=m)
         except Exception as e:
@@ -1833,8 +1843,11 @@ class MainWindow(QMainWindow):
         self.setLayoutDirection(Qt.RightToLeft if self.lang_dir() == "rtl" else Qt.LeftToRight)
         self.install_i18n()  # for the next reload
         self.js("setLang", self.i18n_payload())
-        if self.db and i18n.hoyolab_lang() != self.data_lang():  # pin names don't change until "Update map"
-            self.js("toast", msg("msg.pinLang", data=tr(f"datalang.{i18n.hoyolab_lang()}")))
+        self.show_hotkeys(HOTKEYS)
+        self.js("setKeys", KEY)
+        self.send_maps()
+        if self.db and not self.icon_worker.isRunning():  # else on_icons does it
+            self.start_icons()  # pin and region names in the new language
         self.routes.load_items(MAP_ID)  # farming item names in the new language
         self.badge.forget()  # re-fetch hints in the new language
         self.asked = set()
@@ -1985,7 +1998,7 @@ class MainWindow(QMainWindow):
             QDesktopServices.openUrl(QUrl(LINKS[name] + ("?" + urlencode(fill) if fill else "")))
 
     def send_maps(self):
-        self.js("setMaps", {"list": [[i, n] for i, n in importer.MAPS.items()], "current": MAP_ID})
+        self.js("setMaps", {"list": [[i, tr(f"map.{i}")] for i in importer.MAPS], "current": MAP_ID})
 
     def switch_map(self, map_id: int, resume_title: str | None = None):
         global MAP_ID
@@ -2011,7 +2024,7 @@ class MainWindow(QMainWindow):
             self.start_import()  # downloads it, then reloads the page onto it
 
     def on_elsewhere(self, map_id):
-        self.after_load = msg("msg.switched", map=importer.MAPS[map_id])
+        self.after_load = msg("msg.switched", map=tr(f"map.{map_id}"))
         self.switch_map(map_id, self.title)
 
     def start_import(self):
@@ -2163,9 +2176,7 @@ class MainWindow(QMainWindow):
             self.after_load = None
         self.start_index()
         self.retire(getattr(self, "icon_worker", None))
-        self.icon_worker = IconWorker(self.data_lang())
-        self.icon_worker.done.connect(self.on_icons)
-        self.icon_worker.start()
+        self.start_icons()
         self.maybe_setup(wait=True)
         self.whats_new()
         self.routes.load_items(MAP_ID)
@@ -2180,6 +2191,13 @@ class MainWindow(QMainWindow):
             self.js("setArt", self.hd_art(hd))
             self.js("toast", msg("msg.hdReady"))
 
+    def start_icons(self):
+        self.icon_worker = w = IconWorker(self.data_lang(), i18n.hoyolab_lang())
+        w.renamed.connect(lambda map_id, lang: self.settings.setValue(f"dataLang/{map_id}", lang))
+        w.done.connect(self.on_icons)
+        w.finished.connect(lambda: w is self.icon_worker and w.want != i18n.hoyolab_lang() and self.start_icons())  # another was picked meanwhile
+        w.start()
+
     def on_icons(self, map_id, fetched):
         if map_id != MAP_ID:  # finished after a map switch
             return
@@ -2191,7 +2209,9 @@ class MainWindow(QMainWindow):
             self.badge._icons.clear()
             self.overlay._icons.clear()
             self.popout._icons.clear()
-            self.open_db()  # puzzles/floor tags were added to markers.json on disk
+            undo = self.undo_stack[:]
+            self.open_db()  # puzzles/floor tags/names were added to markers.json on disk
+            self.undo_stack[:] = undo  # same pins, same claims
             self.send_markers()
             self.send_floors()
         self.maybe_setup()  # regions are tagged now (or never will be this launch)
@@ -2215,8 +2235,8 @@ class MainWindow(QMainWindow):
         """First-run wizard, once per profile. wait: hold off until markers carry their region tags."""
         if not self.db or self.setup_open or (not force and self.settings.value(self.setup_key()) == "true"):
             return
-        if wait and not any("area" in m for m in self.db.markers):
-            return  # IconWorker adds the regions; on_icons calls us again
+        if wait and (not any("area" in m for m in self.db.markers) or self.data_lang() != i18n.hoyolab_lang()):
+            return  # IconWorker adds the regions, in your language; on_icons calls us again
         self.setup_open = True
         self.js("showSetup", {"profile": self.profile, "onedrive": onedrive_dir()})
 
@@ -2725,7 +2745,7 @@ class MainWindow(QMainWindow):
                 if (not area or m.get("area") == area and region in ("*", m.get("region", ""))) and self.db.left(m) and wanted(m, **only)]
         if left:
             name = area if region == "*" else region or area
-            self.routes.plan_guide(MAP_ID, name or importer.MAPS[MAP_ID], left, self.here())
+            self.routes.plan_guide(MAP_ID, name or tr(f"map.{MAP_ID}"), left, self.here())
         else:
             self.js("guideNone")
 
@@ -3034,7 +3054,7 @@ class MainWindow(QMainWindow):
         new = set(ids) - self.db.claimed
         if problem or not new:
             return self.send_hoyolab(msg(problem) if problem else msg("hoyo.nothingNew", n=len(set(ids))))
-        areas = Counter(m.get("area") or importer.MAPS[MAP_ID] for m in self.db.markers if m["id"] in new)
+        areas = Counter(m.get("area") or tr(f"map.{MAP_ID}") for m in self.db.markers if m["id"] in new)
         where = [f"{a} {n}" for a, n in areas.most_common()]
         if rest := len(new) - sum(areas.values()):  # another map's, or a kind of pin the app has no use for
             where.append(tr("hoyo.other", n=rest))
@@ -3082,7 +3102,7 @@ class MainWindow(QMainWindow):
 
     def show_hotkeys(self, keys):
         HOTKEYS.update(keys)
-        KEY.update({n: hotkeys.label(k) for n, k in keys.items()})
+        KEY.update({n: hotkeys.label(k, i18n.CURRENT) for n, k in keys.items()})
 
     def use_hotkeys(self, keys):
         self.show_hotkeys(keys)
@@ -3159,6 +3179,12 @@ def selftest(w, app):
     QTimer.singleShot(60000, lambda: app.exit(2))
 
 
+class QtWords(QTranslator):
+    """Qt's own word on a dialog of ours (New profile): the build leaves Qt's translations out."""
+    def translate(self, context, text, *_):
+        return tr("update.cancel") if text == "Cancel" else ""
+
+
 def main():
     global DATA
     QCoreApplication.setApplicationName(FOLDER)
@@ -3169,6 +3195,8 @@ def main():
     if start_as_admin(settings):
         return
     app = QApplication(sys.argv)
+    words = QtWords()
+    app.installTranslator(words)
     app.setWindowIcon(QIcon(str(HERE / "web" / "icon.ico")))
     if sys.platform == "win32" and not getattr(sys, "frozen", False):  # from source the taskbar would show Python's icon
         import ctypes

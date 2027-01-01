@@ -2,279 +2,334 @@
   {
     "en": ["Three overlay modes", "Safest draws nothing over the game and is on from the start. Medium shows only a small badge when something is close. Experimental turns every overlay on."],
     "ar": ["ثلاثة أوضاع للعرض فوق اللعبة", "وضع «الأكثر أمانًا» لا يرسم شيئًا فوق اللعبة، وهو المفعّل من البداية. وضع «متوسط» يعرض شارة صغيرة فقط عندما يكون شيء ما قريبًا. ووضع «تجريبي» يشغّل كل ما يمكن عرضه."],
-    "de": ["Drei Overlay-Modi", "„Sicherster“ zeichnet nichts über das Spiel und ist von Anfang an eingestellt. „Mittel“ zeigt nur eine kleine Anzeige, wenn etwas in der Nähe ist. „Experimentell“ schaltet alle Overlays ein."]
+    "de": ["Drei Overlay-Modi", "„Sicherster“ zeichnet nichts über das Spiel und ist von Anfang an eingestellt. „Mittel“ zeigt nur eine kleine Anzeige, wenn etwas in der Nähe ist. „Experimentell“ schaltet alle Overlays ein."],
+    "ru": ["Три режима оверлея", "«Осторожный» ничего не рисует поверх игры и включён с самого начала. «Средний» показывает только небольшую плашку, когда что-то рядом. «Экспериментальный» включает все оверлеи."]
   },
   {
     "en": ["Make everything bigger or smaller", "Drag the edge of the panel, or use the sliders under Widget sizes for the badge, the photo and the minimap icons."],
     "ar": ["كبّر أي شيء أو صغّره", "اسحب حافة اللوحة، أو استخدم أشرطة «أحجام العناصر» للشارة والصورة وأيقونات الخريطة المصغّرة."],
-    "de": ["Alles größer oder kleiner", "Zieh am Rand des Panels oder nutze die Regler unter „Größe der Elemente“ für Anzeige, Foto und Minikarten-Symbole."]
+    "de": ["Alles größer oder kleiner", "Zieh am Rand des Panels oder nutze die Regler unter „Größe der Elemente“ für Anzeige, Foto und Minikarten-Symbole."],
+    "ru": ["Сделайте всё больше или меньше", "Потяните за край панели или используйте ползунки для плашки, фото и значков на мини-карте в разделе размеров."]
   },
   {
     "en": ["Your phone as the second screen", "Scan a QR code and the map opens in your phone's browser and follows you while you play. Both need to be on the same home network."],
     "ar": ["هاتفك كشاشة ثانية", "امسح رمز QR لتُفتح الخريطة في متصفح هاتفك وتتبعك أثناء اللعب. يجب أن يكون الجهازان على الشبكة المنزلية نفسها."],
-    "de": ["Dein Handy als zweiter Bildschirm", "Scanne einen QR-Code, und die Karte öffnet sich im Browser deines Handys und folgt dir beim Spielen. Beide müssen im selben Heimnetz sein."]
+    "de": ["Dein Handy als zweiter Bildschirm", "Scanne einen QR-Code, und die Karte öffnet sich im Browser deines Handys und folgt dir beim Spielen. Beide müssen im selben Heimnetz sein."],
+    "ru": ["Телефон как второй экран", "Отсканируйте QR-код, и карта откроется в браузере телефона и будет следовать за вами, пока вы играете. Оба устройства должны быть в одной домашней сети."]
   },
   {
     "en": ["Guided routes", "Pick a region and what you want to collect. The map leads you like a GPS: where to teleport, then which way to walk."],
     "ar": ["مسارات موجَّهة", "اختر منطقة وما تريد جمعه، وستقودك الخريطة مثل نظام GPS: إلى أين تنتقل، ثم في أي اتجاه تمشي."],
-    "de": ["Geführte Routen", "Wähle eine Region und was du sammeln willst. Die Karte führt dich wie ein Navi: wohin du dich teleportierst und dann, wohin du läufst."]
+    "de": ["Geführte Routen", "Wähle eine Region und was du sammeln willst. Die Karte führt dich wie ein Navi: wohin du dich teleportierst und dann, wohin du läufst."],
+    "ru": ["Маршруты с подсказками", "Выберите регион и то, что хотите собрать. Карта ведёт вас как навигатор: куда телепортироваться и в какую сторону идти."]
   },
   {
     "en": ["See what's next to you, big", "Its photo and instructions open large on the map. When two things are close, press F8 for one or F9 for the other. Undo is now the ~ key, left of 1."],
     "ar": ["شاهد ما بجانبك بحجم كبير", "تظهر صورته وتعليماته كبيرة على الخريطة. وعند تقارب عنصرين، اضغط F8 لأحدهما أو F9 للآخر. وأصبح «تراجع» على المفتاح ~ بجانب الرقم 1."],
-    "de": ["Groß sehen, was neben dir ist", "Foto und Hinweise öffnen sich groß auf der Karte. Sind zwei Dinge nah, hakt F8 das eine ab und F9 das andere. „Rückgängig“ hat eine neue Taste, siehe „Tastenkürzel ändern“."]
+    "de": ["Groß sehen, was neben dir ist", "Foto und Hinweise öffnen sich groß auf der Karte. Sind zwei Dinge nah, hakt F8 das eine ab und F9 das andere. „Rückgängig“ hat eine neue Taste, siehe „Tastenkürzel ändern“."],
+    "ru": ["То, что рядом с вами, крупно", "Фото и подсказка открываются на карте крупно. Если рядом две метки, нажмите F8 для одной или F9 для другой. Отмена теперь на клавише ~, слева от 1."]
   },
   {
     "store": false,
     "en": ["Updates with one click", "When a new version is out, the app tells you when it starts. Press Update now and it does the rest."],
     "ar": ["تحديث بنقرة واحدة", "عند صدور إصدار جديد يخبرك التطبيق عند تشغيله. اضغط «حدّث الآن» وسيتولّى الباقي."],
-    "de": ["Updates mit einem Klick", "Gibt es eine neue Version, sagt es dir die App beim Start. Klick auf „Jetzt aktualisieren“, den Rest erledigt sie."]
+    "de": ["Updates mit einem Klick", "Gibt es eine neue Version, sagt es dir die App beim Start. Klick auf „Jetzt aktualisieren“, den Rest erledigt sie."],
+    "ru": ["Обновления одним нажатием", "Когда выходит новая версия, приложение сообщает об этом при запуске. Нажмите «Обновить сейчас», и оно сделает остальное."]
   },
   {
     "en": ["What's next to you, on your phone too", "Its photo and instructions open under the map on the phone, with a Claim button for each thing in reach."],
     "ar": ["ما بجانبك يظهر على هاتفك أيضًا", "تظهر صورته وتعليماته تحت الخريطة على الهاتف، مع زر «تحديد كمُجمَّع» لكل عنصر في متناولك."],
-    "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."]
+    "de": ["Was neben dir ist, auch auf dem Handy", "Foto und Hinweise öffnen sich auf dem Handy unter der Karte, mit einem Knopf zum Abhaken für jedes Ding in Reichweite."],
+    "ru": ["То, что рядом с вами, и на телефоне", "Фото и подсказка открываются на телефоне под картой, с кнопкой «Отметить» для всего, до чего можно дотянуться."]
   },
   {
     "en": ["Import from HoYoLAB, made simple", "No bookmark and no file any more: open your list, copy it, import it. You see what it adds first, and you can take it out again."],
     "ar": ["استيراد أسهل من HoYoLAB", "لا إشارة مرجعية ولا ملفات بعد الآن: افتح قائمتك وانسخها ثم استوردها. ترى أولًا ما سيُضاف، ويمكنك إزالته لاحقًا."],
-    "de": ["Import aus HoYoLAB, jetzt einfach", "Kein Lesezeichen und keine Datei mehr: Liste öffnen, kopieren, importieren. Du siehst vorher, was dazukommt, und kannst es wieder entfernen."]
+    "de": ["Import aus HoYoLAB, jetzt einfach", "Kein Lesezeichen und keine Datei mehr: Liste öffnen, kopieren, importieren. Du siehst vorher, was dazukommt, und kannst es wieder entfernen."],
+    "ru": ["Простой импорт из HoYoLAB", "Больше никаких закладок и файлов: откройте свой список, скопируйте его и импортируйте. Сначала вы видите, что добавится, и можете потом это убрать."]
   },
   {
     "en": ["Settings in one place", "Language, overlay mode, sizes, hotkeys and profiles are in the new Settings tab at the top of the panel. The language picker is next to the globe."],
     "ar": ["الإعدادات في مكان واحد", "اللغة ووضع العرض فوق اللعبة والأحجام والاختصارات والملفات الشخصية موجودة الآن في تبويب «الإعدادات» أعلى اللوحة. ولتغيير اللغة، ابحث عن رمز الكرة الأرضية."],
-    "de": ["Einstellungen an einem Ort", "Sprache, Overlay-Modus, Größen, Tastenkürzel und Profile findest du jetzt oben im Panel unter „Einstellungen“. Die Sprachauswahl ist neben der Weltkugel."]
+    "de": ["Einstellungen an einem Ort", "Sprache, Overlay-Modus, Größen, Tastenkürzel und Profile findest du jetzt oben im Panel unter „Einstellungen“. Die Sprachauswahl ist neben der Weltkugel."],
+    "ru": ["Все настройки в одном месте", "Язык, режим оверлея, размеры, горячие клавиши и профили теперь на новой вкладке «Настройки» вверху панели. Выбор языка находится рядом с глобусом."]
   },
   {
     "en": ["Arabic from left to right", "With the app in Arabic, a switch in Settings keeps the panel and buttons where they are in English."],
     "ar": ["العربية بترتيب من اليسار إلى اليمين", "عند استخدام التطبيق بالعربية، يمكنك من «الإعدادات» إبقاء اللوحة والأزرار في أماكنها كما في الواجهة الإنجليزية."],
-    "de": ["Arabisch von links nach rechts", "Ist die App auf Arabisch, lässt ein Schalter in den Einstellungen Panel und Knöpfe dort, wo sie auf Deutsch sind."]
+    "de": ["Arabisch von links nach rechts", "Ist die App auf Arabisch, lässt ein Schalter in den Einstellungen Panel und Knöpfe dort, wo sie auf Deutsch sind."],
+    "ru": ["Арабский слева направо", "Если приложение на арабском, переключатель в настройках оставляет панель и кнопки на тех же местах, что и в английском."]
   },
   {
     "en": ["A tour of the app", "It points at each part and says how to use it. It starts by itself once; to see it again, press Show me around at the bottom of the panel."],
     "ar": ["جولة في التطبيق", "تشير إلى كل جزء وتشرح طريقة استخدامه. تبدأ تلقائيًا مرة واحدة، ولمشاهدتها مجددًا اضغط «جولة في التطبيق» أسفل اللوحة."],
-    "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."]
+    "de": ["Ein Rundgang durch die App", "Er zeigt auf jeden Teil und erklärt, wie du ihn benutzt. Einmal startet er von selbst, danach über „Rundgang zeigen“ unten im Panel."],
+    "ru": ["Обзор приложения", "Он показывает каждую часть и объясняет, как ей пользоваться. Один раз он запускается сам, а чтобы увидеть его снова, нажмите «Показать, что где» внизу панели."]
   },
   {
     "en": ["A better map on your phone", "Nearby, Routes and Filters are tabs now. Drag the sheet up for more list or down for more map, and tap any pin to see its photo large."],
     "ar": ["خريطة أفضل على هاتفك", "أصبحت «بالقرب منك» و«المسارات» و«التصفية» علامات تبويب. اسحب اللوحة للأعلى لقائمة أكبر أو للأسفل لخريطة أكبر، والمس أي علامة لترى صورتها كبيرة."],
-    "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."]
+    "de": ["Bessere Karte auf dem Handy", "„In der Nähe“, „Routen“ und „Filter“ sind jetzt Tabs. Zieh die Leiste hoch für mehr Liste oder runter für mehr Karte, und tippe auf eine Markierung, um ihr Foto groß zu sehen."],
+    "ru": ["Карта на телефоне стала лучше", "«Рядом», «Маршруты» и «Фильтры» теперь вкладки. Потяните лист вверх, чтобы видеть больше списка, или вниз, чтобы видеть больше карты. Нажмите на любую метку, чтобы увидеть фото крупно."]
   },
   {
     "en": ["Pick what's on the map", "It starts with chests, oculi and puzzles. Everything else is off until you switch it on: enemies, flowers, ores and more are under Show, each with its picture."],
     "ar": ["اختر ما يظهر على الخريطة", "تبدأ الخريطة بالصناديق وOculi والألغاز. وكل ما عدا ذلك مخفي حتى تختاره: الأعداء والأزهار والخامات وغيرها تحت «إظهار»، ولكل منها صورته."],
-    "de": ["Du bestimmst, was die Karte zeigt", "Am Anfang sind es Truhen, Oculi und Rätsel. Alles andere ist aus, bis du es einschaltest: Gegner, Blumen, Erze und mehr sind unter „Anzeigen“, jeweils mit Bild."]
+    "de": ["Du bestimmst, was die Karte zeigt", "Am Anfang sind es Truhen, Oculi und Rätsel. Alles andere ist aus, bis du es einschaltest: Gegner, Blumen, Erze und mehr sind unter „Anzeigen“, jeweils mit Bild."],
+    "ru": ["Выберите, что показывать на карте", "Сначала на карте сундуки, окулы и загадки. Всё остальное выключено, пока вы не включите: враги, цветы, руда и другое в разделе «Показывать», каждое со своей картинкой."]
   },
   {
     "en": ["Farming routes for any item", "Under Farm an item, pick crystal cores, a flower, an ore or an enemy, and a nation. It leads you like the guided route, the places with the most first."],
     "ar": ["مسارات تجميع لأي عنصر", "ضمن «تجميع عنصر» اختر Crystal Core أو زهرة أو خامة أو عدوًا، ثم اختر الأمة. يقودك كالمسار الموجَّه، والأماكن الأغنى أولًا."],
-    "de": ["Farm-Routen für jeden Gegenstand", "Unter „Gegenstand farmen“ wählst du Kristallkerne, eine Blume, ein Erz oder einen Gegner und die Nation. Es führt dich wie die geführte Route, die ergiebigsten Orte zuerst."]
+    "de": ["Farm-Routen für jeden Gegenstand", "Unter „Gegenstand farmen“ wählst du Kristallkerne, eine Blume, ein Erz oder einen Gegner und die Nation. Es führt dich wie die geführte Route, die ergiebigsten Orte zuerst."],
+    "ru": ["Маршруты для фарма любого предмета", "В разделе «Фарм предмета» выберите ядра кристаллов, цветок, руду или врага и страну. Карта ведёт вас как обычный маршрут, начиная с самых богатых мест."]
   },
   {
     "en": ["Lighter on your PC", "Following you in the game takes far less processor time and memory than before, and the app is ready sooner after you open it. The first start after this update prepares the map once more, which takes a moment."],
     "ar": ["أخف على جهازك", "تتبُّع موقعك في اللعبة يستهلك الآن أقل بكثير من المعالج والذاكرة، والتطبيق يصبح جاهزًا أسرع بعد فتحه. عند أول تشغيل بعد هذا التحديث تُجهَّز الخريطة مرة أخرى، ويستغرق ذلك لحظات."],
-    "de": ["Schont deinen PC", "Dich im Spiel zu verfolgen braucht viel weniger Prozessorzeit und Speicher als bisher, und die App ist nach dem Öffnen schneller bereit. Beim ersten Start nach diesem Update wird die Karte einmal neu vorbereitet, das dauert einen Moment."]
+    "de": ["Schont deinen PC", "Dich im Spiel zu verfolgen braucht viel weniger Prozessorzeit und Speicher als bisher, und die App ist nach dem Öffnen schneller bereit. Beim ersten Start nach diesem Update wird die Karte einmal neu vorbereitet, das dauert einen Moment."],
+    "ru": ["Меньше нагрузка на ПК", "Отслеживание теперь тратит намного меньше времени процессора и памяти, а приложение быстрее готово после запуска. При первом запуске после этого обновления карта подготавливается заново, это займёт немного времени."]
   },
   {
     "en": ["It finds you underground", "In caves, palaces and tunnels the app now follows you too, and the map above goes dim like in the game, so you see the level you're on. Guided routes lead you in through the right entrance."],
     "ar": ["يجدك تحت الأرض", "يتتبعك التطبيق الآن في الكهوف والقصور والأنفاق أيضًا، وتخفت الخريطة من حولها كما في اللعبة، فترى الطابق الذي أنت فيه. والمسارات الموجَّهة تقودك إلى المدخل الصحيح."],
-    "de": ["Findet dich auch unter der Erde", "In Höhlen, Palästen und Tunneln folgt dir die App jetzt auch. Die Karte darüber wird dunkel wie im Spiel, sodass du die Ebene siehst, auf der du bist. Geführte Routen bringen dich durch den richtigen Eingang hinein."]
+    "de": ["Findet dich auch unter der Erde", "In Höhlen, Palästen und Tunneln folgt dir die App jetzt auch. Die Karte darüber wird dunkel wie im Spiel, sodass du die Ebene siehst, auf der du bist. Geführte Routen bringen dich durch den richtigen Eingang hinein."],
+    "ru": ["Находит вас под землёй", "Приложение теперь следует за вами и в пещерах, дворцах и туннелях, а карта над ними тускнеет, как в игре, чтобы был виден ваш уровень. Маршруты ведут через нужный вход."]
   },
   {
     "en": ["It finds you in cities and under pins", "The game zooms the minimap in when you walk into a city like Mondstadt, and the app lost you there. Now it follows you in, and it looks past the shop icons and pins that cover your minimap, so you can keep your pins."],
     "ar": ["يجدك في المدن وتحت العلامات", "تُقرّب اللعبة الخريطة المصغرة عند دخولك مدينة مثل موندشتات، وكان التطبيق يفقدك هناك. الآن يتتبعك داخلها، ويتجاهل أيقونات المتاجر والعلامات التي تغطي خريطتك المصغرة، فيمكنك الاحتفاظ بعلاماتك."],
-    "de": ["Findet dich in Städten und unter Markierungen", "In Städten wie Mondstadt zoomt das Spiel die Minikarte heran, und die App hat dich dort verloren. Jetzt folgt sie dir hinein und blickt durch Ladensymbole und Markierungen auf deiner Minikarte hindurch. Du kannst deine Markierungen also behalten."]
+    "de": ["Findet dich in Städten und unter Markierungen", "In Städten wie Mondstadt zoomt das Spiel die Minikarte heran, und die App hat dich dort verloren. Jetzt folgt sie dir hinein und blickt durch Ladensymbole und Markierungen auf deiner Minikarte hindurch. Du kannst deine Markierungen also behalten."],
+    "ru": ["Находит вас в городах и под метками", "Когда вы входите в город вроде Мондштадта, игра приближает мини-карту, и раньше приложение вас там теряло. Теперь оно идёт за вами и не обращает внимания на значки магазинов и ваши метки на мини-карте, так что их можно оставить."]
   },
   {
     "en": ["Hotkeys listen only while you play", "The app notices your key presses only while the game or the app is in front, and you can switch hotkeys off in Settings. About & safety now lists everything it reads."],
     "ar": ["الاختصارات تعمل أثناء اللعب فقط", "لا يلاحظ التطبيق ضغطات المفاتيح إلا عندما تكون اللعبة أو التطبيق في المقدمة، ويمكنك إيقاف الاختصارات من «الإعدادات». وتجد الآن كل ما يقرؤه في «حول التطبيق والأمان»."],
-    "de": ["Hotkeys hören nur beim Spielen zu", "Die App bemerkt Tastendrücke nur, solange das Spiel oder die App im Vordergrund ist, und unter „Einstellungen“ kannst du Hotkeys ausschalten. „Info & Sicherheit“ nennt jetzt alles, was sie liest."]
+    "de": ["Hotkeys hören nur beim Spielen zu", "Die App bemerkt Tastendrücke nur, solange das Spiel oder die App im Vordergrund ist, und unter „Einstellungen“ kannst du Hotkeys ausschalten. „Info & Sicherheit“ nennt jetzt alles, was sie liest."],
+    "ru": ["Горячие клавиши слушают, только пока вы играете", "Приложение замечает нажатия, только пока на переднем плане игра или оно само, а горячие клавиши можно выключить в настройках. Раздел «О приложении и безопасности» теперь перечисляет всё, что оно читает."]
   },
   {
     "en": ["Report a problem", "Something doesn't work? At the bottom of the panel, Report a problem helps you tell the developer. You see everything before you send it."],
     "ar": ["الإبلاغ عن مشكلة", "هل هناك شيء لا يعمل؟ في أسفل اللوحة يساعدك «الإبلاغ عن مشكلة» على إخبار المطوّر. وترى كل شيء قبل إرساله."],
-    "de": ["Problem melden", "Etwas geht nicht? Unten im Panel hilft dir „Problem melden“, dem Entwickler Bescheid zu geben. Du siehst alles, bevor du es abschickst."]
+    "de": ["Problem melden", "Etwas geht nicht? Unten im Panel hilft dir „Problem melden“, dem Entwickler Bescheid zu geben. Du siehst alles, bevor du es abschickst."],
+    "ru": ["Сообщить о проблеме", "Что-то не работает? Внизу панели есть кнопка «Сообщить о проблеме»: она поможет написать разработчику. Вы видите всё, прежде чем отправить."]
   },
   {
     "en": ["A lighter, calmer look", "The app has a new look: a plain light sidebar like in any other app, text that is easy to read and clear buttons. The long list in it is now four short tabs: Map, Routes, Filters and Settings. The phone map has the new look too."],
     "ar": ["مظهر أفتح وأهدأ", "للتطبيق مظهر جديد: شريط جانبي فاتح وبسيط كأي تطبيق آخر، ونص سهل القراءة وأزرار واضحة. والقائمة الطويلة فيه صارت أربعة تبويبات قصيرة: الخريطة والمسارات والتصفية والإعدادات. ولخريطة الهاتف المظهر الجديد أيضًا."],
-    "de": ["Ein helleres, ruhigeres Aussehen", "Die App sieht neu aus: eine schlichte, helle Seitenleiste wie in anderen Apps, gut lesbarer Text und klare Schaltflächen. Die lange Liste darin ist jetzt in vier kurze Tabs geteilt: Karte, Routen, Filter und Einstellungen. Auch die Karte auf dem Handy sieht neu aus."]
+    "de": ["Ein helleres, ruhigeres Aussehen", "Die App sieht neu aus: eine schlichte, helle Seitenleiste wie in anderen Apps, gut lesbarer Text und klare Schaltflächen. Die lange Liste darin ist jetzt in vier kurze Tabs geteilt: Karte, Routen, Filter und Einstellungen. Auch die Karte auf dem Handy sieht neu aus."],
+    "ru": ["Светлее и спокойнее", "У приложения новый вид: простая светлая панель, как в любом другом приложении, легко читаемый текст и понятные кнопки. Длинный список стал четырьмя короткими вкладками: «Карта», «Маршруты», «Фильтры» и «Настройки». Карта на телефоне выглядит так же."]
   },
   {
     "en": ["Follows you on more PCs", "On Windows 10 and older versions of Windows 11, the app can now follow you while the game is behind other windows. Windows 10 draws a yellow frame around the game while the app reads it."],
     "ar": ["يتتبّعك على أجهزة أكثر", "على Windows 10 والإصدارات الأقدم من Windows 11، يستطيع التطبيق الآن تتبّعك حتى واللعبة خلف نوافذ أخرى. ويرسم Windows 10 إطارًا أصفر حول اللعبة أثناء قراءتها."],
-    "de": ["Folgt dir auf mehr PCs", "Unter Windows 10 und älteren Versionen von Windows 11 kann die App dir jetzt auch folgen, wenn das Spiel hinter anderen Fenstern liegt. Windows 10 zeichnet dabei einen gelben Rahmen um das Spiel."]
+    "de": ["Folgt dir auf mehr PCs", "Unter Windows 10 und älteren Versionen von Windows 11 kann die App dir jetzt auch folgen, wenn das Spiel hinter anderen Fenstern liegt. Windows 10 zeichnet dabei einen gelben Rahmen um das Spiel."],
+    "ru": ["Работает на большем числе ПК", "В Windows 10 и старых версиях Windows 11 приложение теперь следует за вами, даже когда игра позади других окон. Windows 10 рисует жёлтую рамку вокруг игры, пока приложение её читает."]
   },
   {
     "en": ["Phone: tabs always in reach", "Next to a chest, the card on your phone no longer covers the tabs: Routes and Filters are one tap away."],
     "ar": ["الهاتف: التبويبات دائمًا في متناولك", "بجانب الصندوق لم تعد البطاقة على هاتفك تغطي التبويبات: المسارات والتصفية على بُعد نقرة واحدة."],
-    "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."]
+    "de": ["Handy: Tabs immer erreichbar", "Neben einer Truhe verdeckt die Karte auf dem Handy die Tabs nicht mehr: Routen und Filter sind einen Tipp entfernt."],
+    "ru": ["Телефон: вкладки всегда под рукой", "Карточка рядом с сундуком больше не закрывает вкладки на телефоне: до «Маршрутов» и «Фильтров» одно нажатие."]
   },
   {
     "en": ["Routes stick to their stops", "While a route runs, only its stops are offered to claim, auto-collect claims nothing else, and the in-game minimap icons show nothing else. The big map still shows everything."],
     "ar": ["المسار يلتزم بمحطاته", "أثناء المسار لا تُعرض عليك للتجميع إلا محطاته، ولا يحدّد الجمع التلقائي غيرها، ولا تظهر أيقونات غيرها على خريطة اللعبة المصغرة. أما الخريطة الكبيرة فتُظهر كل شيء كالمعتاد."],
-    "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, automatisch abgehakt wird nichts anderes, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."]
+    "de": ["Routen bleiben bei ihren Stopps", "Während einer Route werden dir nur ihre Stopps zum Abhaken angeboten, automatisch abgehakt wird nichts anderes, und auf der Minikarte im Spiel erscheint nichts anderes. Die große Karte zeigt weiterhin alles."],
+    "ru": ["Маршрут держится своих точек", "Пока идёт маршрут, отмечать предлагаются только его точки, автоотметка не трогает остальное, и значки на мини-карте в игре тоже показывают только их. На большой карте по-прежнему видно всё."]
   },
   {
     "en": ["Dark mode", "Prefer it dark? At the top of Settings, Appearance lets you pick Light, Dark or Same as Windows. It starts on Same as Windows, and the phone map follows your choice."],
     "ar": ["الوضع الداكن", "تفضّل الوضع الداكن؟ في أعلى الإعدادات، يتيح لك «المظهر» اختيار فاتح أو داكن أو مثل Windows. يبدأ على «مثل Windows»، وخريطة الهاتف تتبع اختيارك."],
-    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."]
+    "de": ["Dunkelmodus", "Lieber dunkel? Ganz oben in den Einstellungen wählst du unter „Aussehen“ Hell, Dunkel oder Wie Windows. Voreingestellt ist „Wie Windows“, und die Karte auf dem Handy folgt deiner Wahl."],
+    "ru": ["Тёмное оформление", "Любите потемнее? Вверху настроек, в разделе «Оформление», можно выбрать светлое, тёмное или как в Windows. Сначала стоит «Как в Windows», и карта на телефоне следует вашему выбору."]
   },
   {
     "en": ["Mark a whole nation at once", "Under Filters, Regions, pick All of Mondstadt or any other nation and press Mark 100% explored. What you already claimed stays. One Undo takes it back, and a reset can be undone now too."],
     "ar": ["حدّد أمة كاملة دفعة واحدة", "في «التصفية» ثم «المناطق»، اختر موندشتات بالكامل أو أي أمة أخرى واضغط «تحديد كمكتملة». ما جمعته من قبل يبقى كما هو. ويكفي تراجع واحد لإلغاء ذلك، وصار بالإمكان التراجع عن إعادة التعيين أيضًا."],
-    "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."]
+    "de": ["Eine ganze Nation auf einmal abhaken", "Wähle unter Filter bei Regionen „Mondstadt komplett“ oder eine andere Nation und drück „100 % erkundet“. Deine bisherigen Haken bleiben. Einmal Rückgängig nimmt alles zurück, und auch ein Zurücksetzen lässt sich jetzt rückgängig machen."],
+    "ru": ["Отметьте сразу целую страну", "В разделе «Фильтры», «Регионы» выберите весь Мондштадт или любую другую страну и нажмите «Исследовано на 100 %». То, что уже отмечено, останется. Одна отмена возвращает всё назад, и сброс теперь тоже можно отменить."]
   },
   {
     "en": ["Choose what shows over the game", "The new Custom overlay mode in Settings has a switch for each part: badge, photo, minimap icons, route path and pop-out map. So you can have the route path without the icons."],
     "ar": ["اختر ما يظهر فوق اللعبة", "وضع «مخصّص» الجديد في «الإعدادات» فيه مفتاح لكل جزء: الشارة والصورة وأيقونات الخريطة المصغّرة ومسار الطريق والخريطة المنبثقة. فيمكنك إظهار مسار الطريق من دون الأيقونات."],
-    "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."]
+    "de": ["Wähle, was über dem Spiel erscheint", "Der neue Overlay-Modus „Eigener“ in den Einstellungen hat einen Schalter für jeden Teil: Anzeige, Foto, Symbole auf der Minimap, Routenlinie und schwebende Karte. So geht auch die Routenlinie ohne die Symbole."],
+    "ru": ["Выберите, что видно поверх игры", "В новом режиме оверлея «Свой» у каждой части есть переключатель: плашка, фото, значки на мини-карте, линия маршрута и плавающая карта. Так можно оставить линию маршрута без значков."]
   },
   {
     "en": ["A calmer panel and map", "The panel no longer jumps when the nearest thing changes or you open a menu, and the map no longer goes dark for a moment when the game's screen does."],
     "ar": ["لوحة وخريطة أكثر ثباتًا", "لم تعد اللوحة تقفز عندما يتغير أقرب شيء إليك أو تفتح قائمة، ولم تعد الخريطة تُظلم للحظة عندما تُظلم شاشة اللعبة."],
-    "de": ["Ruhigere Leiste und Karte", "Die Leiste springt nicht mehr, wenn sich das Nächstgelegene ändert oder du ein Menü öffnest, und die Karte wird nicht mehr kurz dunkel, wenn der Bildschirm im Spiel es wird."]
+    "de": ["Ruhigere Leiste und Karte", "Die Leiste springt nicht mehr, wenn sich das Nächstgelegene ändert oder du ein Menü öffnest, und die Karte wird nicht mehr kurz dunkel, wenn der Bildschirm im Spiel es wird."],
+    "ru": ["Панель и карта стали спокойнее", "Панель больше не прыгает, когда меняется ближайшая метка или вы открываете меню, а карта больше не темнеет на мгновение вместе с экраном игры."]
   },
   {
     "en": ["No enemies unless you ask for them", "Chests, oculi and puzzles no longer bring hilichurls and slimes along: those are under Other now. Click any pin to see which filter shows it and turn it off. And an item you picked to farm can be unselected: click it again."],
     "ar": ["لا أعداء إلا إذا طلبتهم", "لم تعد الصناديق والـ Oculi والألغاز تُظهر معها Hilichurl وSlime: صارت الآن ضمن «أخرى». انقر على أي علامة لترى أي تصفية تعرضها وأوقفها. ويمكنك إلغاء اختيار عنصر اخترته للجمع: انقر عليه مرة أخرى."],
-    "de": ["Gegner nur, wenn du sie willst", "Truhen, Oculi und Rätsel bringen keine Hilichurle und Schleime mehr mit: Die stehen jetzt unter Sonstiges. Klick auf einen Pin, um zu sehen, welcher Filter sie zeigt, und schalte ihn aus. Und einen Gegenstand, den du farmen wolltest, wählst du mit einem weiteren Klick wieder ab."]
+    "de": ["Gegner nur, wenn du sie willst", "Truhen, Oculi und Rätsel bringen keine Hilichurle und Schleime mehr mit: Die stehen jetzt unter Sonstiges. Klick auf einen Pin, um zu sehen, welcher Filter sie zeigt, und schalte ihn aus. Und einen Gegenstand, den du farmen wolltest, wählst du mit einem weiteren Klick wieder ab."],
+    "ru": ["Никаких врагов, пока вы не попросите", "Вместе с сундуками, окулами и загадками больше не появляются хиличурлы и слаймы: теперь они в разделе «Прочее». Нажмите на метку, чтобы увидеть, какой фильтр её показывает, и выключить его. А выбор предмета для фарма можно снять: нажмите на него ещё раз."]
   },
   {
     "en": ["Help is at the top now", "Check for updates and Report a problem are buttons at the top of the app. The update check always answers, also when you already have the latest version."],
     "ar": ["المساعدة صارت في الأعلى", "«التحقق من التحديثات» و«الإبلاغ عن مشكلة» زران في أعلى التطبيق. والتحقق من التحديثات يجيبك دائمًا، حتى لو كان لديك أحدث إصدار."],
-    "de": ["Hilfe ist jetzt ganz oben", "„Updates suchen“ und „Problem melden“ sind jetzt Schaltflächen oben in der App. Die Update-Suche antwortet immer, auch wenn du schon die neueste Version hast."]
+    "de": ["Hilfe ist jetzt ganz oben", "„Updates suchen“ und „Problem melden“ sind jetzt Schaltflächen oben in der App. Die Update-Suche antwortet immer, auch wenn du schon die neueste Version hast."],
+    "ru": ["Помощь теперь вверху", "«Проверить обновления» и «Сообщить о проблеме» теперь кнопки вверху приложения. Проверка обновлений всегда отвечает, даже если у вас уже последняя версия."]
   },
   {
     "en": ["New name and logo: Catlas", "The app is now called Catlas, also in the Start menu, and its logo is a cat folded out of a paper map; your claims and settings are all still here."],
     "ar": ["اسم وشعار جديدان: Catlas", "صار اسم التطبيق Catlas، وفي قائمة «ابدأ» أيضًا، وشعاره قطة مطوية من خريطة ورقية؛ وكل ما جمعته وإعداداتك باقية كما هي."],
-    "de": ["Neuer Name, neues Logo: Catlas", "Die App heißt jetzt Catlas, auch im Startmenü, und ihr Logo ist eine Katze, gefaltet aus einer Landkarte; alles, was du abgehakt hast, und deine Einstellungen sind noch da."]
+    "de": ["Neuer Name, neues Logo: Catlas", "Die App heißt jetzt Catlas, auch im Startmenü, und ihr Logo ist eine Katze, gefaltet aus einer Landkarte; alles, was du abgehakt hast, und deine Einstellungen sind noch da."],
+    "ru": ["Новое имя и логотип: Catlas", "Приложение теперь называется Catlas, в том числе в меню «Пуск», а его логотип: кот, сложенный из бумажной карты. Все ваши отметки и настройки на месте."]
   },
   {
     "en": ["Stop a route from the Routes tab", "While a route runs, a Stop route button sits next to Start route, for guided routes and for farming an item."],
     "ar": ["أوقف المسار من تبويب المسارات", "ما دام المسار يعمل، يظهر زر «إيقاف المسار» بجانب «ابدأ المسار»، للمسار الموجَّه ولجمع الأغراض أيضًا."],
-    "de": ["Route im Tab „Routen“ beenden", "Solange eine Route läuft, steht neben „Route starten“ die Schaltfläche „Route beenden“, bei geführten Routen und beim Farmen."]
+    "de": ["Route im Tab „Routen“ beenden", "Solange eine Route läuft, steht neben „Route starten“ die Schaltfläche „Route beenden“, bei geführten Routen und beim Farmen."],
+    "ru": ["Остановить маршрут можно на вкладке «Маршруты»", "Пока идёт маршрут, рядом с «Начать маршрут» есть кнопка «Закончить маршрут»: и для маршрутов с подсказками, и для фарма предмета."]
   },
   {
     "en": ["Underground maps stay hidden when you zoom", "Zooming in no longer brings up every underground map; you still see the one you are in and the one of a pin you open, and a switch in the panel shows them all."],
     "ar": ["خرائط ما تحت الأرض لا تظهر عند التقريب", "لم يعد التقريب يُظهر كل خرائط ما تحت الأرض؛ ما زلت ترى خريطة المكان الذي أنت فيه وخريطة العلامة التي تفتحها، ومفتاح في اللوحة يُظهرها كلها."],
-    "de": ["Unterirdische Karten bleiben beim Zoomen aus", "Beim Hineinzoomen erscheinen nicht mehr alle unterirdischen Karten; du siehst weiter die, in der du bist, und die eines geöffneten Pins, und ein Schalter in der Seitenleiste zeigt alle."]
+    "de": ["Unterirdische Karten bleiben beim Zoomen aus", "Beim Hineinzoomen erscheinen nicht mehr alle unterirdischen Karten; du siehst weiter die, in der du bist, und die eines geöffneten Pins, und ein Schalter in der Seitenleiste zeigt alle."],
+    "ru": ["Подземные карты не мешают при приближении", "При приближении больше не появляются все подземные карты сразу: видна только та, где вы находитесь, и карта открытой метки. Переключатель на панели показывает их все."]
   },
   {
     "en": ["A calmer map to start with", "The map starts with oculi, chests and the main puzzles. Robots, barriers and other things only one region has are now under Other, and Remarkable Chests wait under Rarity and difficulty."],
     "ar": ["خريطة أهدأ في البداية", "تبدأ الخريطة بالـ Oculi والصناديق والألغاز الرئيسية. الروبوتات والحواجز وغيرها مما يخص منطقة واحدة صارت ضمن «أخرى»، والصناديق المميزة (Remarkable) ضمن «الندرة والصعوبة»."],
-    "de": ["Eine ruhigere Karte zum Start", "Die Karte startet mit Oculi, Truhen und den wichtigsten Rätseln. Roboter, Barrieren und anderes, das es nur in einer Region gibt, stehen jetzt unter „Sonstiges“, besondere Truhen (Remarkable) unter „Seltenheit und Schwierigkeit“."]
+    "de": ["Eine ruhigere Karte zum Start", "Die Karte startet mit Oculi, Truhen und den wichtigsten Rätseln. Roboter, Barrieren und anderes, das es nur in einer Region gibt, stehen jetzt unter „Sonstiges“, besondere Truhen (Remarkable) unter „Seltenheit und Schwierigkeit“."],
+    "ru": ["Для начала карта спокойнее", "Сначала на карте окулы, сундуки и главные загадки. Роботы, барьеры и другое, что есть только в одном регионе, теперь в разделе «Прочее», а удивительные сундуки ждут в разделе «Редкость и сложность»."]
   },
   {
     "en": ["Auto-collect is now on", "What you stand on or walk up to is claimed by itself, with an Undo button. If you switched it off before, it stays off. The switch is in Settings."],
     "ar": ["الجمع التلقائي مفعّل الآن", "ما تقف عليه أو تقترب منه يُحدَّد كمُجمَّع تلقائيًا، مع زر للتراجع. إن كنت قد أوقفته من قبل، فسيبقى متوقفًا. تجد مفتاح التشغيل في الإعدادات."],
-    "de": ["Automatisches Abhaken ist jetzt an", "Worauf du stehst oder wo du hingehst, wird von selbst abgehakt, mit Rückgängig-Knopf. Hattest du es ausgeschaltet, bleibt es aus. Den Schalter findest du in den Einstellungen."]
+    "de": ["Automatisches Abhaken ist jetzt an", "Worauf du stehst oder wo du hingehst, wird von selbst abgehakt, mit Rückgängig-Knopf. Hattest du es ausgeschaltet, bleibt es aus. Den Schalter findest du in den Einstellungen."],
+    "ru": ["Автоотметка теперь включена", "То, на чём вы стоите или к чему подходите, отмечается само, с кнопкой «Отменить». Если вы выключали это раньше, оно останется выключенным. Переключатель находится в настройках."]
   },
   {
     "store": false,
     "en": ["Hotkeys ready from the start", "The app now starts as administrator, so hotkeys work in the game right away. Windows asks for your OK each time; you can switch it off in Settings. The window also always fits your screen now."],
     "ar": ["الاختصارات جاهزة من البداية", "يبدأ التطبيق الآن كمسؤول، فتعمل الاختصارات داخل اللعبة مباشرة. يطلب Windows موافقتك في كل مرة، ويمكنك إيقاف ذلك من «الإعدادات». كما أصبحت النافذة تناسب شاشتك دائمًا."],
-    "de": ["Hotkeys von Anfang an bereit", "Die App startet jetzt als Administrator, damit Hotkeys im Spiel sofort funktionieren. Windows fragt jedes Mal nach deinem OK; in den Einstellungen kannst du es ausschalten. Außerdem passt das Fenster jetzt immer auf deinen Bildschirm."]
+    "de": ["Hotkeys von Anfang an bereit", "Die App startet jetzt als Administrator, damit Hotkeys im Spiel sofort funktionieren. Windows fragt jedes Mal nach deinem OK; in den Einstellungen kannst du es ausschalten. Außerdem passt das Fenster jetzt immer auf deinen Bildschirm."],
+    "ru": ["Горячие клавиши готовы сразу", "Приложение теперь запускается от имени администратора, поэтому горячие клавиши сразу работают в игре. Windows каждый раз спрашивает разрешение; это можно выключить в настройках. И окно теперь всегда помещается на экране."]
   },
   {
     "store": false,
     "en": ["Updates without the setup window", "Press Update now and keep using the map. The new version installs in the background, and the app opens again by itself. This works for the portable version too."],
     "ar": ["تحديثات بلا نافذة تثبيت", "اضغط «حدّث الآن» وتابع استخدام الخريطة. يُثبَّت الإصدار الجديد في الخلفية، ثم يُفتح التطبيق من جديد من تلقاء نفسه. يعمل ذلك مع النسخة المحمولة أيضًا."],
-    "de": ["Updates ohne Setup-Fenster", "Klick auf „Jetzt aktualisieren“ und nutz die Karte weiter. Die neue Version wird im Hintergrund installiert, dann startet die App von selbst neu. Das geht auch mit der portablen Version."]
+    "de": ["Updates ohne Setup-Fenster", "Klick auf „Jetzt aktualisieren“ und nutz die Karte weiter. Die neue Version wird im Hintergrund installiert, dann startet die App von selbst neu. Das geht auch mit der portablen Version."],
+    "ru": ["Обновления без окна установки", "Нажмите «Обновить сейчас» и пользуйтесь картой дальше. Новая версия установится в фоне, и приложение откроется снова само. Для портативной версии это тоже работает."]
   },
   {
     "en": ["Farming routes remember what you farmed", "Stop a farming route whenever you like. The next one leaves out the enemies and items you already got until they respawn. The Routes tab shows how many and when the first one is back."],
     "ar": ["مسارات الجمع تتذكر ما جمعته", "أوقف مسار الجمع متى شئت. المسار التالي يستثني الأعداء والأغراض التي حصلت عليها حتى تعود للظهور. يعرض تبويب المسارات عددها وموعد عودة أولها."],
-    "de": ["Farmrouten merken sich, was du gefarmt hast", "Beende eine Farmroute, wann du willst. Die nächste lässt Gegner und Gegenstände aus, die du schon hast, bis sie wieder da sind. Der Tab „Routen“ zeigt, wie viele es sind und wann der erste zurück ist."]
+    "de": ["Farmrouten merken sich, was du gefarmt hast", "Beende eine Farmroute, wann du willst. Die nächste lässt Gegner und Gegenstände aus, die du schon hast, bis sie wieder da sind. Der Tab „Routen“ zeigt, wie viele es sind und wann der erste zurück ist."],
+    "ru": ["Маршруты помнят, что вы собрали", "Останавливайте маршрут для фарма когда угодно. Следующий пропустит врагов и предметы, которые вы уже взяли, пока они не появятся снова. На вкладке «Маршруты» видно, сколько их и когда вернётся первый."]
   },
   {
     "en": ["No more black window", "On some PCs the window stayed black. The app now notices and restarts itself without the graphics card; a switch in Settings does it by hand."],
     "ar": ["لا مزيد من النافذة السوداء", "في بعض الحواسيب كانت النافذة تبقى سوداء. يلاحظ التطبيق ذلك الآن ويعيد تشغيل نفسه دون بطاقة الرسوميات، ويمكنك فعل ذلك يدويًا بمفتاح في «الإعدادات»."],
-    "de": ["Kein schwarzes Fenster mehr", "Auf manchen PCs blieb das Fenster schwarz. Die App merkt das jetzt und startet ohne die Grafikkarte neu; in den Einstellungen geht das auch von Hand."]
+    "de": ["Kein schwarzes Fenster mehr", "Auf manchen PCs blieb das Fenster schwarz. Die App merkt das jetzt und startet ohne die Grafikkarte neu; in den Einstellungen geht das auch von Hand."],
+    "ru": ["Больше никакого чёрного окна", "На некоторых ПК окно оставалось чёрным. Теперь приложение замечает это и перезапускается без видеокарты, а переключатель в настройках делает это вручную."]
   },
   {
     "en": ["The map download survives a bad connection", "One dropped connection used to stop the whole download. The app now tries again by itself, and Try again goes on where it stopped."],
     "ar": ["تنزيل الخريطة يتحمّل الاتصال الضعيف", "كان انقطاع واحد يوقف التنزيل كله. يعيد التطبيق المحاولة الآن بنفسه، ويُستكمل التنزيل من حيث توقف عند الضغط على «إعادة المحاولة»."],
-    "de": ["Der Kartendownload übersteht schlechte Verbindungen", "Bisher brach eine einzige verlorene Verbindung den ganzen Download ab. Jetzt versucht es die App von selbst noch einmal, und „Erneut versuchen“ macht dort weiter, wo es stehen blieb."]
+    "de": ["Der Kartendownload übersteht schlechte Verbindungen", "Bisher brach eine einzige verlorene Verbindung den ganzen Download ab. Jetzt versucht es die App von selbst noch einmal, und „Erneut versuchen“ macht dort weiter, wo es stehen blieb."],
+    "ru": ["Загрузка карты переживёт плохую связь", "Раньше один обрыв останавливал всю загрузку. Теперь приложение пробует снова само, а «Повторить» продолжает с того же места."]
   },
   {
     "en": ["Works with any Windows user name", "If your Windows user name had Arabic or other special letters, the map couldn't be saved. Now it can."],
     "ar": ["يعمل مع أي اسم مستخدم في Windows", "إذا كان اسم المستخدم في Windows مكتوبًا بالعربية أو بأحرف خاصة، كان يتعذّر حفظ الخريطة. أما الآن فتُحفظ بشكل طبيعي."],
-    "de": ["Läuft mit jedem Windows-Benutzernamen", "Mit arabischen Zeichen oder Umlauten im Windows-Benutzernamen ließ sich die Karte nicht speichern. Jetzt geht es."]
+    "de": ["Läuft mit jedem Windows-Benutzernamen", "Mit arabischen Zeichen oder Umlauten im Windows-Benutzernamen ließ sich die Karte nicht speichern. Jetzt geht es."],
+    "ru": ["Работает с любым именем пользователя Windows", "Если в имени пользователя Windows были кириллица, арабские или другие особые буквы, карту не удавалось сохранить. Теперь всё получается."]
   },
   {
     "en": ["Play with a controller", "The game's controller layout makes the minimap smaller and moves it, so the app read your place wrong. It now finds the minimap by itself, also when you switch while playing."],
     "ar": ["العب بيد التحكم", "تصغّر واجهة يد التحكم في اللعبة الخريطةَ المصغّرة وتنقلها، فكان التطبيق يقرأ موقعك خطأً. أصبح الآن يجدها بنفسه، حتى عند التبديل أثناء اللعب."],
-    "de": ["Mit dem Controller spielen", "Die Controller-Oberfläche des Spiels macht die Minikarte kleiner und verschiebt sie, darum las die App deinen Ort falsch. Jetzt findet sie die Minikarte von selbst, auch wenn du beim Spielen umschaltest."]
+    "de": ["Mit dem Controller spielen", "Die Controller-Oberfläche des Spiels macht die Minikarte kleiner und verschiebt sie, darum las die App deinen Ort falsch. Jetzt findet sie die Minikarte von selbst, auch wenn du beim Spielen umschaltest."],
+    "ru": ["Играйте с контроллером", "В интерфейсе для контроллера мини-карта меньше и стоит в другом месте, поэтому приложение неверно определяло, где вы. Теперь оно находит мини-карту само, даже если вы переключаетесь во время игры."]
   },
   {
     "en": ["Bring back claimed and skipped pins", "My progress, From a Catlas file, now adds skipped pins too. Pick claimed and skipped together if you have both files. Undo takes it all back."],
     "ar": ["استعادة العناصر المُجمَّعة والمتخطّاة", "يضيف «من ملف Catlas» في صفحة «تقدّمي» الآن العناصر المتخطّاة أيضًا. إذا كان لديك الملفان claimed وskipped فاخترهما معًا. ويمكنك التراجع عن ذلك كله."],
-    "de": ["Abgehakte und übersprungene Pins zurückholen", "„Aus einer Catlas-Datei“ unter „Mein Fortschritt“ holt jetzt auch übersprungene Pins zurück. Hast du beide Dateien, wähle claimed und skipped zusammen aus. Rückgängig nimmt alles zurück."]
+    "de": ["Abgehakte und übersprungene Pins zurückholen", "„Aus einer Catlas-Datei“ unter „Mein Fortschritt“ holt jetzt auch übersprungene Pins zurück. Hast du beide Dateien, wähle claimed und skipped zusammen aus. Rückgängig nimmt alles zurück."],
+    "ru": ["Верните отмеченные и пропущенные метки", "«Мой прогресс», «Из файла Catlas» теперь добавляет и пропущенные метки. Выберите claimed и skipped вместе, если у вас есть оба файла. Отмена возвращает всё назад."]
   },
   {
     "en": ["A new look: one thing at a time", "The map fills the window. Five buttons on the left open one page each, and a photo card shows what's near you, with Claim and Skip. Your files, HoYoLAB and backups are under My progress."],
     "ar": ["شكل جديد: شيء واحد في كل مرة", "تملأ الخريطة النافذة، وتفتح خمسة أزرار جانبية صفحة لكل منها، وتعرض بطاقة مصوّرة ما هو قريب منك مع زرَّي التحديد والتخطّي. وتجد ملفاتك وHoYoLAB والنسخ الاحتياطي في «تقدّمي»."],
-    "de": ["Neues Aussehen: eins nach dem anderen", "Die Karte füllt das Fenster. Fünf Knöpfe links öffnen je eine Seite, und eine Fotokarte zeigt, was in deiner Nähe ist, mit Abhaken und Überspringen. Dateien, HoYoLAB und Sicherungen findest du unter „Mein Fortschritt“."]
+    "de": ["Neues Aussehen: eins nach dem anderen", "Die Karte füllt das Fenster. Fünf Knöpfe links öffnen je eine Seite, und eine Fotokarte zeigt, was in deiner Nähe ist, mit Abhaken und Überspringen. Dateien, HoYoLAB und Sicherungen findest du unter „Mein Fortschritt“."],
+    "ru": ["Новый вид: всё по очереди", "Карта занимает всё окно. Пять кнопок слева открывают по одной странице, а карточка с фото показывает, что рядом, с кнопками «Отметить» и «Пропустить». Ваши файлы, HoYoLAB и копии: в разделе «Мой прогресс»."]
   },
   {
     "en": ["Hint boxes stay still", "The small box that explains a button or names a pin no longer blinks when the pointer moves a little. Long ones now fit in a few lines."],
     "ar": ["مربعات التلميح ثابتة", "المربع الصغير الذي يشرح زرًا أو يذكر اسم علامة لم يعد يومض عندما يتحرك المؤشر قليلًا، والنصوص الطويلة تظهر الآن في بضعة أسطر."],
-    "de": ["Hinweisfelder bleiben ruhig", "Das kleine Feld, das einen Knopf erklärt oder einen Pin benennt, blinkt nicht mehr, wenn sich der Mauszeiger ein wenig bewegt. Lange Texte passen jetzt in ein paar Zeilen."]
+    "de": ["Hinweisfelder bleiben ruhig", "Das kleine Feld, das einen Knopf erklärt oder einen Pin benennt, blinkt nicht mehr, wenn sich der Mauszeiger ein wenig bewegt. Lange Texte passen jetzt in ein paar Zeilen."],
+    "ru": ["Подсказки не дёргаются", "Маленькое окошко, которое объясняет кнопку или называет метку, больше не мигает, когда указатель чуть сдвигается. Длинные подсказки теперь помещаются в несколько строк."]
   },
   {
     "en": ["Much lighter on your PC", "The map only draws when something changes, and rests while the game covers it. Finding your place takes half the work, and the app is ready a second or two sooner."],
     "ar": ["أخف بكثير على جهازك", "لا تُرسم الخريطة إلا عند تغيّر شيء ما، وتتوقف عن الرسم حين تغطيها اللعبة. ويحتاج تحديد موقعك إلى نصف الجهد، ويصبح التطبيق جاهزًا أبكر بثانية أو ثانيتين."],
-    "de": ["Viel leichter für deinen PC", "Die Karte zeichnet nur, wenn sich etwas ändert, und ruht, solange das Spiel sie verdeckt. Deinen Ort zu finden kostet halb so viel Arbeit, und die App ist ein bis zwei Sekunden früher bereit."]
+    "de": ["Viel leichter für deinen PC", "Die Karte zeichnet nur, wenn sich etwas ändert, und ruht, solange das Spiel sie verdeckt. Deinen Ort zu finden kostet halb so viel Arbeit, und die App ist ein bis zwei Sekunden früher bereit."],
+    "ru": ["Намного легче для ПК", "Карта рисуется, только когда что-то меняется, и отдыхает, пока её закрывает игра. Чтобы найти ваше место, нужно вдвое меньше работы, а приложение готово на секунду-две раньше."]
   },
   {
     "en": ["Routes find the real way in", "For places behind a mirror the route now sends you to the waypoint inside the palace, then to the mirror, with its name and photo. It also gets what's next to you before going far away."],
     "ar": ["المسارات تعرف المدخل الحقيقي", "للأماكن التي خلف مرآة، يرسلك المسار الآن إلى نقطة الانتقال داخل القصر ثم إلى المرآة، مع اسمها وصورتها. كما يبدأ بما هو بجانبك قبل الذهاب بعيدًا."],
-    "de": ["Routen kennen den echten Eingang", "Zu Orten hinter einem Spiegel führt dich die Route jetzt erst zum Wegpunkt im Palast und dann zum Spiegel, mit Name und Foto. Und sie holt zuerst, was neben dir liegt, bevor es weit weg geht."]
+    "de": ["Routen kennen den echten Eingang", "Zu Orten hinter einem Spiegel führt dich die Route jetzt erst zum Wegpunkt im Palast und dann zum Spiegel, mit Name und Foto. Und sie holt zuerst, was neben dir liegt, bevor es weit weg geht."],
+    "ru": ["Маршруты находят настоящий вход", "К местам за зеркалом маршрут теперь ведёт через точку телепортации внутри дворца, а затем к зеркалу, с его названием и фото. И сначала он собирает то, что рядом, а уже потом уходит далеко."]
   },
   {
     "en": ["What you undo stays", "Undo a claim and auto-collect leaves that pin alone from then on, also after a restart. It stays on the map and on your route until you claim or skip it yourself."],
     "ar": ["ما تتراجع عنه يبقى", "إذا تراجعت عن تحديد عنصر، فلن يحدّده الجمع التلقائي مرة أخرى، حتى بعد إعادة تشغيل التطبيق. ويبقى على الخريطة وفي مسارك حتى تحدّده أو تتخطّاه بنفسك."],
-    "de": ["Was du rückgängig machst, bleibt", "Nimmst du ein Abhaken zurück, lässt das automatische Abhaken diesen Pin von da an in Ruhe, auch nach einem Neustart. Er bleibt auf der Karte und in deiner Route, bis du ihn selbst abhakst oder überspringst."]
+    "de": ["Was du rückgängig machst, bleibt", "Nimmst du ein Abhaken zurück, lässt das automatische Abhaken diesen Pin von da an in Ruhe, auch nach einem Neustart. Er bleibt auf der Karte und in deiner Route, bis du ihn selbst abhakst oder überspringst."],
+    "ru": ["Что отменено, то отменено", "Отмените отметку, и автоотметка больше не тронет эту метку, даже после перезапуска. Она останется на карте и в маршруте, пока вы сами её не отметите или не пропустите."]
   },
   {
     "en": ["Routes that never ended", "Routes no longer send you to a cave far away for a few underground places, or back through the passage you just took. Crystal Core, Starshroom and the Fontaine and Natlan routes finish again."],
     "ar": ["مسارات لم تكن تنتهي", "لم تعد المسارات ترسلك إلى كهف بعيد من أجل بعض الأماكن تحت الأرض، ولا تعيدك عبر الممر الذي عبرته للتو. مسارات Crystal Core و Starshroom ومسارات Fontaine و Natlan تكتمل من جديد."],
-    "de": ["Routen, die nie endeten", "Routen schicken dich für ein paar unterirdische Orte nicht mehr zu einer weit entfernten Höhle und auch nicht zurück durch den Durchgang, den du gerade genommen hast. Crystal Core, Starshroom und die Routen in Fontaine und Natlan gehen wieder zu Ende."]
+    "de": ["Routen, die nie endeten", "Routen schicken dich für ein paar unterirdische Orte nicht mehr zu einer weit entfernten Höhle und auch nicht zurück durch den Durchgang, den du gerade genommen hast. Crystal Core, Starshroom und die Routen in Fontaine und Natlan gehen wieder zu Ende."],
+    "ru": ["Маршруты, которые никогда не заканчивались", "Маршруты больше не отправляют вас в далёкую пещеру ради нескольких подземных мест или обратно через только что пройденный проход. Маршруты за ядрами кристаллов и звёздными грибами, а также по Фонтейну и Натлану снова доходят до конца."]
   },
   {
     "en": ["A reminder when the map is old", "When your map was downloaded over 30 days ago, Catlas offers Update map, so new chests and regions are not missing. The window also opens where and how large you left it."],
     "ar": ["تذكير عندما تصبح الخريطة قديمة", "إذا مرّ أكثر من 30 يومًا على تنزيل خريطتك، يعرض عليك Catlas «تحديث الخريطة» حتى لا تنقصك صناديق ومناطق جديدة. كما تُفتح النافذة في المكان والحجم اللذين تركتها عليهما."],
-    "de": ["Ein Hinweis, wenn die Karte alt ist", "Wurde deine Karte vor über 30 Tagen heruntergeladen, bietet Catlas „Karte aktualisieren“ an, damit keine neuen Truhen und Gebiete fehlen. Außerdem öffnet sich das Fenster dort und so groß, wie du es verlassen hast."]
+    "de": ["Ein Hinweis, wenn die Karte alt ist", "Wurde deine Karte vor über 30 Tagen heruntergeladen, bietet Catlas „Karte aktualisieren“ an, damit keine neuen Truhen und Gebiete fehlen. Außerdem öffnet sich das Fenster dort und so groß, wie du es verlassen hast."],
+    "ru": ["Напоминание о старой карте", "Если карта скачана больше 30 дней назад, Catlas предлагает «Обновить карту», чтобы не пропустить новые сундуки и регионы. А окно открывается там же и того же размера, каким вы его оставили."]
   },
   {
     "en": ["Auto-collect is more careful", "It no longer claims a chest, oculus or puzzle that you only run past. Walk right up to it, or stand still next to it for two seconds, and it is claimed as before."],
     "ar": ["الجمع التلقائي صار أدقّ", "لم يعد يحدّد كمُجمَّع صندوقًا أو Oculus أو لغزًا مررت بقربه فقط. اقترب منه تمامًا، أو قف بجانبه ثانيتين دون حركة، فيُحدَّد كما كان."],
-    "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."]
+    "de": ["Automatisches Abhaken ist vorsichtiger", "Eine Truhe, ein Oculus oder ein Rätsel, an denen du nur vorbeiläufst, werden nicht mehr abgehakt. Geh ganz heran oder bleib zwei Sekunden daneben stehen, dann wird wie bisher abgehakt."],
+    "ru": ["Автоотметка стала осторожнее", "Она больше не отмечает сундук, окул или загадку, мимо которых вы просто пробежали. Подойдите вплотную или постойте рядом две секунды, и метка отметится, как раньше."]
   },
   {
     "en": ["Softer routes that know the ground", "Route lines are now smooth curves that bend around water and cliffs, follow roads and stay in a cave's halls. Routes also teleport instead of sending you on a long swim when that's quicker."],
     "ar": ["مسارات أنعم تعرف الأرض", "أصبحت خطوط المسارات منحنيات ناعمة تلتف حول الماء والمنحدرات، وتتبع الطرق وتبقى داخل ممرات الكهوف. كما تنقلك المسارات إلى نقطة انتقال بدل السباحة الطويلة عندما يكون ذلك أسرع."],
-    "de": ["Weichere Routen, die das Gelände kennen", "Routenlinien sind jetzt weiche Kurven, die Wasser und Klippen ausweichen, Straßen folgen und in den Gängen der Höhlen bleiben. Und Routen teleportieren dich, statt dich weit schwimmen zu lassen, wenn das schneller ist."]
+    "de": ["Weichere Routen, die das Gelände kennen", "Routenlinien sind jetzt weiche Kurven, die Wasser und Klippen ausweichen, Straßen folgen und in den Gängen der Höhlen bleiben. Und Routen teleportieren dich, statt dich weit schwimmen zu lassen, wenn das schneller ist."],
+    "ru": ["Плавные маршруты, которые знают местность", "Линии маршрута теперь плавные: огибают воду и скалы, идут по дорогам и держатся залов пещеры. А если так быстрее, маршрут предлагает телепорт вместо долгого заплыва."]
   },
   {
     "en": ["Asks “which of the two” less often", "Catlas now asks which of two things you picked up only when they are in the same spot. With some distance between them, it offers just the one closer to you."],
     "ar": ["يسأل «أيّهما؟» أقل من قبل", "صار Catlas يسألك أيّ العنصرين جمعت فقط حين يكونان في المكان نفسه. وإذا كانت بينهما مسافة، يعرض عليك الأقرب إليك فقط."],
-    "de": ["Fragt seltener „welches von beiden“", "Catlas fragt jetzt nur noch, welches von zwei Dingen du eingesammelt hast, wenn beide an derselben Stelle liegen. Liegt etwas Abstand dazwischen, bietet es nur das nähere an."]
+    "de": ["Fragt seltener „welches von beiden“", "Catlas fragt jetzt nur noch, welches von zwei Dingen du eingesammelt hast, wenn beide an derselben Stelle liegen. Liegt etwas Abstand dazwischen, bietet es nur das nähere an."],
+    "ru": ["Реже спрашивает «что из двух»", "Catlas теперь спрашивает, что из двух вы взяли, только когда они в одном месте. Если между ними есть расстояние, он предлагает то, что ближе."]
   },
   {
     "en": ["Pins beside your route", "On a route, pins that are not part of it stay faint and get clearer as you come near, so you notice them on the way. They are never as solid as the route's own, and you can still click one to claim it."],
     "ar": ["العلامات بجانب مسارك", "أثناء المسار تبقى العلامات التي ليست منه باهتة، وتزداد وضوحًا كلما اقتربت منها لتلاحظها في طريقك. لا تصير أبدًا بوضوح علامات المسار نفسه، ويمكنك النقر على أيٍّ منها لتحديدها كمُجمَّعة."],
-    "de": ["Pins neben deiner Route", "Auf einer Route bleiben Pins, die nicht dazugehören, blass und werden deutlicher, je näher du kommst, damit du sie unterwegs bemerkst. Sie sind nie so kräftig wie die der Route, und du kannst sie weiterhin anklicken und abhaken."]
+    "de": ["Pins neben deiner Route", "Auf einer Route bleiben Pins, die nicht dazugehören, blass und werden deutlicher, je näher du kommst, damit du sie unterwegs bemerkst. Sie sind nie so kräftig wie die der Route, und du kannst sie weiterhin anklicken und abhaken."],
+    "ru": ["Метки рядом с маршрутом", "Метки, которые не входят в маршрут, остаются бледными и становятся чётче, когда вы подходите, так что вы заметите их по пути. Они никогда не такие яркие, как точки маршрута, и их по-прежнему можно нажать и отметить."]
   },
   {
     "en": ["Feedback, and answers to common questions", "The new Feedback button at the bottom left opens a short form for bugs, ideas and questions. For a bug, attach the full log and a screenshot. Settings now has an FAQ too."],
     "ar": ["ملاحظاتك، وإجابات عن الأسئلة الشائعة", "يفتح زر «ملاحظات» الجديد في أسفل الشريط الجانبي نموذجًا قصيرًا للمشكلات والأفكار والأسئلة. إذا كانت مشكلة، فأرفق السجل الكامل ولقطة شاشة. وفي «الإعدادات» صفحة جديدة للأسئلة الشائعة."],
-    "de": ["Feedback und Antworten auf häufige Fragen", "Der neue Knopf „Feedback“ unten am Rand öffnet ein kurzes Formular für Fehler, Ideen und Fragen. Häng bei einem Fehler das volle Protokoll und einen Screenshot an. In den Einstellungen gibt es jetzt auch häufige Fragen."]
+    "de": ["Feedback und Antworten auf häufige Fragen", "Der neue Knopf „Feedback“ unten am Rand öffnet ein kurzes Formular für Fehler, Ideen und Fragen. Häng bei einem Fehler das volle Protokoll und einen Screenshot an. In den Einstellungen gibt es jetzt auch häufige Fragen."],
+    "ru": ["Отзывы и ответы на частые вопросы", "Новая кнопка «Отзыв» слева внизу открывает короткую форму для ошибок, идей и вопросов. К ошибке прикрепите полный журнал и скриншот. В настройках теперь есть и частые вопросы."]
   },
   {
     "en": ["Catlas for Android (beta)", "Catlas is now an Android app too, for playing Genshin on the same device. The map floats over the game, sits on a second screen, or opens on a second phone. It is new and has been tried on very few devices. Get it from the Releases page on GitHub."],
     "ar": ["Catlas لنظام Android (تجريبي)", "أصبح Catlas تطبيقًا لنظام Android أيضًا، لمن يلعب Genshin على الجهاز نفسه. الخريطة تطفو فوق اللعبة، أو تستقر على شاشة ثانية، أو تُفتح على هاتف ثانٍ. التطبيق جديد وجُرّب على أجهزة قليلة جدًا. نزّله من صفحة الإصدارات على GitHub."],
-    "de": ["Catlas für Android (Beta)", "Catlas gibt es jetzt auch als Android-App, wenn du Genshin auf demselben Gerät spielst. Die Karte schwebt über dem Spiel, liegt auf einem zweiten Bildschirm oder öffnet sich auf einem zweiten Handy. Sie ist neu und wurde auf sehr wenigen Geräten ausprobiert. Du bekommst sie auf der Releases-Seite bei GitHub."]
+    "de": ["Catlas für Android (Beta)", "Catlas gibt es jetzt auch als Android-App, wenn du Genshin auf demselben Gerät spielst. Die Karte schwebt über dem Spiel, liegt auf einem zweiten Bildschirm oder öffnet sich auf einem zweiten Handy. Sie ist neu und wurde auf sehr wenigen Geräten ausprobiert. Du bekommst sie auf der Releases-Seite bei GitHub."],
+    "ru": ["Catlas для Android (бета)", "Catlas теперь есть и для Android, если вы играете в Genshin на том же устройстве. Карта плавает поверх игры, лежит на втором экране или открывается на втором телефоне. Приложение новое, и его проверили на очень немногих устройствах. Скачать его можно на странице Releases на GitHub."]
   }
 ]

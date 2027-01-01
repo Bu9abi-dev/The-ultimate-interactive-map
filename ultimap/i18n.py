@@ -16,7 +16,7 @@ from pathlib import Path
 DIR = Path(__file__).resolve().parent / "web" / "i18n"
 DEFAULT = "en"
 # HoYoLAB's data languages for pin names and hints; no Arabic there, so it falls back to English.
-HOYOLAB = {"en": "en-us", "de": "de-de"}
+HOYOLAB = {"en": "en-us", "de": "de-de", "ru": "ru-ru"}
 CURRENT = DEFAULT
 
 

@@ -125,7 +125,17 @@
   .nav-row small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
   .nav-row small:empty { display: none; }
   .nav-row.warn small { color: var(--accent); }
-  .globe { flex: none; color: var(--ink); fill: none; stroke: currentColor; stroke-width: 2; }
+  /* drawn, not emoji: Windows shows a flag emoji as two letters */
+  .flag { flex: none; width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line-hi); }
+  /* flags in the open list too, where the browser can (Chromium 135). Elsewhere it lists the names alone */
+  @supports (appearance: base-select) {
+    select[data-lang], select[data-lang]::picker(select) { appearance: base-select; }
+    select[data-lang] { align-items: center; }
+    select[data-lang]::picker(select) { padding: 4px; border: 1px solid var(--line-hi); border-radius: 12px; background: var(--raised); color: var(--fg); box-shadow: var(--shadow); }
+    select[data-lang] option { min-height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 8px; }
+    select[data-lang] option:is(:hover, :focus-visible) { background: var(--hover); }
+    select[data-lang] option::checkmark { order: 1; margin-inline-start: auto; }
+  }
 
   .status { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-inline-start: auto; padding-block: 4px; padding-inline: 16px 4px; border-radius: 22px; cursor: pointer;
     background: var(--surface); border: 1px solid var(--line-hi); box-shadow: var(--shadow); transition: border-color .15s; }
@@ -481,7 +491,7 @@
   #langAsk { margin: 0; text-align: center; font: 600 18px/1.6 "Segoe UI Variable Display", "Segoe UI", Tahoma, sans-serif; }
   #langAsk span { display: block; text-align: center; }
   .langs { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  .langs button { min-height: 52px; border-radius: 12px; cursor: pointer; font: 600 17px "Segoe UI", Tahoma, sans-serif;
+  .langs button { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 12px; cursor: pointer; font: 600 17px "Segoe UI", Tahoma, sans-serif;
     color: var(--fg); background: var(--raised); border: 1px solid var(--line-hi); }
   .langs button:hover { border-color: var(--ink); background: var(--hover); }
   /* walkthrough: a hole in the shade over the part it's about, and a card beside it */
@@ -653,7 +663,7 @@
 <!-- The logo, drawn once and shown with <use href="#logo">. Same drawing as tools/logo-small.svg, which makes the icons. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><g id="logo"><g transform="translate(256 256) scale(1.06) translate(-256 -245)"><path d="M90.8 80.6Q100 52 122.7 71.6L179.9 120.8Q186 126 194.0 126.0L318.0 126.0Q326 126 332.1 120.8L389.3 71.6Q412 52 421.2 80.6L444.0 151.3Q452 176 456.0 201.7L464.8 258.4Q470 292 455.0 322.5L433.2 367.1Q420 394 392.8 406.7L340.5 431.2Q326 438 310.0 438.0L202.0 438.0Q186 438 171.5 431.2L119.2 406.7Q92 394 78.8 367.1L57.0 322.5Q42 292 47.2 258.4L56.0 201.7Q60 176 68.0 151.3Z" fill="#FFF6E0"/><path d="M186 127H326V437H186Z" fill="#F3E3BC"/><path d="M186 130V434M326 130V434" stroke="#36435E" stroke-width="12" opacity=".18"/><path d="M114 90Q112 84 118 89L166 130Q170 134 165 136L102 165Q97 167 98 161Z" fill="#FFB3A1"/><path d="M398 90Q400 84 394 89L346 130Q342 134 347 136L410 165Q415 167 414 161Z" fill="#FFB3A1"/><path d="M90.8 80.6Q100 52 122.7 71.6L179.9 120.8Q186 126 194.0 126.0L318.0 126.0Q326 126 332.1 120.8L389.3 71.6Q412 52 421.2 80.6L444.0 151.3Q452 176 456.0 201.7L464.8 258.4Q470 292 455.0 322.5L433.2 367.1Q420 394 392.8 406.7L340.5 431.2Q326 438 310.0 438.0L202.0 438.0Q186 438 171.5 431.2L119.2 406.7Q92 394 78.8 367.1L57.0 322.5Q42 292 47.2 258.4L56.0 201.7Q60 176 68.0 151.3Z" fill="none" stroke="#36435E" stroke-width="34" stroke-linejoin="round"/><ellipse cx="150" cy="268" rx="30" ry="35" fill="#252A37"/><circle cx="141" cy="256" r="9.7" fill="#fff"/><ellipse cx="362" cy="268" rx="30" ry="35" fill="#252A37"/><circle cx="353" cy="256" r="9.7" fill="#fff"/><g transform="translate(256 312) scale(1.45) translate(-256 -300)"><path d="M256 344C232 318 222 304 222 290A34 34 0 0 1 290 290C290 304 280 318 256 344Z" fill="#F0B13E" stroke="#8A5A0A" stroke-width="8" stroke-linejoin="round"/><circle cx="256" cy="290" r="11" fill="#FFF6E0"/></g></g></g></svg>
 <!-- line icons: <svg class="i"><use href="#i-name"/></svg> -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-near" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol><symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-update" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9 13.5l3-3 3 3"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5 1.5A3.3 3.3 0 0 1 17.5 18z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3zM8.5 13.5l2.5 2.5 4.5-4.5"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-aim" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 2.5h10v19H7zM11 18.5h2"/></symbol><symbol id="i-size" viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-6 8-6s7 2 8 6"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="f-en" viewBox="0 0 21 14"><path fill="#FFF" d="M0 0h21v14H0z"/><path fill="#B22234" d="M0 0.00h21v1.08H0zM0 2.15h21v1.08H0zM0 4.31h21v1.08H0zM0 6.46h21v1.08H0zM0 8.62h21v1.08H0zM0 10.77h21v1.08H0zM0 12.92h21v1.08H0z"/><path fill="#3C3B6E" d="M0 0h9.2v7.54H0z"/><path stroke="#FFF" stroke-width=".8" stroke-linecap="round" d="M1.2 1.2h0M2.9 1.2h0M4.6 1.2h0M6.3 1.2h0M8.0 1.2h0M2.0 2.5h0M3.8 2.5h0M5.5 2.5h0M7.2 2.5h0M1.2 3.8h0M2.9 3.8h0M4.6 3.8h0M6.3 3.8h0M8.0 3.8h0M2.0 5.1h0M3.8 5.1h0M5.5 5.1h0M7.2 5.1h0M1.2 6.4h0M2.9 6.4h0M4.6 6.4h0M6.3 6.4h0M8.0 6.4h0"/></symbol><symbol id="f-ar" viewBox="0 0 21 14"><path fill="#FFF" d="M0 0h21v14H0z"/><path fill="#00843D" d="M0 0h21v4.67H0z"/><path d="M0 9.33h21V14H0z"/><path fill="#EF3340" d="M0 0h5.5v14H0z"/></symbol><symbol id="f-de" viewBox="0 0 21 14"><path fill="#FFCE00" d="M0 0h21v14H0z"/><path fill="#D00" d="M0 0h21v9.33H0z"/><path d="M0 0h21v4.67H0z"/></symbol><symbol id="f-ru" viewBox="0 0 21 14"><path fill="#D52B1E" d="M0 0h21v14H0z"/><path fill="#0039A6" d="M0 0h21v9.33H0z"/><path fill="#FFF" d="M0 0h21v4.67H0z"/></symbol><symbol id="i-near" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><path d="M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol><symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-update" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9 13.5l3-3 3 3"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5 1.5A3.3 3.3 0 0 1 17.5 18z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3zM8.5 13.5l2.5 2.5 4.5-4.5"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol><symbol id="i-aim" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 2.5h10v19H7zM11 18.5h2"/></symbol><symbol id="i-size" viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-6 8-6s7 2 8 6"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></symbol></svg>
 <div id="map" role="application" aria-label="Interactive map" data-i18n-aria="map.aria"></div>
 
 <nav class="rail" aria-label="Controls" data-i18n-aria="panel.aria">
@@ -668,7 +678,7 @@
   <button class="nav" data-go="progress"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="page.progress">My progress</span></button>
   <button class="nav" data-go="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="page.settings">Settings</span></button>
   <div class="extras">
-    <label title="Language" data-i18n-title="lang.label"><svg class="globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g id="globe"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></g></svg>
+    <label title="Language" data-i18n-title="lang.label"><svg class="flag" data-flag aria-hidden="true"><use/></svg>
       <select id="langTop" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></label>
     <button class="not-store" id="updTop" title="Check for updates" data-i18n-title="tools.check"><svg class="i" aria-hidden="true"><use href="#i-update"/></svg><span data-i18n="rail.updates">Updates</span></button>
     <button class="hi feedback" aria-haspopup="dialog" title="Send feedback" data-i18n-title="tools.report"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="rail.report">Feedback</span></button>
@@ -842,7 +852,7 @@
 
   <section data-in="look">
     <p class="label" id="langLabel" data-i18n="lang.label">Language</p>
-    <select data-lang aria-labelledby="langLabel"></select>
+    <div class="row"><svg class="flag" data-flag aria-hidden="true"><use/></svg><select data-lang aria-labelledby="langLabel"></select></div>
     <label class="switch" id="ltrRow" hidden><span data-i18n="opt.ltr">Left-to-right layout</span><input type="checkbox" id="ltr" role="switch"></label>
   </section>
   <section data-in="look">
@@ -1191,7 +1201,7 @@
       <h2 id="helloTitle" data-i18n="hello.title">Welcome to Catlas</h2>
     </header>
     <div class="body">
-      <div class="row"><svg class="globe" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#globe"/></svg><select class="txt" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></div>
+      <div class="row"><svg class="flag" data-flag aria-hidden="true"><use/></svg><select class="txt" data-lang aria-label="Language" data-i18n-aria="lang.label"></select></div>
       <p data-i18n="hello.text">A map that follows you while you play Genshin Impact. First, here is what it does on your PC.</p>
       <section>
         <h3 data-i18n="hello.reads">What it reads</h3>
@@ -1446,6 +1456,7 @@ function t(key, p) {
 }
 const msg = m => m && typeof m === "object" ? t(m.k, m.p) : m || "";  // from Python: {k, p} or plain text
 const spotKey = s => "spot." + s.toLowerCase().replace(/\W+/g, "_");
+const flag = lang => { const s = document.createElement("span"); s.innerHTML = `<svg class="flag" aria-hidden="true"><use href="#f-${lang}"/></svg>`; return s.firstChild; };
 const ATTRS = [["i18nTitle", "title"], ["i18nAria", "aria-label"], ["i18nPh", "placeholder"], ["i18nAlt", "alt"]];
 function applyI18n() {
   const h = document.documentElement; h.lang = I18N.lang; h.dir = I18N.dir;
@@ -1453,7 +1464,8 @@ function applyI18n() {
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
   for (const [d, attr] of ATTRS)
     for (const el of document.querySelectorAll(`[data-${d.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)) el.setAttribute(attr, t(el.dataset[d]));
-  for (const sel of document.querySelectorAll("[data-lang]")) { sel.replaceChildren(...I18N.langs.map(([c, n]) => new Option(n, c))); sel.value = I18N.lang; }
+  for (const sel of document.querySelectorAll("[data-lang]")) { sel.replaceChildren(...I18N.langs.map(([c, n]) => { const o = new Option(n, c); o.prepend(flag(c)); return o; })); sel.value = I18N.lang; }
+  for (const f of document.querySelectorAll("[data-flag] use")) f.setAttribute("href", "#f-" + I18N.lang);
   $("ltrRow").hidden = !rtlText(); $("ltr").checked = !rtl();
 }
 let zoomCtl;
@@ -1465,7 +1477,7 @@ function placeZoom() {  // zoom buttons on the side the panel isn't
 let last = {};
 function setLang(i18n) {
   Object.assign(I18N, i18n); applyI18n();
-  if (map) { placeZoom(); map.closePopup(); if (follow && map.hasLayer(player)) centerOn(player.getLatLng(), map.getZoom()); }  // panel changed sides
+  if (map) { placeZoom(); map.closePopup(); if (follow && map.hasLayer(player)) centerOn(player.getLatLng(), map.getZoom()); setFloors([...floors.values()]); }  // panel changed sides
   if (last.status) setStatus(...last.status);
   if (last.phone) setPhone(last.phone);
   if (last.hoyo) setHoyo(last.hoyo);
@@ -1708,7 +1720,7 @@ function popup(m) {
     const pic = picture(remoteIcon(m.icon), cfg.dataUrl + m.icon); pic.className = "pic"; div.prepend(pic); div.append(why(m));
     return div;
   }
-  if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = t("popup.underground", { floor: m.floor }); div.append(f); }
+  if (m.floor) { const f = document.createElement("span"); f.className = "floor"; f.textContent = m.floor === NO_NAME ? "▼ " + t("underground") : t("popup.underground", { floor: m.floor }); div.append(f); }
   const acts = document.createElement("div"); acts.className = "acts"; acts.append(btn); div.append(info, acts);
   if (!claimed.has(m.id)) {
     const off = skipped.has(m.id), skip = document.createElement("button"); skip.className = "alt";
@@ -1774,6 +1786,8 @@ function setDeep(id) {
   drawFloors(); if (pins) pins.redraw(); setStatusSub();
 }
 const floorOf = id => { const m = id && markers[byId.get(id)]; return m && m.floorId || null; };
+const NO_NAME = "Underground";  // what importer.py calls a floor that HoYoLAB has no name for
+const floorName = id => { const { name } = floors.get(id) || {}; return name === NO_NAME ? t("underground") : name; };
 function setFloors(list) {
   floors = new Map(list.map(f => [f.id, f]));
   for (const g of floorLayers.values()) map.removeLayer(g);
@@ -1786,7 +1800,7 @@ function floorLayer(f) {
   if (!f.has) L.rectangle(b, { pane: "floorDim", renderer: floorSvg, interactive: false, color: "#F2C46D", weight: 1, dashArray: "4 6", fill: false }).addTo(g);
   else g.img = L.imageOverlay(cfg.dataUrl + f.img, b, { pane: "floorImg", opacity: .95, interactive: false }).addTo(g);
   const label = document.createElement("div"); label.className = "floor-label";
-  label.textContent = "▼ " + f.name;  // imported data: textContent only
+  label.textContent = "▼ " + floorName(f.id);  // imported data: textContent only
   g.addLayer(L.marker(ll(Math.min(f.x0, f.x1), Math.min(f.y0, f.y1)),
     { icon: L.divIcon({ className: "", html: label, iconSize: null, iconAnchor: [0, 24] }), interactive: false, keyboard: false }));
   return g;
@@ -2304,7 +2318,7 @@ function setRouteNext(i, got = []) {  // got: farming, the stops you just reache
 }
 function setRouteDoor(d) { if (routeData) { routeData.door = d; drawDoor(); drawRouteLine(); updateGuide(); } }
 function doorName(d) {  // what's really there: a mouth of the cave, or a passage from inside another one
-  const name = (floors.get(d.floor) || {}).name;
+  const name = floorName(d.floor);
   return d.leave ? t("door.leave") : d.out ? t(deep === d.floor ? "door.out" : "door.in") : d.apart ? t("door.mirror", { name }) : name && d.floor !== deep ? t("door.to", { name }) : t("door.level");
 }
 function drawDoor() {  // the way into (or out of) the cave the next stop is in
@@ -2369,7 +2383,7 @@ function updateGuide() {  // with every fix; the text only when it changes
   const door = s && r.door, to = door || s, dx = s ? to.x - cam.tx : 0, dy = s ? to.y - cam.ty : 0, deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
   const what = !s ? "done" : s.waypoint ? "teleport" : !map.hasLayer(player) || stale && guideAt !== r.next ? "next" : stale ? guideWas : door && door.leave ? "through" : Math.hypot(dx, dy) <= cfg.opts.radius ? (door ? "through" : "here") : "go";
   guideAt = r.next; guideWas = what;  // paused or lost: it keeps saying the same
-  const way = door && doorName(door), inside = s && s.waypoint && (floors.get(s.floor) || {}).name;
+  const way = door && doorName(door), inside = s && s.waypoint && floorName(s.floor);
   const photo = door && (infos.get("hoyolab-" + door.point) || {}).img || "", pic = $("guidePic");
   if (pic.hidden === !!photo) { pic.hidden = !photo; $("guide").classList.toggle("big", false); }
   if (photo && pic.firstChild.getAttribute("src") !== photo) pic.firstChild.src = photo;
@@ -2427,7 +2441,7 @@ function setStatus(state, sub) {
 }
 function setStatusSub() {  // while underground also which floor: imported data, textContent only
   const [state, sub] = last.status || [], f = state === "tracking" && floors.get(deep);
-  $("statusSub").textContent = $("statusSub").title = state === "tracking" ? (f ? "▼ " + f.name : "") : state === "idle" ? t("status.pickWindow") : msg(sub);
+  $("statusSub").textContent = $("statusSub").title = state === "tracking" ? (f ? "▼ " + floorName(f.id) : "") : state === "idle" ? t("status.pickWindow") : msg(sub);
 }
 function setPreview(url) {
   last.preview = url;
@@ -2653,7 +2667,7 @@ function showHello(h) {
   $("helloWait").hidden = !h.wait;
   $("langAsk").replaceChildren(...I18N.langs.map(([c]) => { const s = document.createElement("span"); s.lang = c; s.dir = "auto"; s.textContent = I18N.ask[c]; return s; }));
   $("langList").replaceChildren(...I18N.langs.map(([c, name]) => {
-    const b = document.createElement("button"); b.lang = c; b.textContent = name;
+    const b = document.createElement("button"); b.lang = c; b.append(flag(c), name);
     b.addEventListener("click", () => { bridge.setLang(c); closeLang(); }); return b;
   }));
   $("langPage").hidden = false; $("langList").querySelector(`[lang=${I18N.lang}]`).focus();

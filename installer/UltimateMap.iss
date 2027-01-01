@@ -48,10 +48,12 @@ UninstallDisplayIcon={app}\UltimateMap.exe
 Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "beta-en.txt"
 Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"; InfoBeforeFile: "beta-ar.txt"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "beta-de.txt"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"; InfoBeforeFile: "beta-ru.txt"
 #else
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 #endif
 
 ; The app opens in that language too (its own setting, see QSettings in app.py), unless one was picked in the app before.

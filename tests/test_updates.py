@@ -46,7 +46,7 @@ def test_endpoint_gone_reads_as_changed(monkeypatch):
 
 def test_i18n_has_error_and_update_strings():
     web = os.path.join(os.path.dirname(importer.__file__), "web", "i18n")
-    for lang in ("en", "ar", "de"):
+    for lang in ("en", "ar", "de", "ru"):
         s = json.load(open(os.path.join(web, f"{lang}.json"), encoding="utf-8"))
         for kind in ("offline", "changed", "disk"):
             assert s[f"err.{kind}.title"] and s[f"err.{kind}.text"]
