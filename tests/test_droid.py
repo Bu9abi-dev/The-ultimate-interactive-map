@@ -47,12 +47,17 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["phone_page"] == [True, True, False, True] and out["phone_code"] == [404, 404, 404]
     assert out["phone_gets"] == [True, True, True, True, 1] and out["phone_claims"] == [False, 204]
     assert out["phone_links"] == [] and not out["phone_server"]  # no address only the WebView knows; and off again
+    # a PC's QR code: one question, for the one link that could be a PC at home. Then nothing floats and the PC knows the map's port and code
+    assert out["pair_ask"] == [["paired", True]] and out["pair_link"] == "http://192.168.1.50:47830/abcdefghjk/play"
+    assert out["pair_told"] and out["pair_set"] == ["safe", False, False]
     assert out["floats"] is not lite and out["floats_after"] is lite  # the map over the game: Full's default, Lite's choice
     assert out["rare_previews"] >= 2  # the page sees what the app reads, also while it reads only every 3 seconds
     assert out["one_screen"] is False and out["two_screens"] == [True, False]  # on the other screen nothing needs to float
     assert max(abs(a - b) for a, b in zip(out["layout"], (236, 30, 300, 300))) < 12
     assert out["caught_up"][:3] == [True, False, True] and out["caught_up"][3] == 1
-    assert out["copy"] == {"claimed": ["near"], "skipped": []}
+    main = out["copy"]["profiles"]["Main"]
+    assert out["copy"]["claimed"] == main["claimed"] == ["near"] and out["copy"]["device"] == "phone" and out["copy"]["settings"]["lang"] == "de"
+    assert out["whole"] == [["Main", "Alt"], True, True, "f8"] and out["whole_undone"] == [["Main"], False, ["far"]]
     assert out["diag"] == [["diagnostics.json", "frame.jpg", "minimap.png"], [240, 432] if lite else [360, 648], "Android 14, test phone"]
     assert out["toasts"] == ["msg.backedUp", "msg.diagSaved"] and out["picked_file_gone"]
     assert out["empty_map"] == [False, True]

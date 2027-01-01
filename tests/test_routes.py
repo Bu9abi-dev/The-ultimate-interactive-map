@@ -242,7 +242,7 @@ def test_while_a_route_runs_only_its_stops_are_offered(tmp_path):
     (tmp_path / "m.json").write_text(json.dumps(pins))
     w = MagicMock(title="", pos=(0, 0), floor=0, nearby=[], closest=[], asked=set(), stale=False, character="", scale=1, heading=None, route=None, line=[],
                   opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "radius": 40, "spot": "", "iconSize": 100, "autoCollect": True, "hold": False, "mode": "full"},
-                  setup_open=False, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")))
+                  setup_open=False, placer=None, db=MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "c.json")))
     w.routes.doors, w.routes.far, w.shows, w.spots_around = {}, lambda m: walk_to, lambda key: True, lambda: [{"id": "farm-0", "type": "Hilichurl", "x": 5, "y": 5}]
     for name in ("only", "offered", "here", "to_get", "route_pin", "holding", "advance_route", "update_nearby"):
         setattr(w, name, getattr(W, name).__get__(w))

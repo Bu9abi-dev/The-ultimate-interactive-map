@@ -11,12 +11,14 @@ Never imported on the PC."""
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import math
 import re
 import sys
 import threading
 import time
+import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,12 +41,13 @@ SITE = "https://appassets.androidplatform.net/fs"  # the WebView's address for a
 # and TrackWorker.follow_layout finds it there within two seconds.
 RECT = (161, 17, 276, 276)
 LATEST = ("setPlayer", "setNearby", "setStatus", "setCapInfo", "setPreview", "setProgress")  # page functions of which only the last call counts
-EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night", "float")  # what the Kotlin side may tell us
+EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night", "float", "pair", "paired")  # what the Kotlin side may tell us
 HOST = None  # the Kotlin object Host; main() sets both
 WINDOW: "Droid | None" = None
 GIVE_UP = 1800  # seconds without a fix after which tracking stops: the capture shows every app, and costs battery
 OVER = MODES["full"]  # what shows in windows of its own over the game: Android has to allow those. The floating map is the app itself
 SLOW = 60  # ms a picture: above that, ten seconds in a row, following you is heavy work for this device (a fast phone takes 25)
+PC = re.compile(rf"catlas://((\d+(?:\.\d+){{3}}):\d{{1,5}}/{phone.CODE.pattern}/)")  # the link behind a PC's QR code, see phone.play_page
 # The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys)
 PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "recordKey", "setHotkey", "resetHotkeys"}
 # Network interfaces by name. The mobile network's or a VPN's: no second phone is there. The device's own hotspot or tether
@@ -292,16 +295,19 @@ class MiniMap(QObject):
 class Nothing(QObject):
     """app.PopoutMap: not drawn on Android, where the map over the game is the page itself."""
     SIZE = ()
-    closed = Signal()
+    closed, dropped = Signal(), Signal()
 
     def __init__(self, *args):
         super().__init__()
         self._icons = {}
 
-    hide = close = clear = resize = update = update_view = show_hint = lambda self, *args, **kwargs: None
+    saved = lambda self: {}
+    hide = close = clear = resize = update = update_view = show_hint = restore = lambda self, *args, **kwargs: None
 
 
 class Droid(MainWindow):
+    DEVICE = "phone"
+
     def __init__(self, host, lite: bool):
         self.host, self.lite = host, lite
         self.shown = True  # our page can be seen. Else what it is told waits, so a page nobody sees costs the game nothing
@@ -552,6 +558,34 @@ class Droid(MainWindow):
         finally:
             self.keep = False
 
+    # ---------- the map on a PC: its QR code opened us (phone.play_page) ----------
+    def on_pair(self, link: str):
+        """Any web page can have such a link: so only an address on a home network counts, and the person is asked."""
+        pc = PC.fullmatch(link)
+        try:
+            home = pc and ipaddress.ip_address(pc[2])
+        except ValueError:
+            home = None
+        if home and home.is_private and not home.is_loopback:
+            self.pc = f"http://{pc[1]}play"
+            self.host.ask("paired", tr("android.pair.ask").replace("{ip}", pc[2]), tr("android.pair.yes"), tr("update.cancel"))
+
+    def on_paired(self):
+        for k, v in (("twoScreens", "false"), ("popout", "false"), ("mode", "safe")):  # as setup's "second phone or computer" does
+            self.set_option(k, v)
+        self.set_phone(True)
+        mine = json.dumps([self.phone.server.server_port, self.phone.code]).encode()
+
+        def tell():
+            try:
+                urllib.request.build_opener(urllib.request.ProxyHandler({})).open(self.pc, mine, timeout=6).close()
+                said = "android.pair.done"
+            except OSError as e:
+                log.warning("the PC doesn't answer: %s", e)
+                said = "android.pair.failed"
+            PySide6.post(lambda: self.js("toast", msg(said)))
+        threading.Thread(target=tell, daemon=True).start()
+
     def on_badge(self, action: str, marker_id: str):
         if action == "spot":  # a finger dropped the badge there: its place from now on, as the Position setting has it
             if re.fullmatch(r"(left|center|right) \d{1,5} \d{1,5}", marker_id):
@@ -570,7 +604,7 @@ class Droid(MainWindow):
     # ---------- files: Android's pickers answer later, so each of these comes in two halves ----------
     def export_claims(self):
         if self.db:
-            self.host.saveAs("claims", f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "application/json")
+            self.host.saveAs("claims", f"catlas-{time.strftime('%Y%m%d')}.json", "application/json")
 
     def save_diagnostics(self, with_frame=False, path=None):
         self.with_frame = with_frame
@@ -582,8 +616,8 @@ class Droid(MainWindow):
         self.mute = True  # the PC's toast names a path on the PC
         try:
             if what == "claims":
-                write_backup(str(tmp), self.db)
-                ok, said = True, msg("msg.backedUp", n=len(self.db.claimed))
+                write_backup(str(tmp), self.db, **self.everything())
+                ok, said = True, msg("msg.backedUp", p=len(self.profiles))
             else:
                 ok, said = bool(super().save_diagnostics(self.with_frame, str(tmp))), msg("msg.diagSaved", path=name)
         finally:

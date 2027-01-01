@@ -195,6 +195,8 @@ object Host {
 
     fun pick(what: String, many: Boolean) = ui { activity?.pick(what, many) }
 
+    fun ask(event: String, text: String, yes: String, no: String) = ui { activity?.ask(event, text, yes, no) }
+
     fun askText(what: String, title: String, prompt: String) = ui { activity?.askText(what, title, prompt) }
 
     /** Copies a file the app wrote in its own folder to where the person said, see saveAs. */

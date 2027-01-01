@@ -17,12 +17,12 @@ send with *Feedback*.
   on its own hotkeys and drops the rest at once: they are not saved, logged or sent. While another app is in front it
   doesn't listen; it checks that four times a second. You can switch hotkeys off in *Settings*, and then it never
   listens to the keyboard.
-- *The clipboard*, only when you press *Import what I copied* in *Import from HoYoLAB*. It keeps the pin numbers it
-  finds there and nothing else. If you pick a saved file instead, it does the same with that file. You sign in to HoYoLAB
+- *The clipboard*, only when you press *Import what I copied* in *Import from HoYoLAB* or *Import from the AppSample map*.
+  It keeps the pin numbers, or the finished kinds of pins, that it finds there and nothing else. If you pick a saved file instead, it does the same with that file. You sign in to HoYoLAB
   in your own browser, never in the app.
 
 **What it keeps on your PC.** The pins you marked, your settings, the downloaded map, and a log file for finding
-problems. If you choose a backup folder, it copies your marked pins there. If that folder belongs to a cloud service
+problems. If you choose a backup folder, it copies your marked pins there, and your settings when it closes. If that folder belongs to a cloud service
 such as OneDrive, that service's own privacy policy covers the copy.
 
 **What it connects to.** It downloads the map, pins, hints and pictures from HoYoLAB and HoYoverse servers. It asks for
@@ -34,7 +34,8 @@ window loads directly carry the name of Qt WebEngine, the browser part built int
 
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
 on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never
-sent.
+sent. If you play on your phone and scan the PC's code for that, the phone asks you first, then tells that PC the address
+and code of its own map.
 
 **The Android app (beta).** The same holds for it, with these differences. Tracking uses Android's screen capture:
 Android asks you each time you start it, and shows its own sign while it runs. Android then gives the app the picture of

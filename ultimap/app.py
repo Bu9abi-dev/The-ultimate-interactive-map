@@ -28,13 +28,13 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPointF, QPropertyAnimation, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import (QApplication, QFileDialog, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel,
-                               QMainWindow, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog, QLabel,
+                               QMainWindow, QPushButton, QVBoxLayout, QWidget)
 
 from . import hotkeys, i18n, importer, phone
 from . import log as applog
@@ -67,6 +67,8 @@ MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "o
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
 SIZES = {"panelW": 380, "cardW": 400, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the page and the photo card in px, the rest in % of the original
+# settings that a Catlas file brings back only to the same kind of device, a PC or a phone; so do its hotkeys
+PER_DEVICE = {"mode", *MODES["custom"], "spot", "photoSpot", *SIZES, "track", "twoScreens", "popoutZoom", "popoutGeometry"}
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
@@ -75,8 +77,8 @@ REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 NAME = "Catlas Beta" if BETA else "Catlas"
 FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
 SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
-LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
+LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/", "appsample": "https://genshin-impact-map.appsample.com/",
+         "android": phone.ANDROID, "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
          "feedback": "https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform"}
 # "latest" is never a pre-release, which the beta is: one release that every beta build replaces
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
@@ -152,7 +154,7 @@ def is_admin() -> bool:
 
 def from_store() -> bool:
     """True in the Microsoft Store build: Windows gives a packaged (MSIX) app an identity, any other exe has none.
-    The Store updates that build and signs it, and a packaged app may not restart itself as administrator."""
+    The Store updates that build and signs it, and a packaged app may not restart itself as administrator (its player can start it that way, from the Start menu)."""
     if sys.platform != "win32":
         return False
     try:
@@ -877,6 +879,12 @@ class Bridge(QObject):
     def dropHoyolab(self): self.w.drop_hoyolab()
 
     @Slot()
+    def readAppsample(self): self.w.read_appsample()
+
+    @Slot()
+    def addAppsample(self): self.w.add_appsample()
+
+    @Slot()
     def hoyolabState(self): self.w.send_hoyolab()
 
     @Slot(str, bool, str)
@@ -899,6 +907,9 @@ class Bridge(QObject):
 
     @Slot()
     def resetSizes(self): self.w.reset_sizes()
+
+    @Slot()
+    def placeOverlays(self): self.w.place_overlays()
 
     @Slot(bool)
     def recordKey(self, on): self.w.record_key(on)
@@ -1005,6 +1016,35 @@ def spot_at(spot: str) -> tuple[str, int, int]:
     return (own[1], int(own[2]), int(own[3])) if own else BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
 
 
+def spot_of(x: float, y: float, game: QRectF) -> str:
+    """The other way round: the place of a point on the screen, measured from the side of the game it is on."""
+    s, x, y = game.height() / 1080, min(max(x - game.x(), 0), game.width()), min(max(y - game.y(), 0), game.height())
+    side, x = (("left", x / s) if x < game.width() / 3 else ("right", 1920 - (game.width() - x) / s) if x > game.width() * 2 / 3
+               else ("center", 960 + (x - game.width() / 2) / s))
+    return f"{side} {max(0, round(x))} {round(y / s)}"
+
+
+def game_area(rect) -> tuple[QRectF, float]:
+    """The game's window (real px, as Windows says; None: as if it filled the main screen) in Qt's px, and how many real
+    px go into one. Qt keeps each screen's corner where Windows has it and only scales from there."""
+    screen = QGuiApplication.primaryScreen()
+    if not rect:
+        return QRectF(screen.geometry()), screen.devicePixelRatio()
+    x, y, w, h = rect
+    for s in QGuiApplication.screens():
+        g, k = s.geometry(), s.devicePixelRatio()
+        if 0 <= x + w / 2 - g.x() < g.width() * k and 0 <= y + h / 2 - g.y() < g.height() * k:
+            screen = s
+    o, k = screen.geometry().topLeft(), screen.devicePixelRatio()
+    return QRectF(o.x() + (x - o.x()) / k, o.y() + (y - o.y()) / k, w / k, h / k), k
+
+
+def minimap_box(game: QRectF, minimap) -> QRectF:
+    """Where the game shows its minimap, in Qt's px."""
+    x, y, w, h = (v * game.height() / 1080 for v in minimap)
+    return QRectF(game.x() + x, game.y() + y, w, h)
+
+
 class BadgeSlot(QWidget):
     """One marker on the badge: round icon, the key that claims it, and its photo and hint once fetched."""
     SIZE = 64
@@ -1025,7 +1065,13 @@ class BadgeSlot(QWidget):
         self.photo = QLabel()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        for w in (self.icon, self.key, self.photo, self.hint):
+        self.card = QWidget()  # the photo and its hint: under the badge, or in ClaimBadge.apart
+        card = QVBoxLayout(self.card)
+        card.setContentsMargins(0, 0, 0, 0)
+        card.setSpacing(2)
+        for w in (self.photo, self.hint):
+            card.addWidget(w)
+        for w in (self.icon, self.key, self.card):
             self.lay.addWidget(w)
         self.fade = QGraphicsOpacityEffect(self)
         self.fade.setEnabled(False)
@@ -1034,6 +1080,10 @@ class BadgeSlot(QWidget):
         self.anim.setDuration(self.BLINK_MS)
         for t, v in self.BLINK:
             self.anim.setKeyValueAt(t, v)
+        self.card_fade = QGraphicsOpacityEffect(self.card)  # the same for a card that isn't under the badge
+        self.card_fade.setEnabled(False)
+        self.card.setGraphicsEffect(self.card_fade)
+        self.anim.valueChanged.connect(self.card_fade.setOpacity)
         self.set_sizes(100, 100)
         self.clear()
 
@@ -1042,12 +1092,15 @@ class BadgeSlot(QWidget):
         return self.anim.state() == QPropertyAnimation.Running
 
     def clear(self):
+        self.stay()
+        self.marker_id = None
+        self.card.hide()
+        self.hide()
+
+    def stay(self):
         self.anim.stop()
         self.fade.setEnabled(False)
-        self.marker_id = None
-        self.photo.hide()
-        self.hint.hide()
-        self.hide()
+        self.card_fade.setEnabled(False)
 
     def show_marker(self, marker: dict, pm: QPixmap, key: str) -> bool:
         """True when this is a different marker than the one shown before."""
@@ -1056,8 +1109,7 @@ class BadgeSlot(QWidget):
             self.clear()
             self.marker_id = marker["id"]
         elif self.leaving:  # its claim was undone
-            self.anim.stop()
-            self.fade.setEnabled(False)
+            self.stay()
         if pm.isNull():
             self.icon.setText(marker["type"][:1])  # no icon downloaded: first letter of the type
         else:
@@ -1074,6 +1126,7 @@ class BadgeSlot(QWidget):
         self.key.setText("✓")
         self.key.show()
         self.fade.setEnabled(True)
+        self.card_fade.setEnabled(self.card.parent() is not self)
         self.anim.start()
 
     def set_sizes(self, badge: int, photo: int):
@@ -1108,6 +1161,7 @@ class BadgeSlot(QWidget):
         w = min(self.photo_wh[0], self.hint.sizeHint().width())
         self.hint.setFixedSize(w, self.hint.heightForWidth(w))
         self.hint.setVisible(bool(info.get("content")))
+        self.card.setVisible(not pm.isNull() or bool(info.get("content")))
 
     def _style(self, border: str, fill: str = "rgba(15,15,35,190)"):
         self.icon.setStyleSheet(f"background: {fill}; border: 3px solid {border};"
@@ -1117,6 +1171,7 @@ class BadgeSlot(QWidget):
 class ClaimBadge(QWidget):
     """What's next to you, over the game: one marker, or two side by side when both are in reach, each with its own
     claim key. Never takes focus or clicks."""
+    SIDE = {"left": Qt.AlignLeft, "center": Qt.AlignHCenter, "right": Qt.AlignRight}
 
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
@@ -1132,8 +1187,24 @@ class ClaimBadge(QWidget):
             lay.addWidget(s, 0, Qt.AlignTop)
             s.anim.finished.connect(lambda s=s: self._left(s))
         self._icons: dict[str, QPixmap] = {}
-        self._at = (None, None)  # spot, game rect of the last show, to re-place when the size changes
+        self._at = ("", None)  # spot, game rect of the last show, to re-place when the size changes
         self.keys = True  # show the claim keys: only where they work, see MainWindow.keys_reach_game
+        self.photo_spot = ""  # the photos' own place, as spot_at() takes it; "": under the badge
+        self.held = False  # PlaceEditor is open: nothing hides it
+        self.apart = QWidget(None, self.windowFlags())  # the photos, once they have a place of their own
+        self.apart.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.apart.setAttribute(Qt.WA_TranslucentBackground)
+        row = QHBoxLayout(self.apart)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+
+    def hide(self):
+        if not self.held:
+            super().hide()
+
+    def hideEvent(self, e):
+        self.apart.hide()
+        super().hideEvent(e)
 
     def set_sizes(self, badge: int, photo: int):
         for s in self.slots:
@@ -1196,43 +1267,66 @@ class ClaimBadge(QWidget):
         if not any(s.marker_id for s in self.slots):
             self.hide()
             return
-        spot, game_rect = self._at
-        side = {"left": Qt.AlignLeft, "center": Qt.AlignHCenter, "right": Qt.AlignRight}[_anchor(spot)[0]]
+        spot, own = self._at[0], self.photo_spot
         for s in self.slots:
-            for w in (s.icon, s.key, s.photo, s.hint):
-                s.lay.setAlignment(w, side)
+            card = s.card.layout()
+            if (s.card.parent() is s) == bool(own):
+                up = not s.card.isHidden()
+                self.apart.layout().addWidget(s.card, 0, Qt.AlignTop) if own else s.lay.addWidget(s.card)
+                s.card.setVisible(up)
+            for w in (s.icon, s.key, s.card):
+                s.lay.setAlignment(w, self.SIDE[spot_at(spot)[0]])
+            for w in (s.photo, s.hint):
+                card.setAlignment(w, self.SIDE[spot_at(own or spot)[0]])
+            card.activate()
             s.lay.activate()
-        self.layout().activate()
-        self.adjustSize()
-        self.move(*self._pos(spot, game_rect))
-        self.show()
-
-    def _pos(self, spot, game_rect):
-        screen = QGuiApplication.primaryScreen()
-        dpr = screen.devicePixelRatio()
-        if game_rect:  # physical px from Windows -> Qt logical px
-            gx, gy, gw, gh = (v / dpr for v in game_rect)
+        half = self.slots[0].side // 2  # whole px, as in parts()
+        self._put(self, spot, half, half)
+        if own and any(not s.card.isHidden() for s in self.slots):
+            self._put(self.apart, own, *(v // 2 for v in self.slots[0].photo_wh))
         else:
-            g = screen.geometry()
-            gx, gy, gw, gh = g.x(), g.y(), g.width(), g.height()
-        anchor, x, y = _anchor(spot)
-        s, half = gh / 1080, self.slots[0].side / 2
-        # photos and a second marker grow away from the anchored edge, so they never cover the minimap
-        left = {"left": x * s - half, "center": gw / 2 + (x - 960) * s - self.width() / 2,
-                "right": gw - (1920 - x) * s + half - self.width()}[anchor]
-        # keep the whole badge (photo and hint included) on the game screen
-        left = min(max(gx + left, gx), gx + gw - self.width())
-        top = min(max(gy + y * s - half, gy), gy + gh - self.height())
-        mx, my, mw, mh = (v * s for v in self.minimap)  # and off the game's minimap, which tracking reads
-        if y * s < my + mh:
-            left = max(left, gx + mx + mw + 8)
+            self.apart.hide()
+
+    def _put(self, win, spot, half_w, half_h):
+        """Show one of the two windows at its place; half_w, half_h: from its corner to the middle of its icon or photo."""
+        win.layout().activate()
+        win.adjustSize()
+        game, _ = game_area(self._at[1])
+        anchor, x, y = spot_at(spot)
+        s, w, h = game.height() / 1080, win.width(), win.height()
+        # a second marker, and photos under the badge, grow away from the side it is measured from
+        left = {"left": x * s - half_w, "center": game.width() / 2 + (x - 960) * s - w / 2,
+                "right": game.width() - (1920 - x) * s + half_w - w}[anchor]
+        # keep all of it (photo and hint included) on the game screen
+        left = min(max(game.x() + left, game.x()), game.x() + game.width() - w)
+        top = min(max(game.y() + y * s - half_h, game.y()), game.y() + game.height() - h)
+        mini = minimap_box(game, self.minimap)  # and off the game's minimap, which tracking reads
+        if game.y() + y * s < mini.bottom():
+            left = max(left, mini.right() + 8)
         else:
-            top = max(top, gy + my + mh + 8)
-        return int(left), int(top)
+            top = max(top, mini.bottom() + 8)
+        win.move(round(left), round(top))
+        win.show()
 
+    def put(self, key: str, spot: str):
+        """Move one of the parts() while it is dragged."""
+        if key == "photoSpot":
+            self.photo_spot = spot
+        else:
+            self._at = (spot, self._at[1])
+        self._place()
 
-def _anchor(spot: str) -> tuple[str, int, int]:
-    return BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
+    def parts(self) -> dict[str, tuple[QRect, QPoint]]:
+        """What PlaceEditor moves, by the option that says where it is: its box on the screen, and the point in it that
+        the option names."""
+        at = lambda *ws: [QRect(w.mapToGlobal(QPoint(0, 0)), w.size()) for w in ws if not w.isHidden()]
+        mid = lambda r: r.topLeft() + QPoint(r.width() // 2, r.height() // 2)
+        s = self.slots[0]
+        boxes = at(s.icon, s.key)
+        out = {"spot": (boxes[0].united(boxes[-1]), mid(boxes[0]))}
+        if not s.card.isHidden():
+            out["photoSpot"] = (at(s.card)[0], mid(at(s.photo, s.card)[0]))
+        return out
 
 
 CAT_HEX = {"chests": "#F2C46D", "oculi": "#4FD1C5", "puzzles": "#F472B6", "other": "#A78BFA",
@@ -1333,16 +1427,9 @@ class MinimapOverlay(QWidget):
         self._icons = {}
 
     def update_view(self, items, scale, near_id, game_rect, path=(), hop=False, pct=100, minimap=MINIMAP_RECT_1080P):
-        screen = QGuiApplication.primaryScreen()
-        self.dpr = screen.devicePixelRatio()
-        if game_rect:
-            gx, gy, gw, gh = game_rect
-        else:  # testing from a file: pretend the game fills the primary screen
-            g = screen.geometry()
-            gx, gy, gw, gh = 0, 0, g.width() * self.dpr, g.height() * self.dpr
-        s = gh / 1080
-        x, y, w, h = minimap
-        self.setGeometry(*(int(v / self.dpr) for v in (gx + x * s, gy + y * s, w * s, h * s)))
+        game, self.dpr = game_area(game_rect)
+        box = minimap_box(game, minimap)
+        self.setGeometry(*(int(v) for v in (box.x(), box.y(), box.width(), box.height())))
         self.items, self.scale, self.near_id, self.path, self.hop, self.pct = items, scale, near_id, path, hop, pct
         self.show()
         self.update()
@@ -1389,6 +1476,7 @@ class PopoutMap(QWidget):
     SIZE = (280, 280)
     BG = QColor(15, 15, 35)  # the colour the tiles are padded with, so the map's edge blends in
     closed = Signal()
+    dropped = Signal()  # moved or resized: MainWindow.keep_clear saves it
 
     def __init__(self, settings: QSettings):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
@@ -1402,8 +1490,8 @@ class PopoutMap(QWidget):
         self.scale = min(self.ZOOMS, key=lambda z: abs(z - zoom))
         geo = settings.value("popoutGeometry")
         if not (geo and self.restoreGeometry(geo)):
-            g = QGuiApplication.primaryScreen().availableGeometry()
-            self.setGeometry(g.right() - self.SIZE[0] - 24, g.top() + 96, *self.SIZE)
+            self.resize(*self.SIZE)
+            self.home()
         self.at: tuple[float, float] | None = None  # player in map px; None: show the hint
         self.hd: float | None = None
         self.items: list[tuple[dict, float, float]] = []  # same as the overlay's: marker, dx, dy
@@ -1420,11 +1508,31 @@ class PopoutMap(QWidget):
         self._wheel = 0
         self._hover = self._over_close = False
 
+    def home(self):
+        """Where it is until you drag it."""
+        g = QGuiApplication.primaryScreen().availableGeometry()
+        self.move(g.right() - self.width() - 24, g.top() + 96)
+
+    def keep(self):
+        self.settings.setValue("popoutGeometry", self.saveGeometry())
+
     def update_view(self, at, heading, items, near_id, path=(), hop=False, floor=None):
         self.at, self.items, self.near_id, self.path, self.hop, self.floor = at, items, near_id, path, hop, floor
         if heading is not None:
             self.hd = heading
         self.show()
+        self.update()
+
+    def saved(self) -> dict:
+        """Its place and zoom for a Catlas file."""
+        return {"popoutZoom": str(self.scale), "popoutGeometry": bytes(self.saveGeometry().toBase64()).decode()}
+
+    def restore(self, new: dict):
+        if "popoutZoom" in new and (zoom := next((z for z in self.ZOOMS if str(z) == new["popoutZoom"]), None)):
+            self.scale = zoom
+            self.settings.setValue("popoutZoom", zoom)
+        if "popoutGeometry" in new and self.restoreGeometry(QByteArray.fromBase64(new["popoutGeometry"].encode())):
+            self.settings.setValue("popoutGeometry", self.saveGeometry())
         self.update()
 
     def show_hint(self, key):
@@ -1592,7 +1700,7 @@ class PopoutMap(QWidget):
             self.hide()
             self.closed.emit()
         elif kind:
-            self.settings.setValue("popoutGeometry", self.saveGeometry())
+            self.dropped.emit()
 
     def wheelEvent(self, e):
         self._wheel += e.angleDelta().y()  # touchpads send small steps: add them up to whole notches
@@ -1611,6 +1719,155 @@ class PopoutMap(QWidget):
     def leaveEvent(self, _):
         self._hover = self._over_close = False
         self.update()
+
+
+class PlaceEditor(QWidget):
+    """Over the game while the player says where each overlay goes: drag one, or pick one with Tab and move it with the
+    arrow keys. It doesn't matter which window is on top: the overlays let a click through, and where they are the dimming
+    has a hole. Only the pop-out map takes the mouse when it is, and then moves itself."""
+    dropped = Signal(str, str)  # the option that says where it is, its new value
+    reset = Signal()
+    done = Signal()
+    # the page's dark look, as it lies over the game
+    LOOK = ("#bar { background: #1D2027; border: 1px solid #4B5261; border-radius: 16px; }"
+            "QLabel { color: #A9AFBD; font: 14px 'Segoe UI'; } #title { color: #E7E9EE; font: 600 18px 'Segoe UI'; }"
+            "QPushButton { background: #272B34; color: #E7E9EE; border: 1px solid #4B5261; border-radius: 10px; min-height: 42px; padding: 0 18px; font: 600 14px 'Segoe UI'; }"
+            "QPushButton:hover { background: #313641; } #done { background: #B4C4E8; color: #141925; border-color: #B4C4E8; }"
+            "#done:hover { background: #C6D3F0; } QPushButton:focus { border: 2px solid #7FA8FF; } #done:focus { border: 2px solid #FFFFFF; }")
+
+    def __init__(self, badge: ClaimBadge, popout: PopoutMap, game: QRectF):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle(tr("place.title"))
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setMouseTracking(True)
+        self.setGeometry(game.toRect())
+        self.badge, self.popout, self.game = badge, popout, game
+        self.picked = next(iter(self.parts()), None)  # what the arrow keys move
+        self._drag = None  # from the pointer to the point that is moved
+        self.bar = bar = QFrame(self, objectName="bar")
+        bar.setStyleSheet(self.LOOK)
+        rows, buttons = QVBoxLayout(bar), QHBoxLayout()
+        rows.setContentsMargins(24, 20, 24, 20)
+        rows.setSpacing(10)
+        text = QLabel(tr("place.text"))
+        text.setWordWrap(True)
+        text.setFixedWidth(min(420, int(game.width()) - 80))
+        for w in (QLabel(tr("place.title"), objectName="title"), text):
+            rows.addWidget(w)
+        for key, name, signal in (("place.reset", "reset", self.reset), ("place.done", "done", self.done)):
+            b = QPushButton(tr(key), objectName=name)
+            b.clicked.connect(signal)
+            buttons.addWidget(b)
+        rows.addSpacing(6)
+        rows.addLayout(buttons)
+        bar.adjustSize()
+        self.make_room()
+        popout.installEventFilter(self)
+        self.setFocus()
+
+    def parts(self) -> dict[str, tuple[QRect, QPoint]]:
+        """ClaimBadge.parts(), and the pop-out map."""
+        map_ = {"popout": (self.popout.geometry(), self.popout.pos())} if self.popout.isVisible() else {}
+        return (self.badge.parts() if self.badge.isVisible() else {}) | map_
+
+    def make_room(self):
+        """The text in the middle, else at the bottom or the top: where it covers no overlay."""
+        x, room = (self.width() - self.bar.width()) // 2, self.height() - self.bar.height()
+        places = [QRect(QPoint(x, y), self.bar.size()) for y in (room // 2, room - 24, 24)]
+        taken = [box.translated(-self.pos()) for box, _ in self.parts().values()]
+        self.bar.setGeometry(next((p for p in places if not any(p.intersects(t) for t in taken)), places[0]))
+        self.update()
+
+    def put(self, at: QPoint, drop: bool):
+        if self.picked == "popout":
+            self.popout.move(at)
+            if drop:
+                self.popout.dropped.emit()
+        else:
+            spot = spot_of(at.x(), at.y(), self.game)
+            self.badge.put(self.picked, spot)
+            if drop:
+                self.dropped.emit(self.picked, spot)
+        self.make_room() if drop else self.update()
+
+    def under(self, pos: QPoint) -> str | None:
+        return next((k for k, (box, _) in self.parts().items() if box.adjusted(-6, -6, 6, 6).contains(pos)), None)
+
+    def mousePressEvent(self, e):
+        pos = e.globalPosition().toPoint()
+        key = e.button() == Qt.LeftButton and self.under(pos)
+        if key:
+            self.picked, self._drag = key, self.parts()[key][1] - pos
+            self.setFocus()
+            self.update()
+
+    def mouseMoveEvent(self, e):
+        pos = e.globalPosition().toPoint()
+        if self._drag is not None:
+            self.put(pos + self._drag, False)
+        self.setCursor(Qt.SizeAllCursor if self._drag is not None or self.under(pos) else Qt.ArrowCursor)
+
+    def mouseReleaseEvent(self, e):
+        if self._drag is not None:
+            self.put(e.globalPosition().toPoint() + self._drag, True)
+            self._drag = None
+
+    def keyPressEvent(self, e):
+        step = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}.get(e.key())
+        if e.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            self.done.emit()
+        elif step and self.picked:
+            self.put(self.parts()[self.picked][1] + QPoint(*step) * (1 if e.modifiers() & Qt.ShiftModifier else 10), True)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        keys = list(self.parts())
+        at = keys.index(self.picked) + (1 if forward else -1) if self.hasFocus() and self.picked in keys else -1
+        if 0 <= at < len(keys):
+            self.picked = keys[at]
+            self.update()
+            return True
+        return super().focusNextPrevChild(forward)
+
+    def eventFilter(self, _, e):
+        if e.type() in (QEvent.Move, QEvent.Resize):
+            self.update()  # its outline
+        return False
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        mini, parts, clear = minimap_box(self.game, self.badge.minimap), self.parts(), QColor(7, 8, 12, 1)
+        p.setCompositionMode(QPainter.CompositionMode_Source)
+        p.fillRect(self.rect(), QColor(7, 8, 12, 120))
+        # the minimap stays bright, as tracking may read it from the screen. Not quite clear: then Windows would send the click to the game
+        for box in (mini, *(QRectF(b) for b, _ in parts.values())):
+            p.fillRect(box.translated(-self.game.topLeft()), clear)
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+        p.setRenderHint(QPainter.Antialiasing)
+        self.frame(p, mini, tr("place.minimap"), QColor("#B4BBC9"), Qt.DashLine)
+        names = {"spot": tr("opt.explore"), "photoSpot": tr("place.photo"), "popout": tr("opt.popout")}
+        for key, (box, _) in parts.items():
+            self.frame(p, QRectF(box).adjusted(-3, -3, 3, 3), names[key], QColor("#F2C46D" if key == self.picked else "#F2F4F8"))
+        p.end()
+
+    def frame(self, p: QPainter, box: QRectF, name: str, colour: QColor, line=Qt.SolidLine):
+        """An outline with its name over it, or under it where there is no room."""
+        box = box.translated(-self.game.topLeft())
+        p.setPen(QPen(colour, 2, line))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(box, 10, 10)
+        f = QFont("Segoe UI")
+        f.setPixelSize(13)
+        f.setWeight(QFont.DemiBold)
+        p.setFont(f)
+        w = p.fontMetrics().horizontalAdvance(name) + 16
+        x = min(max(box.center().x() - w / 2, 4), self.width() - w - 4)
+        tag = QRectF(x, box.top() - 28 if box.top() > 30 else box.bottom() + 6, w, 22)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(7, 8, 12, 225))
+        p.drawRoundedRect(tag, 11, 11)
+        p.setPen(colour)
+        p.drawText(tag, Qt.AlignCenter, name)
 
 
 class HotkeyRelay(QObject):
@@ -1666,6 +1923,8 @@ class PageView(QWebEngineView):
 
 
 class MainWindow(QMainWindow):
+    DEVICE = "pc"  # in a Catlas file, see use_settings
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle(NAME)
@@ -1706,13 +1965,17 @@ class MainWindow(QMainWindow):
                      "diff": self.settings.value("diff", ""),
                      "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
                      "radius": int(self.settings.value("radius", 40)),
-                     "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),
+                     "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),  # where the badge is, see spot_at
+                     "photoSpot": self.settings.value("photoSpot", ""),  # and its photo; "": under it
                      **{k: int(self.settings.value(k, d)) for k, d in SIZES.items()},
                      **{c: flag(c, "false" if c == "other" else "true") for c in CATS}}
         self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
-        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids) or ("import", [claimed], [skipped])
+        # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids), ("import", [claimed], [skipped]) or
+        # ("everything", ...), see bring_back
+        self.undo_stack: list = []
+        self.aps_new: set[str] = set()  # read from AppSample's list, waiting for a yes
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -1739,11 +2002,14 @@ class MainWindow(QMainWindow):
         self.db: MarkerDB | None = None  # loaded once the map data is on disk
         self.badge = ClaimBadge()
         self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
+        self.badge.photo_spot = self.opts["photoSpot"]
+        self.placer: PlaceEditor | None = None  # while the overlays are being placed
         self.flash = QTimer(self, singleShot=True)  # running: overlays show for a moment while you're in the panel, see set_option
         self.flash.timeout.connect(lambda: self.update_nearby() if self.pos else self.badge.hide())
         self.overlay = MinimapOverlay()
         self.popout = PopoutMap(self.settings)
         self.popout.closed.connect(lambda: self.set_option("popout", "false"))
+        self.popout.dropped.connect(self.keep_clear)
         self.info = PointInfo()
         self.hd = HdArt()
         self.hd.started.connect(lambda mid: mid == MAP_ID and self.js("toast", msg("msg.hdStart")))
@@ -1774,6 +2040,7 @@ class MainWindow(QMainWindow):
         self.phone.called.connect(self.on_phone_call)
         self.phone.joined.connect(self.on_phone_joined)
         self.phone.changed.connect(self.send_phone)
+        self.phone.playing.connect(self.on_phone_plays)
         if flag("phone", "false"):
             self.phone.start()
 
@@ -2141,6 +2408,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("backupDir", path)
         self.open_db()  # merges anything already in that folder
         self.db.save()  # and writes this profile's claims there now
+        self.keep_copy()
         self.send_markers()
         self.send_profiles()
         self.js("toast", msg("msg.backupOn"))
@@ -2161,6 +2429,7 @@ class MainWindow(QMainWindow):
         meta["dataUrl"] = QUrl.fromLocalFile(str(map_dir())).toString() + "/"
         meta["keys"] = KEY
         meta["spots"] = list(BADGE_SPOTS)
+        meta["modes"] = MODES
         meta["opts"] = self.opts
         meta["guide"] = json.loads(self.settings.value("guide", "null"))  # what the last guided route went through
         meta["farmArea"] = self.settings.value("farmArea", "")
@@ -2542,6 +2811,10 @@ class MainWindow(QMainWindow):
         """Does this overlay draw over the game: always in a mode that has it, in "custom" when it's switched on."""
         return key in MODES[self.opts["mode"]] and (self.opts["mode"] != "custom" or self.opts[key])
 
+    def minimap(self) -> tuple:
+        """Where the game shows its minimap now, in px of a screen 1080 px high."""
+        return self.worker.source.rect if self.worker else MINIMAP_RECT_1080P
+
     def update_nearby(self):
         self.advance_route()
         if not self.pos:
@@ -2569,9 +2842,9 @@ class MainWindow(QMainWindow):
         self.asked = want
         rect = self.title and window_rect(self.title)
         in_game = self.flash.isActive() or not self.title or is_foreground(self.title)  # don't float over your browser after alt-tab
-        flash = self.flash.isActive() and not self.closest  # a sample badge is up
+        flash = self.placer or self.flash.isActive() and not self.closest  # a sample badge is up
         if self.shows("explore") and in_game and not flash:
-            self.badge.minimap = self.worker.source.rect if self.worker else MINIMAP_RECT_1080P
+            self.badge.minimap = self.minimap()
             if self.just:  # auto-collect claimed it as you walked on: back on the badge to blink, if something else has taken its place
                 self.badge.show_markers(self.just[:2], self.opts["spot"], rect)
                 self.badge.claimed({m["id"] for m in self.just})
@@ -2867,7 +3140,7 @@ class MainWindow(QMainWindow):
             for k, on in was.items():
                 self.settings.setValue(k, "true" if on else "false")
             self.settings.setValue("mode", "custom")
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "rarity", "diff", "items") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "photoSpot", "rarity", "diff", "items") else value == "true"
         self.settings.setValue(key, value)
         if key == "theme":
             self.apply_theme()
@@ -2882,26 +3155,89 @@ class MainWindow(QMainWindow):
             self.badge.keys = self.keys_reach_game()
         if key in ("gamePhoto", "mode"):
             self.badge.forget()
+        if key == "photoSpot":
+            self.badge.photo_spot = value
         if key in ("badgeSize", "photoSize"):
             self.badge.set_sizes(self.opts["badgeSize"], self.opts["photoSize"])
         if key in ("popout", "mode") and not self.shows("popout"):
             self.popout.hide()
         elif key in ("popout", "mode") and not self.pos:  # update_nearby() shows the map once there is a fix
             self.popout.show_hint("status.looking" if self.worker else "popout.hint")
-        if key in ("spot", "badgeSize", "photoSize", "iconSize"):
+        if key in ("spot", "badgeSize", "photoSize", "iconSize") and not self.placer:
             self.flash.start(1500)
-            if key != "iconSize" and self.shows("explore"):  # a sample badge, so you can see where and how big it is
-                self.badge.show_markers([{"id": "sample", "type": "Chest", "icon": "icons/17.png"}], self.opts["spot"], self.title and window_rect(self.title))
-                photo = next((i for i in reversed(self.info.cache.values()) if i["img"]), None)
-                if photo and self.shows("gamePhoto"):
-                    self.badge.set_info("sample", photo)
+            if key != "iconSize":
+                self.show_sample(self.title and window_rect(self.title))
         self.update_nearby()
+
+    def show_sample(self, rect, photo=None):
+        """A badge that stands for the real ones, so you can see where they are and how big. photo: if none was seen yet."""
+        if self.shows("explore"):
+            self.badge.show_markers([{"id": "sample", "type": "Chest", "icon": "icons/17.png"}], self.opts["spot"], rect)
+            photo = next((i for i in reversed(self.info.cache.values()) if i["img"]), photo)
+            if photo and self.shows("gamePhoto"):
+                self.badge.set_info("sample", photo)
+
+    # ---------- where the overlays are ----------
+    def place_overlays(self):
+        """Every overlay that is on, over the game, to drag to where this player wants it. Each drop is kept at once."""
+        if self.placer:
+            self.placer.activateWindow()
+            return
+        title = self.title or open_game()
+        rect = title and window_rect(title)
+        if not rect or not rect[3]:  # not open, or minimised: place them on the main screen instead
+            rect = None
+        game, _ = game_area(rect)
+        blank = QPixmap(480, 270)
+        blank.fill(QColor("#33405E"))
+        self.badge.minimap = self.minimap()
+        self.badge.forget()  # one just claimed may still be blinking in the sample's place
+        self.show_sample(rect, {"img": blank, "content": tr("place.sample")})
+        self.badge.held = True
+        if self.shows("popout"):
+            self.popout.show()
+        self.placer = PlaceEditor(self.badge, self.popout, game)
+        self.placer.setLayoutDirection(self.layoutDirection())
+        self.placer.dropped.connect(self.set_option)
+        self.placer.reset.connect(self.reset_places)
+        self.placer.done.connect(self.places_done)
+        self.placer.show()
+        self.placer.activateWindow()
+        if rect and self.frameGeometry().intersects(game.toRect()):
+            self.lower()  # one screen: this window lies over the game. Minimised, it would hand the mouse to the game
+
+    def reset_places(self):
+        self.set_option("photoSpot", "")
+        self.set_option("spot", next(iter(BADGE_SPOTS)))
+        self.badge.put("spot", self.opts["spot"])
+        self.popout.home()
+        self.popout.keep()
+        self.placer.make_room()
+
+    def places_done(self):
+        placer, self.placer, self.badge.held = self.placer, None, False
+        self.popout.removeEventFilter(placer)
+        placer.close()
+        placer.deleteLater()
+        self.badge.hide()
+        self.raise_()
+        self.activateWindow()
+        self.update_nearby()
+
+    def keep_clear(self):
+        """The pop-out map was dropped on the game's minimap, which tracking reads: it goes beside it."""
+        rect = self.title and window_rect(self.title)
+        game = self.placer.game if self.placer else rect and game_area(rect)[0]
+        mini = game and minimap_box(game, self.minimap()).toRect()
+        if mini and mini.intersects(self.popout.geometry()):
+            self.popout.move(mini.right() + 8, self.popout.y())
+        self.popout.keep()
 
     def reset_sizes(self):
         for k, d in SIZES.items():
             self.set_option(k, d)
         self.popout.resize(*self.popout.SIZE)
-        self.settings.setValue("popoutGeometry", self.popout.saveGeometry())
+        self.popout.keep()
 
     # ---------- phone as a second screen (phone.py) ----------
     def set_phone(self, on):
@@ -2918,8 +3254,13 @@ class MainWindow(QMainWindow):
 
     def send_phone(self):
         url = self.phone.url()
-        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones),
-                             "qr": segno.make(url, error="m").svg_data_uri(border=2) if url and segno else ""})
+        qr = lambda link: segno.make(link, error="m").svg_data_uri(border=2) if url and segno else ""
+        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones), "qr": qr(url), "playQr": qr(url + "play")})
+
+    def on_phone_plays(self, url):
+        """The game runs on a phone, with Catlas for Android: its map opens in this PC's browser."""
+        QDesktopServices.openUrl(QUrl(url))
+        self.js("phonePlays")
 
     def on_phone_joined(self, events):
         if self.db and "setMarkers" in self.phone.state:  # with what was claimed or skipped since it was sent
@@ -2977,6 +3318,8 @@ class MainWindow(QMainWindow):
                 self.db.skipped -= set(mid[2])
                 self.db.save()
                 self.send_markers()
+            elif mid[0] == "everything":
+                self.forget_everything(*mid[1:])
             elif isinstance(mid, (list, tuple)):  # a whole region or nation, marked explored or reset
                 if isinstance(mid, tuple):
                     self.db.claimed |= set(mid[1])
@@ -3026,10 +3369,91 @@ class MainWindow(QMainWindow):
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"catlas-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
-            write_backup(path, self.db)
-            self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
+            write_backup(path, self.db, **self.everything())
+            self.js("toast", msg("msg.backedUp", p=len(self.profiles)))
+
+    # ---------- a Catlas file: every profile and the settings (markers.write_backup) ----------
+    def profile_db(self, name) -> MarkerDB:
+        if name == self.profile:
+            return self.db
+        return MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(name)),
+                        str(Path(self.backup_dir) / profile_file(name)) if self.backup_dir else None)
+
+    def everything(self) -> dict:
+        return {"device": self.DEVICE, "profile": self.profile, "profiles": {n: self.profile_db(n).lists() for n in self.profiles},
+                "settings": self.saved_settings()}
+
+    def saved_settings(self) -> dict:
+        """What you chose, as text. Not what belongs to this copy of the app: folders, the window's place, the phone's code."""
+        text = lambda v: ("false", "true")[v] if isinstance(v, bool) else str(v)
+        return {**{k: text(v) for k, v in self.opts.items() if k not in ("dark", "software")}, "lang": i18n.CURRENT, "character": self.character,
+                **{f"hotkey/{n}": k for n, k in HOTKEYS.items()}, **self.popout.saved()}
+
+    def use_settings(self, new: dict, device: str) -> dict:
+        """Put saved settings in place. What can't be read is left as it is, and so is what depends on the screen or the
+        keyboard when they come from the other kind of device. Returns what was there before, for undo."""
+        was = self.saved_settings()
+        new = {k: v for k, v in new.items() if k in was and isinstance(v, str) and v != was[k]
+               and (device == self.DEVICE or k not in PER_DEVICE and not k.startswith("hotkey/"))
+               and (not isinstance(self.opts.get(k), int) or isinstance(self.opts[k], bool) or v.isdecimal() and 0 < int(v) <= 2000)}
+        if "lang" in new:
+            self.set_lang(new["lang"])
+        if "character" in new:
+            self.set_character(new["character"])
+            self.js("setCharacters", self.characters, self.character)
+        if any(k.startswith("hotkey/") for k in new):
+            self.use_hotkeys(hotkeys.load({n: new.get(f"hotkey/{n}", HOTKEYS[n]) for n in HOTKEYS}))
+        self.popout.restore(new)
+        for k in sorted(new.keys() & self.opts.keys(), key=lambda k: k == "mode"):  # mode last: a switch of what shows over the game makes it Custom
+            self.set_option(k, new[k])
+        return {k: was[k] for k in new}
+
+    def bring_back(self, data: dict):
+        """A whole Catlas file. Profiles come back under their own names, added to the ones that are here."""
+        profiles, profile = {n.strip()[:40]: p for n, p in data["profiles"].items()}, self.profile
+        made = [n for n in profiles if n not in self.profiles]
+        added = {n: self.profile_db(n).merge(p) for n, p in profiles.items()}
+        self.profiles += made
+        self.settings.setValue("profiles", self.profiles)
+        for n in profiles:
+            self.settings.setValue(self.setup_key(n), "true")
+        was = self.use_settings(data["settings"], data["device"])
+        if profile not in profiles and data["profile"] in profiles:  # a new PC only has "Main", which nobody has used yet
+            self.switch_profile(data["profile"])
+        else:
+            self.send_markers()
+            self.send_profiles()
+            self.update_nearby()
+        self.undo_stack = (self.undo_stack + [("everything", added, made, profile, was)])[-50:]
+        count = lambda kind: sum(len(a[kind]) for a in added.values())
+        self.js("toastUndo", msg("msg.broughtBack", p=len(profiles), n=count("claimed"), s=count("skipped")))
+
+    def forget_everything(self, added, made, profile, was):
+        """Undo of bring_back."""
+        for n, new in added.items():
+            self.profile_db(n).take_out(new)
+            self.auto.spared |= new["claimed"]
+        stack, self.undo_stack = self.undo_stack, []
+        self.switch_profile(profile)
+        self.undo_stack = stack
+        for n in made:
+            if n != self.profile and not any(self.profile_db(n).lists().values()):  # claimed something in it since: it stays
+                self.profiles.remove(n)
+                self.settings.remove(self.setup_key(n))
+        self.settings.setValue("profiles", self.profiles)
+        self.use_settings(was, self.DEVICE)
+        self.send_markers()
+        self.send_profiles()
+
+    def keep_copy(self):
+        """The same file in the backup folder, where the claims are already kept as you go."""
+        if self.backup_dir and self.db:
+            try:
+                write_backup(str(Path(self.backup_dir) / "catlas-backup.json"), self.db, **self.everything())
+            except OSError as e:  # OneDrive or the drive is away
+                log.warning("no copy in the backup folder: %s", e)
 
     def send_hoyolab(self, note=None, add=False):
         """The import dialog's bottom part. note: what to say, add: ask whether to add what was read."""
@@ -3080,6 +3504,33 @@ class MainWindow(QMainWindow):
             self.update_nearby()
             self.send_hoyolab(msg("hoyo.takenOut", n=n))
 
+    def read_appsample(self):
+        """Look at the copied marker list of the AppSample map. Nothing changes before add_appsample()."""
+        if not self.db:
+            return
+        self.aps_new = set()
+        got = importer.finished_kinds(QGuiApplication.clipboard().text(), self.db.markers)
+        if not got:
+            return self.js("setAps", {"note": [msg("aps.notList")], "add": False})
+        done, begun, ids = got
+        self.aps_new = ids - self.db.claimed
+        mark = "\u200f" if tr("_dir") == "rtl" else ""  # read the list right to left
+        note = [msg("aps.found", n=len(self.aps_new), kinds=mark + ", ".join(done)) if self.aps_new else msg("aps.nothingNew" if done else "aps.none")]
+        if begun:
+            note.append(msg("aps.begun", kinds=mark + ", ".join(begun)))
+        self.js("setAps", {"note": note, "add": bool(self.aps_new)})
+
+    def add_appsample(self):
+        new = self.aps_new - self.db.claimed if self.db else set()
+        self.aps_new = set()
+        if new:
+            self.db.claimed |= new
+            self.db.save()
+            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            self.send_markers()
+            self.update_nearby()
+        self.js("setAps", {"note": [msg("hoyo.added", n=len(new))], "add": False})
+
     def import_claims(self, start=""):
         if not self.db:
             return
@@ -3091,8 +3542,12 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError):
             self.js("toast", msg("msg.badBackup"))
             return
-        new = set().union(*(c for c, _ in files)) - self.db.claimed  # merge: restoring never unclaims anything
-        skip = set().union(*(s for _, s in files)) - self.db.skipped
+        if whole := [f for f in files if f["profiles"]]:
+            for f in whole:
+                self.bring_back(f)
+            return
+        new = set().union(*(f["claimed"] for f in files)) - self.db.claimed  # merge: restoring never unclaims anything
+        skip = set().union(*(f["skipped"] for f in files)) - self.db.skipped
         if new or skip:
             self.undo_stack = (self.undo_stack + [("import", sorted(new), sorted(skip))])[-50:]
         self.db.claimed |= new
@@ -3161,8 +3616,11 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self.settings.setValue("geometry", self.saveGeometry())
+        self.keep_copy()
         self.stop()
         self.phone.stop()
+        if self.placer:
+            self.placer.close()
         self.badge.close()
         self.overlay.close()
         self.popout.close()

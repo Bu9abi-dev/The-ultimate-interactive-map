@@ -10,8 +10,8 @@
   body.classList.add("android");
 
   // ---------- what only a PC has: windows, hotkeys, a backup folder ----------
-  for (const e of [...all(".nav-row[data-go=keys], #runTour, #backup, #faqKeys, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
-    $("win").closest("section"), $("autoStart").closest("label"), $("software").closest("section"),
+  for (const e of [...all(".nav-row[data-go=keys], #runTour, #backup, #apsBtn, #faqKeys, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
+    $("phoneWay"), $("win").closest("section"), $("autoStart").closest("label"), $("software").closest("section"),
     ...["panelW", "cardW", "iconSize"].map(id => $(id).closest(".field")), document.querySelector("[data-i18n='about.adminTitle']").closest("section")]) e.classList.add("no-droid");
   const backup = document.querySelector("#setup section[data-title='setup.backup.title']");
   backup.classList.add("no-droid"); $("setup").append(backup);  // no page of the wizard any more
@@ -27,6 +27,7 @@
   const asks = make('<div class="asks"></div>'); asks.append(...all(".extras .hi")); body.append(asks);  // Feedback and Support: on the map, not only in the fourth tab
   $("reportFaq").addEventListener("click", () => document.querySelector(".ptabs [data-page=more]").click());  // the FAQ is a page of that tab
   document.querySelector(".ptabs [data-page=more]").addEventListener("click", () => showPage("settings"));
+  for (const b of all(".way")) b.addEventListener("click", () => document.querySelector(".ptabs [data-page=more]").click());  // so is "Over the game"
   document.querySelector(".nav-row[data-go=sizes]").dataset.modes = "nearby full custom";  // only the badge has a size here
   $("spot").closest(".field").after(make('<p class="hint" data-i18n="android.badgeHelp"></p>'));  // a finger moves and folds it
 
