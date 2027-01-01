@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private var after: (() -> Unit)? = null  // what goes on once the person is back from Android's settings
     private val roots by lazy { listOf(filesDir, cacheDir).map { it.canonicalPath + File.separator } }
     private var floatsAt = "[]"  // where the small window over the game is, as the Python side was last told
+    private var looked = ""  // where it was at the last look
     private val look = Runnable { floatAt() }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -145,18 +146,22 @@ class MainActivity : Activity() {
     }
 
     /** Where the small window is on the game's screen: droid.on_float(). Android tells nobody when a finger moves it,
-     *  so it is looked up twice a second while it floats. On the game's minimap it would be read in the minimap's place. */
+     *  so it is looked up twice a second while it floats. On the game's minimap it would be read in the minimap's place.
+     *  On its way in the window is still as wide as the screen, minimap and all: that is no place yet, and a place
+     *  counts once two looks agree. */
     @Suppress("DEPRECATION")
     private fun floatAt() {
         web.removeCallbacks(look)
         val at = IntArray(2).also { web.getLocationOnScreen(it) }
         val all = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
-        val now = if (isInPictureInPictureMode) "[${at[0]},${at[1]},${web.width},${web.height},${all.widthPixels},${all.heightPixels}]" else "[]"
-        if (now != floatsAt) {
+        val placed = isInPictureInPictureMode && web.width < all.widthPixels
+        val now = if (placed) "[${at[0]},${at[1]},${web.width},${web.height},${all.widthPixels},${all.heightPixels}]" else "[]"
+        if (now != floatsAt && (now == "[]" || now == looked)) {
             floatsAt = now
             Log.d(TAG, "float $now")
             Host.event("float", now)
         }
+        looked = now
         if (isInPictureInPictureMode) web.postDelayed(look, 500)
     }
 
