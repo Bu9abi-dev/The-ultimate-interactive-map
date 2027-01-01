@@ -2243,6 +2243,7 @@ class MainWindow(QMainWindow):
                               for f in self.floors.values()])
 
     def on_point_info(self, marker_id, info):
+        info = {**info, "content": i18n.hint(info["content"])}
         if self.shows("gamePhoto"):
             self.badge.set_info(marker_id, info)
         img = info["img"] and QUrl.fromLocalFile(info["img"]).toString()
