@@ -285,7 +285,7 @@ droid.event("opened", json.dumps(["claims", [str(back)]]))
 wait("the whole file", lambda: "far" in win().db.claimed and win().opts["dark"])
 out["whole"] = [list(win().profiles), win().opts["mode"] == mode, win().opts["hideClaimed"], droid.app.HOTKEYS["claim"]]
 droid.call("undo", "[]")
-wait("its undo", lambda: "far" not in win().db.claimed)
+wait("its undo", lambda: "far" not in win().db.claimed and not win().opts["hideClaimed"])  # the settings go back after the claims
 out["whole_undone"] = [win().profiles, win().opts["hideClaimed"], sorted(win().db.skipped)]
 
 # another app is on the screen: after a minute Catlas looks less often, and after half an hour it stops by itself
