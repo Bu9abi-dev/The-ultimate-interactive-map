@@ -128,7 +128,11 @@ object Host {
         ui { activity?.askScreen(overlay, text, yes, no) ?: event("screen", "[false]") }
     }
 
-    fun askOverlay(text: String, yes: String, no: String) = ui { activity?.askOverlay(text, yes, no) {} }
+    /** The person switched something on that shows over the game: asked each time, until Android allows it. (Start asks once.) */
+    fun askOverlay(text: String, yes: String, no: String) = ui {
+        overlayAsked = false
+        activity?.askOverlay(text, yes, no) {}
+    }
 
     fun capturing(): Boolean = TrackService.live != null
 

@@ -645,6 +645,7 @@ class TrackWorker(QThread):
     SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
     EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
     PERIOD = 0.1  # seconds from one frame to the next: 10 a second is plenty for walking speed
+    IDLE = 0.0  # Android: rest at least this many times as long as the frame took, so a slow or hot phone isn't kept busy
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -794,7 +795,11 @@ class TrackWorker(QThread):
                     log.info("tracking: %s", st)
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
-            time.sleep(max(0.0, self.PERIOD - (time.perf_counter() - t0)))
+            took = time.perf_counter() - t0
+            rest = 0.0 if self.guard.pending else min(self.IDLE * took, 5)  # a far-away match gets its second look at once
+            until = t0 + took + max(rest, self.PERIOD - took)
+            while self.running and not self.cmd and (left := until - time.perf_counter()) > 0:  # Stop and Find me don't wait for it
+                time.sleep(min(left, 0.1))
         cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)

@@ -1794,7 +1794,9 @@ function floorLayer(f) {
 function drawFloors() {
   if (!map || !cfg) return;
   const stop = routeData && routeData.stops[routeData.next];
-  const focus = new Set([popupFloor, stop && stop.waypoint && stop.floor, deep || floorOf(target)].filter(id => floors.has(id))), want = new Set(focus);
+  // (Android's small floating map keeps to the ground you walk on: a cave under you, drawn over it, looked like the wrong place)
+  const near = !document.body.classList.contains("pip") && floorOf(target);
+  const focus = new Set([popupFloor, stop && stop.waypoint && stop.floor, deep || near].filter(id => floors.has(id))), want = new Set(focus);
   if (cfg.opts.allFloors && !deep && map.getZoom() >= iconZoom()) {
     const view = map.getBounds();
     for (const f of floors.values()) if (view.intersects(L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1)))) want.add(f.id);
