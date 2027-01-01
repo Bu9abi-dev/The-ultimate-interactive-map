@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QMetaObject, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -1913,8 +1913,41 @@ class HotkeyRelay(QObject):
 
 
 class PageView(QWebEngineView):
+    """Qt puts the page's picture in the window without asking whether the graphics card has finished it. A card that is
+    busy with the game then shows it half drawn, with torn squares, until the page changes again. So the window gives an
+    NVIDIA card a moment, and is drawn again a few times after each picture.
+    shortcut: Qt has no way to ask the card, so the times are a guess. Draw without the graphics card always works."""
+    patience = 0.0  # seconds
+
+    def __init__(self):
+        super().__init__()
+        self.since = None  # when Qt first wanted to show the picture that is waiting
+        self.mine = False  # the next drawing is one of redraw()'s
+        self.again = QTimer(self)
+        self.again.setSingleShot(True)
+        self.again.timeout.connect(self.redraw)
+
     def event(self, e):
         return e.type() == QEvent.ToolTip or super().event(e)  # the page draws its own hint boxes: Qt's blinked at every small move of the pointer
+
+    def eventFilter(self, page, e):
+        """The page's widget draws when its timer fires, which is every 5 ms until it gets through."""
+        if e.type() != QEvent.Timer:
+            return False
+        now = time.monotonic()
+        self.since = self.since or now
+        if now - self.since < self.patience:
+            return True
+        self.since = None
+        if not self.mine:
+            self.again.start(50)
+        self.mine = False
+        return False
+
+    def redraw(self):
+        self.mine = QMetaObject.invokeMethod(self.focusProxy(), "triggerUpdate")
+        if self.again.interval() < 400:
+            self.again.start(self.again.interval() * 2)
 
 
 class MainWindow(QMainWindow):
@@ -2040,6 +2073,7 @@ class MainWindow(QMainWindow):
             self.phone.start()
 
         self.view = PageView()
+        self.nvidia = any("NVIDIA" in card for card in applog.graphics_cards())
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         self.view.page().setBackgroundColor(Qt.black)
         self.bridge = Bridge(self)
@@ -2122,6 +2156,7 @@ class MainWindow(QMainWindow):
         card. What the page is told still arrives, so it is right the moment you're back."""
         if self.isVisible() and not self.isMinimized():  # else Qt has stopped the page itself
             self.view.page().setVisible(not (self.title and covers(self.title, int(self.winId()))))
+        self.view.patience = .02 if self.nvidia and open_game() else 0.0  # see PageView
 
     def check_drawn(self, again=False):
         """On some PCs, most likely ones with two graphics cards, the page runs but never shows: a black window. Blank
@@ -2144,6 +2179,8 @@ class MainWindow(QMainWindow):
         if getattr(sys, "frozen", False) and not self.draw_checked:
             self.draw_checked = True  # once per start
             QTimer.singleShot(5000, self.check_drawn)
+        if (page := self.view.focusProxy()) and not self.opts["software"]:  # Android has no such widget
+            page.installEventFilter(self.view)  # see PageView
         self.cap.pop("shown", None)  # fresh page: send the status again
         self.setup_open = False  # and nothing is open on it
         self.say_hello()
