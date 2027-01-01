@@ -80,6 +80,6 @@ def test_hints_come_from_our_file_when_hoyolab_only_has_english(monkeypatch):
 
 def test_hint_files_are_whole():
     for p in (ROOT / "web" / "hints").glob("*.json"):
-        assert p.stem in LANGS
+        assert p.stem in LANGS and i18n.hint("", p.stem) == ""  # a pin without a text shows none
         for k, v in json.loads(p.read_text(encoding="utf-8")).items():
             assert re.fullmatch(r"[0-9a-f]{10}", k) and v.strip() == v != "" and not re.search(r"\$|#\d(?!\d)", v), (p.name, k, v)

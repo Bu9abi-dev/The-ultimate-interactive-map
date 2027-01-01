@@ -65,7 +65,9 @@ def hint_key(english: str) -> str:
 @lru_cache(None)
 def hints(lang: str) -> dict:
     try:
-        return json.loads((DIR.parent / "hints" / f"{lang}.json").read_text(encoding="utf-8"))
+        ours = json.loads((DIR.parent / "hints" / f"{lang}.json").read_text(encoding="utf-8"))
+        ours.pop(hint_key(""), None)  # one pin's text is just ".", which has the key of no text at all
+        return ours
     except (OSError, ValueError):
         return {}
 
