@@ -53,7 +53,7 @@
   "theme.light": "Светлое",
   "theme.dark": "Тёмное",
   "theme.system": "Как в Windows",
-  "status.idle": "Не отслеживается",
+  "status.idle": "Выключено",
   "status.searching": "Поиск",
   "status.tracking": "Отслеживание идёт",
   "status.error": "Что-то пошло не так",
