@@ -17,6 +17,9 @@ def test_newer_release():
     assert not newer("v0.1.9", "0.1.18")  # numbers, not text
     assert not newer("v0.1.20", "dev")  # from source: git pull, not the installer
     assert not newer("latest", "0.1.18")
+    assert newer("v2.1", "0.1.289") and newer("v2.10", "2.9") and newer("v3.1", "2.99")  # two parts since 2.1
+    assert not newer("v0.1.289", "2.1")
+    assert newer("0.58", "0.1.48") and newer("1.90", "0.89")  # Android
 
 
 def test_not_the_store_build():

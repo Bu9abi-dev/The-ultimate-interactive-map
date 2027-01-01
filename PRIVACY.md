@@ -34,7 +34,8 @@ window loads directly carry the name of Qt WebEngine, the browser part built int
 
 **The phone map.** Off unless you turn it on. Your PC then shows the map, your position and your marked pins to devices
 on your home network that have its private code. Nothing about it goes over the internet, and the game's picture is never
-sent.
+sent. If you play on your phone and scan the PC's code for that, the phone asks you first, then tells that PC the address
+and code of its own map.
 
 **The Android app (beta).** The same holds for it, with these differences. Tracking uses Android's screen capture:
 Android asks you each time you start it, and shows its own sign while it runs. Android then gives the app the picture of

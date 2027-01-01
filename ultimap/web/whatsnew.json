@@ -369,6 +369,24 @@
     "ru": ["Загрузка карты стала надёжнее", "Если сеть обрывает часть соединений, загрузка больше не останавливается на полпути: чего не хватает, приложение пробует скачать ещё раз в конце. Если сеть блокирует HoYoLAB, Catlas скажет об этом и подскажет, что попробовать."]
   },
   {
+    "en": ["Map on phone, in both directions", "The new Map on phone button at the side puts this map on your phone with a QR code. Do you play on your phone? Pick that in the same window, and this PC shows the map from Catlas for Android."],
+    "ar": ["الخريطة على الهاتف، في الاتجاهين", "يعرض زر «الخريطة على الهاتف» الجديد في الشريط الجانبي هذه الخريطة على هاتفك عبر رمز QR. تلعب على هاتفك؟ اختر ذلك في النافذة نفسها، فيعرض هذا الحاسوب الخريطة من Catlas لنظام Android."],
+    "de": ["Karte aufs Handy, in beide Richtungen", "Der neue Knopf „Karte aufs Handy“ am Rand bringt diese Karte per QR-Code auf dein Handy. Du spielst am Handy? Wähle das im selben Fenster, und dieser PC zeigt die Karte von Catlas für Android."],
+    "ru": ["Карта на телефон, в обе стороны", "Новая кнопка «Карта на телефон» сбоку открывает эту карту на телефоне по QR-коду. Играете на телефоне? Выберите это в том же окне, и этот ПК покажет карту из Catlas для Android."]
+  },
+  {
+    "en": ["Hotkeys in the Microsoft Store version", "That version starts without administrator rights, so its hotkeys don't reach it in the game. Right-click Catlas in the Start menu and pick Run as administrator, and they do."],
+    "ar": ["الاختصارات في نسخة Microsoft Store", "تبدأ تلك النسخة من دون صلاحيات المسؤول، لذا لا تصلها الاختصارات داخل اللعبة. انقر على Catlas في قائمة «ابدأ» بزر الفأرة الأيمن واختر «تشغيل كمسؤول»، فتعمل."],
+    "de": ["Hotkeys in der Version aus dem Microsoft Store", "Diese Version startet ohne Administratorrechte, deshalb kommen Hotkeys im Spiel nicht bei ihr an. Klick Catlas im Startmenü mit der rechten Maustaste an und wähle „Als Administrator ausführen“, dann klappt es."],
+    "ru": ["Горячие клавиши в версии из Microsoft Store", "Эта версия запускается без прав администратора, поэтому в игре горячие клавиши до неё не доходят. Нажмите на Catlas в меню «Пуск» правой кнопкой мыши и выберите «Запуск от имени администратора», и они заработают."]
+  },
+  {
+    "en": ["Put each overlay where you want it", "In Settings, under Over the game, press Place them on the screen and drag the badge, its photo and the pop-out map to where you want them. Each overlay now has its switch in every mode, also the two that show you the way in the game: the route path and the pop-out map."],
+    "ar": ["ضع كل عنصر فوق اللعبة حيث تريد", "في «الإعدادات»، ضمن «فوق اللعبة»، اضغط «حدّد أماكنها على الشاشة» واسحب الشارة وصورتها والخريطة المنبثقة إلى حيث تريد. ولكل عنصر الآن مفتاح تشغيل في كل وضع، ومنها ما يريك الطريق داخل اللعبة: مسار الطريق والخريطة المنبثقة."],
+    "de": ["Alles über dem Spiel dort, wo du es willst", "Klick in den Einstellungen unter „Über dem Spiel“ auf „Auf dem Bildschirm platzieren“ und zieh die Anzeige, ihr Foto und die schwebende Karte dorthin, wo du sie haben willst. Jedes Overlay hat jetzt in jedem Modus seinen Schalter, auch die beiden, die dir im Spiel den Weg zeigen: Routenlinie und schwebende Karte."],
+    "ru": ["Каждый элемент поверх игры там, где вам удобно", "В настройках, в разделе «Поверх игры», нажмите «Разместить на экране» и перетащите плашку, её фото и плавающую карту туда, где они вам нужны. У каждого оверлея теперь есть переключатель в любом режиме, в том числе у двух, которые показывают путь в игре: линия маршрута и плавающая карта."]
+  },
+  {
     "en": ["Russian, and German everywhere", "Catlas now speaks Russian too. Pin, region and map names switch with the language you pick, without a new download, and every language has its flag, so yours is easy to find. Change it at the bottom left or in Settings."],
     "ar": ["اللغة الروسية، والألمانية في كل مكان", "أصبح Catlas متاحًا بالروسية أيضًا. ولكل لغة علمها الآن، فتجد لغتك بسهولة. غيّرها من أسفل الشاشة أو من «الإعدادات»."],
     "de": ["Russisch, und überall Deutsch", "Catlas spricht jetzt auch Russisch. Die Namen von Pins, Regionen und Karten wechseln mit der Sprache, ohne neuen Download, und jede Sprache hat ihre Flagge, damit du deine schnell findest. Umstellen kannst du sie unten links oder in den Einstellungen."],

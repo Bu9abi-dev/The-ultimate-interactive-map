@@ -8,11 +8,13 @@ Lite is installed as a person installs it, so Android's question about notificat
 
 Usage: python tests/android_e2e.py <debug apk> <full|lite> <folder for screenshots>, with one emulator on adb."""
 import base64
+import http.server
 import json
 import re
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -352,6 +354,26 @@ time.sleep(3)
 call("stop")
 time.sleep(3)
 check("Stop ends the screen capture", "TrackService" not in shell(f"dumpsys activity services {PKG}"))
+
+# ---------- the QR code of Catlas on a PC: its link opens the app, which asks, and tells the PC where its map is ----------
+told = []
+
+
+class Pc(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        told.append([self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))])
+        self.send_response(204)
+        self.end_headers()
+
+
+threading.Thread(target=http.server.HTTPServer(("127.0.0.1", PORT + 200), Pc).serve_forever, daemon=True).start()
+shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d catlas://10.0.2.2:{PORT + 200}/abcdefghjk/ {PKG}")  # 10.0.2.2: this machine, seen from the emulator
+time.sleep(3)
+shot("10-pair")
+check("a PC's link asks first", not told and tap_text("Show it"))
+wait("the PC to be told", lambda: told, 30)
+at = json.loads(ev("JSON.stringify(last.phone)") or "{}").get("url") or ""
+check("then the PC knows where the map is", told and told[0][0] == "/abcdefghjk/play" and at.endswith(":{}/{}/".format(*told[0][1])), f"{told} {at}")
 check("the app ran through all of it in one piece", shell(f"pidof {PKG}").strip() == pid and not ended(), f"process {pid}, now {shell(f'pidof {PKG}').strip()}")
 if (why := ended()):
     say("Android's log on that:", *why, sep="\n")

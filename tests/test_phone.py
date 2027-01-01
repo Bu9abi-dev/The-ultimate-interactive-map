@@ -1,3 +1,4 @@
+import html
 import http.client
 import json
 import queue
@@ -21,7 +22,7 @@ def served(tmp_path, monkeypatch):
     (tmp_path / "tiles" / "0_0.jpg").write_bytes(b"tile")
     (tmp_path / "markers.json").write_text("[]")
     monkeypatch.setattr(phone, "PORT", 0)
-    s = phone.PhoneServer(tmp_path, CODE, lambda: {"lang": "en", "strings": {"x": "</script>"}})
+    s = phone.PhoneServer(tmp_path, CODE, lambda: {"lang": "en", "strings": {"x": "</script>"}, "en": {}})
     s.start()
 
     def ask(path, body=None):
@@ -63,9 +64,9 @@ def test_page_and_files_need_the_code(served):
     for path in ("/", "/events", "/wrongcode1/", "/index.html", "/phone.js", "/data/tiles/0_0.jpg", f"/{CODE}x/"):
         assert ask(path)[0] == 404, path
     status, headers, body = ask(f"/{CODE}/")
-    html = body.decode()
-    assert status == 200 and "qrc:" not in html and '<script src="phone.js">' in html and 'href="phone.css"' in html
-    assert '"x": "<\\/script>"' in html  # strings can't close the script they sit in
+    text = body.decode()
+    assert status == 200 and "qrc:" not in text and '<script src="phone.js">' in text and 'href="phone.css"' in text
+    assert '"x": "<\\/script>"' in text  # strings can't close the script they sit in
     assert ask(f"/{CODE}/phone.js")[1]["Content-Type"] == "text/javascript"
     assert ask(f"/{CODE}/data/tiles/0_0.jpg")[2] == b"tile"
 
@@ -88,6 +89,21 @@ def test_calls_are_checked(served):
         assert ask(f"/{CODE}/call/{name}", body)[0] == 404, name
     assert ask("/wrongcode1/call/undo", "[]")[0] == 404
     assert got == [("setSkipped", ["hoyolab-1", True]), ("relocate", [1, 2.5])]
+
+
+def test_a_phone_with_the_game_hands_over_its_map(served):
+    """The PC's second code leads to a page whose button opens Catlas there; the phone then says where its map is."""
+    s, ask = served
+    got = []
+    s.playing.connect(got.append, Qt.DirectConnection)
+    status, _, body = ask(f"/{CODE}/play")
+    page = html.unescape(body.decode())
+    assert status == 200 and f"intent://127.0.0.1:{s.server.server_port}/{CODE}/#Intent;scheme=catlas;" in page and phone.ANDROID in page
+    assert ask("/wrongcode1/play")[0] == 404 and ask("/wrongcode1/play", '[47830, "abcdefghjk"]')[0] == 404
+    for body in ('["abcdefghjk", 47830]', '[0, "abcdefghjk"]', '[70000, "abcdefghjk"]', '[true, "abcdefghjk"]', '[80, "abc/../def"]', '[80]', '"x"', "not json"):
+        assert ask(f"/{CODE}/play", body)[0] == 404, body
+    assert ask(f"/{CODE}/play", '[47830, "abcdefghjk"]')[0] == 204
+    assert got == ["http://127.0.0.1:47830/abcdefghjk/"]  # the address it came from
 
 
 def events(q):
