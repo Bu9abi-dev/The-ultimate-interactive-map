@@ -8,6 +8,7 @@ translates it (so switching language re-renders what is on screen). Qt widgets a
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from functools import lru_cache
@@ -15,7 +16,7 @@ from pathlib import Path
 
 DIR = Path(__file__).resolve().parent / "web" / "i18n"
 DEFAULT = "en"
-# HoYoLAB's data languages for pin names and hints; no Arabic there, so it falls back to English.
+# HoYoLAB's data languages for pin names and hints; no Arabic there, so it falls back to English (hints: see hint()).
 HOYOLAB = {"en": "en-us", "de": "de-de"}
 CURRENT = DEFAULT
 
@@ -55,6 +56,27 @@ def pick(saved: str | None, system: str = "") -> str:
 
 def hoyolab_lang(lang: str | None = None) -> str:
     return HOYOLAB.get(lang or CURRENT, "en-us")
+
+
+def hint_key(english: str) -> str:
+    return hashlib.sha1(" ".join(english.split()).lower().rstrip(" .!").encode()).hexdigest()[:10]
+
+
+@lru_cache(None)
+def hints(lang: str) -> dict:
+    try:
+        return json.loads((DIR.parent / "hints" / f"{lang}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def hint(text: str, lang: str | None = None) -> str:
+    """A pin's hint in the UI language, where HoYoLAB only has it in English: web/hints/<lang>.json is {hint_key(English text):
+    translation}. By text, not by pin: one that HoYoLAB changes shows in English again, not with a translation that is wrong now."""
+    ours = hints(base(lang or CURRENT)).get(hint_key(text))
+    if not ours:
+        return text
+    return ("\u200f" if strings(lang or CURRENT).get("_dir") == "rtl" else "") + ours  # the mark: text that begins with an English name still reads right to left
 
 
 def tr(key: str, lang: str | None = None, **params) -> str:
