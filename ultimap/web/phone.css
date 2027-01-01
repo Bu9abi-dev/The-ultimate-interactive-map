@@ -65,6 +65,7 @@ button, select, label { touch-action: manipulation; }
 .label { font-size: 13px; }
 .hint { font-size: 14px; }
 .link { min-height: 44px; padding: 0; font-size: 15px; }
+body:not(.android) .way, .gps .way { display: none; }  /* only the app itself draws over the game */
 .ghost, .ghost.tall, .panel .primary { min-height: 48px; font-size: 15px; }
 .panel section > .row { margin-top: 8px; }
 .chips { gap: 8px; } .chip { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 15px; }

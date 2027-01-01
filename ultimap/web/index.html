@@ -331,6 +331,8 @@
   .key button:hover { border-color: var(--ink); }
   .key button.on { color: var(--accent); border-color: var(--ink); }
   .switch + .switch { margin-top: 6px; }
+  .switch:has(:disabled) { opacity: .5; cursor: default; }
+  .risk { margin-top: 12px; }
   [data-modes][hidden], .switch[hidden] { display: none; }
   .seg { display: grid; grid-template-columns: auto auto auto; gap: 4px; padding: 4px; border-radius: 12px; background: var(--fill-hi); }
   .seg label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 2px; border-radius: 9px; cursor: pointer;
@@ -736,6 +738,7 @@
     </div>
     <div class="row"><button class="primary" id="guideGo" disabled data-i18n="guide.start">Start route</button><button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button></div>
     <p class="hint" data-i18n="guide.hint">Leads you to everything you haven't claimed there: where to teleport, then where to walk, and which entrance to take for things underground. The line bends around water and cliffs as far as the map's picture shows them, so still mind walls and heights. Until the route ends, only its stops are offered to claim.</p>
+    <button class="link way" data-i18n="way.show" hidden>Show the way in the game</button>
   </section>
 
   <section data-in="farm" data-phone="routes">
@@ -751,6 +754,7 @@
       <button class="ghost tall stop" hidden data-i18n="guide.end">Stop route</button>
     </div>
     <p class="hint" data-i18n="route.hint">Leads you to every spot of it: where to teleport, then where to walk. The places with the most come first, and a spot is ticked off once you walk on. Stop any time: the next route leaves out what you've farmed until it's back.</p>
+    <button class="link way" data-i18n="way.show" hidden>Show the way in the game</button>
   </section>
 
   <section class="foot" data-in="progress" data-phone="show">
@@ -871,13 +875,22 @@
       <p class="hint" data-modes="nearby" data-i18n="mode.nearbyHelp">Only a small badge over the game when something is close.</p>
       <p class="hint" data-modes="full" data-i18n="mode.fullHelp">Badge, photo, icons and route path all draw over the game.</p>
       <p class="hint" data-modes="custom" data-i18n="mode.customHelp">Only what you switch on in Settings draws over the game, for example the route path without the icons.</p>
-      <div class="notice" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
     </div>
-    <label class="switch" data-modes="custom"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
-    <label class="switch" data-modes="custom"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
-    <label class="switch" data-modes="custom"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
-    <label class="switch" data-modes="custom"><span data-i18n="opt.path">Route path on in-game minimap</span><input type="checkbox" id="path" role="switch" data-opt="path"></label>
-    <label class="switch" data-modes="custom" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
+  </section>
+  <section data-in="over">
+    <p class="label" data-i18n="over.shows">What shows over the game</p>
+    <label class="switch"><span><span data-i18n="opt.explore">Exploration badge</span> <kbd id="kExplore"></kbd></span><input type="checkbox" id="explore" role="switch" data-opt="explore"></label>
+    <label class="switch"><span data-i18n="opt.gamePhoto">Location photo with the badge</span><input type="checkbox" id="gamePhoto" role="switch" data-opt="gamePhoto"></label>
+    <label class="switch"><span><span data-i18n="opt.overlay">Icons on in-game minimap</span> <kbd id="kOverlay"></kbd></span><input type="checkbox" id="overlay" role="switch" data-opt="overlay"></label>
+    <label class="switch"><span data-i18n="opt.path">Route path on in-game minimap</span><input type="checkbox" id="path" role="switch" data-opt="path"></label>
+    <label class="switch" title="A small map around you that stays on top of the game, for windowed play or a second screen. Drag to move it, drag its corner to resize, scroll to zoom." data-i18n-title="opt.popoutHint"><span data-i18n="opt.popout">Pop-out map</span><input type="checkbox" id="popout" role="switch" data-opt="popout"></label>
+    <div class="notice risk" data-modes="full custom"><div class="top"><b data-i18n="mode.riskTitle">Higher chance of a false flag</b></div><p data-i18n="mode.risk">It works like the Discord or Xbox Game Bar overlay: its own window on top of the game. It doesn't change the game's files or memory. But the more it draws, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.</p></div>
+    <p class="hint no-droid" data-i18n="over.way">To see the way without leaving the game, switch on the route path, or the pop-out map, which you can drag anywhere. Then start a route.</p>
+  </section>
+  <section class="no-droid" data-in="over" id="placeBox">
+    <p class="label" data-i18n="place.label">Where it shows</p>
+    <button class="ghost tall" id="placeGo" data-i18n="place.go">Place them on the screen</button>
+    <p class="hint" data-i18n="place.hint">Drag each one to where you want it, and Catlas keeps it there. The icons and the route path stay on the game's minimap.</p>
   </section>
   <section data-in="over" data-modes="nearby full custom">
     <p class="label" data-i18n="badge.settings">Badge settings</p>
@@ -1017,6 +1030,7 @@
     <button class="ghost" id="guideShow" data-i18n="guide.show">Show</button>
     <button class="ghost" id="guideStepsBtn" aria-expanded="false" aria-controls="guideSteps" data-i18n="guide.steps">Steps</button>
   </div>
+  <button class="link way" data-i18n="way.show" hidden>Show the way in the game</button>
   <ol id="guideSteps" hidden></ol>
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1529,6 +1543,13 @@ function init(c) {
   setOpts(c.opts);
 }
 function fillSpots() { $("spot").replaceChildren(...cfg.spots.map(s => new Option(t(spotKey(s)), s))); }
+function showSpot(at) {  // a place of your own is one more choice while you have one
+  const s = $("spot"); s.querySelector("[data-own]")?.remove();
+  if (!cfg.spots.includes(at)) { s.add(new Option(t("spot.own"), at)); s.lastChild.dataset.own = ""; }
+  s.value = at;
+}
+// Is it drawn over the game? The same as MainWindow.shows
+const draws = (k, o = cfg.opts) => o.mode === "custom" || !cfg.modes.custom.includes(k) ? o[k] : cfg.modes[o.mode].includes(k);
 
 // ---------- map art ----------
 // Tiles come from HoYoLAB as they are (hd: every level up to full size, their grid starts hd.x0, hd.y0 map px before
@@ -2491,10 +2512,13 @@ function setOpts(o) {
   const refilter = cfg.opts && markers.length && [...CATS, "hideClaimed", "rarity", "diff"].some(k => cfg.opts[k] !== o[k]);
   const refloor = cfg.opts && cfg.opts.allFloors !== o.allFloors;
   cfg.opts = o; $("radius").value = o.radius;
-  $("radiusVal").textContent = t("unit.px", { n: o.radius }); $("spot").value = o.spot;
+  $("radiusVal").textContent = t("unit.px", { n: o.radius }); showSpot(o.spot);
   for (const el of document.querySelectorAll("[data-size]")) { el.value = o[el.id]; showSize(el); }
   sizePanel();
-  for (const el of document.querySelectorAll("[data-opt]")) el.checked = o[el.dataset.opt];
+  for (const el of document.querySelectorAll("[data-opt]")) el.checked = draws(el.dataset.opt);
+  $("gamePhoto").disabled = !draws("explore");  // it comes with the badge
+  $("placeBox").hidden = !draws("explore") && !draws("popout");
+  for (const el of document.querySelectorAll(".way")) el.hidden = draws("path") || draws("popout");
   showAdminNotice();
   for (const el of document.querySelectorAll("[data-mode]")) el.checked = el.value === o.mode;
   document.documentElement.dataset.theme = o.dark ? "dark" : "light";  // o.dark: what the choice comes to, see apply_theme
@@ -2929,6 +2953,8 @@ for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("clic
   else { showPage(go); $("pageTitle").focus(); }
 });
 $("pageBack").addEventListener("click", goBack);
+for (const el of document.querySelectorAll(".way")) el.addEventListener("click", () => { showPage("over"); $("path").focus(); });
+$("placeGo").addEventListener("click", () => bridge.placeOverlays());
 $("keysReset").addEventListener("click", () => bridge.resetHotkeys());
 $("skipNear").addEventListener("click", () => target && bridge.setSkipped(target, true));
 $("unskip").addEventListener("click", () => bridge.unskipAll());

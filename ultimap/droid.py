@@ -289,7 +289,7 @@ class MiniMap(QObject):
 class Nothing(QObject):
     """app.PopoutMap: not drawn on Android, where the map over the game is the page itself."""
     SIZE = ()
-    closed = Signal()
+    closed, dropped = Signal(), Signal()
 
     def __init__(self, *args):
         super().__init__()
