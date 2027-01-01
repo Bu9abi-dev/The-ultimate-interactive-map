@@ -76,7 +76,7 @@ NAME = "Catlas Beta" if BETA else "Catlas"
 FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
 SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
 LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
+         "android": phone.ANDROID, "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
          "feedback": "https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform"}
 # "latest" is never a pre-release, which the beta is: one release that every beta build replaces
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
@@ -152,7 +152,7 @@ def is_admin() -> bool:
 
 def from_store() -> bool:
     """True in the Microsoft Store build: Windows gives a packaged (MSIX) app an identity, any other exe has none.
-    The Store updates that build and signs it, and a packaged app may not restart itself as administrator."""
+    The Store updates that build and signs it, and a packaged app may not restart itself as administrator (its player can start it that way, from the Start menu)."""
     if sys.platform != "win32":
         return False
     try:
@@ -1761,6 +1761,7 @@ class MainWindow(QMainWindow):
         self.phone.called.connect(self.on_phone_call)
         self.phone.joined.connect(self.on_phone_joined)
         self.phone.changed.connect(self.send_phone)
+        self.phone.playing.connect(self.on_phone_plays)
         if flag("phone", "false"):
             self.phone.start()
 
@@ -2897,8 +2898,13 @@ class MainWindow(QMainWindow):
 
     def send_phone(self):
         url = self.phone.url()
-        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones),
-                             "qr": segno.make(url, error="m").svg_data_uri(border=2) if url and segno else ""})
+        qr = lambda link: segno.make(link, error="m").svg_data_uri(border=2) if url and segno else ""
+        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones), "qr": qr(url), "playQr": qr(url + "play")})
+
+    def on_phone_plays(self, url):
+        """The game runs on a phone, with Catlas for Android: its map opens in this PC's browser."""
+        QDesktopServices.openUrl(QUrl(url))
+        self.js("phonePlays")
 
     def on_phone_joined(self, events):
         if self.db and "setMarkers" in self.phone.state:  # with what was claimed or skipped since it was sent

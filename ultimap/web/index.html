@@ -240,7 +240,7 @@
   .fab.round { padding: 0; }
   .fab[hidden] { display: none; }
   body.picking .leaflet-container, body.picking .leaflet-interactive { cursor: crosshair !important; }
-  body.store .not-store, body:not(.store) .in-store { display: none !important; }  /* Microsoft Store build: signed and updated by the Store, can't restart as administrator */
+  body.store .not-store, body:not(.store) .in-store { display: none !important; }  /* Microsoft Store build: signed and updated by the Store, can't restart itself as administrator */
   body:not(.beta) .in-beta { display: none !important; }  /* Catlas Beta: version.py */
   body.picking #pickSpot { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
   .leaflet-container.overpin { cursor: pointer; }
@@ -577,6 +577,8 @@
   /* phone as a second screen */
   #phoneBtn .dot { display: inline-block; margin-inline-end: 6px; background: var(--amber); }
   #phoneBtn .dot.ok, #phoneState .dot.ok { background: var(--green); }
+  #phone .seg { grid-template-columns: 1fr 1fr; }
+  #phone:not([data-way=phone]) .way-phone, #phone[data-way=phone] .way-pc { display: none; }
   #phoneBtn .dot[hidden] { display: none; }
   .phone-pair { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; }
   .phone-pair[hidden] { display: none; }
@@ -666,6 +668,7 @@
   <button class="nav" data-go="route"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg><span data-i18n="page.route">Follow a route</span></button>
   <button class="nav" data-go="farm"><svg class="i" aria-hidden="true"><use href="#i-leaf"/></svg><span data-i18n="page.farm">Farm an item</span></button>
   <button class="nav" data-go="progress"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="page.progress">My progress</span></button>
+  <button class="nav" id="phoneTop" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><span data-i18n="rail.phone">Map on phone</span></button>
   <button class="nav" data-go="settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="page.settings">Settings</span></button>
   <div class="extras">
     <label title="Language" data-i18n-title="lang.label"><svg class="globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g id="globe"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 4 6 4 9.5s-1 6.5-4 9.5c-3-3-4-6-4-9.5s1-6.5 4-9.5z"/></g></svg>
@@ -705,11 +708,11 @@
     <div class="row"><button class="primary" id="updGo"></button><button class="ghost" id="updCancel" data-i18n="update.cancel">Cancel</button><button class="ghost" id="updPage" data-link="releases" data-i18n="update.get">Download</button></div>
   </div>
   <div class="notice" id="adminNotice" role="note" hidden>
-    <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys can't reach the app while you play</b>
+    <div class="top"><b class="not-store" data-i18n="admin.notice">Hotkeys work only when running as administrator</b><b class="in-store" data-i18n="admin.storeNotice">Hotkeys need Catlas to run as administrator</b>
       <button class="icon-btn" id="adminHide" aria-label="Hide" title="Hide" data-i18n-aria="admin.hide" data-i18n-title="admin.hide">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button></div>
-    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this window; each hotkey has one.</p>
+    <p class="in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from Catlas while you play. The Microsoft Store version starts without it. Close Catlas, type Catlas in the Start menu, right-click it and pick Run as administrator. Do that each time you play. Every hotkey also has a button in this window.</p>
     <p class="not-store" data-i18n="admin.noticeText">Genshin runs as administrator, so Windows hides your key presses from this app while the game has focus. Use the buttons in this window, or restart as administrator.</p>
     <div class="row not-store"><button class="ghost" id="adminRestart" data-i18n="admin.restart">Restart as administrator</button></div>
   </div>
@@ -920,6 +923,7 @@
     <p class="hint" data-i18n="opt.hotkeysHint">Off: the app doesn't listen to your keyboard at all. Every hotkey has a button in the app too.</p>
     <label class="switch not-store" title="Hotkeys need it while you play. Windows asks for your OK each time the app starts." data-i18n-title="opt.asAdminHint"><span data-i18n="opt.asAdmin">Start as administrator</span><input type="checkbox" id="asAdmin" role="switch" data-opt="asAdmin"></label>
     <p class="hint not-store" data-i18n="opt.asAdminHint">Hotkeys need it while you play. Windows asks for your OK each time the app starts.</p>
+    <p class="hint in-store" data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from Catlas while you play. The Microsoft Store version starts without it. Close Catlas, type Catlas in the Start menu, right-click it and pick Run as administrator. Do that each time you play. Every hotkey also has a button in this window.</p>
   </section>
   <section data-in="keys">
     <p class="label" data-i18n="key.title">Change hotkeys</p>
@@ -975,6 +979,7 @@
     <details><summary data-i18n="faq.known.q">Does it know what I already collected?</summary><p data-i18n="faq.known.a">No, it only sees your minimap. Under My progress you can import what you marked on the HoYoLAB map, or mark whole regions as done. After that, Auto-collect ticks things off as you walk up to them.</p></details>
     <details><summary data-i18n="faq.import.q">Why does the HoYoLAB import find so little?</summary><p data-i18n="faq.import.a">HoYoLAB only knows the pins you marked as found on its map, not what you opened in the game. Each map has its own list: for The Chasm or Enkanomiya, switch to that map first, then import again.</p></details>
     <details><summary data-i18n="faq.lost.q">It doesn't find me, or shows the wrong place</summary><p data-i18n="faq.lost.a">Keep the game's minimap free of other windows, and lock its direction in the game's settings so the N stays at the top. Then press Find me, or pick your spot on the map. The round i at the top of the map shows what the app sees, with more fixes.</p></details>
+    <details class="in-store"><summary data-i18n="faq.keys.q">The hotkeys don't work in the game</summary><p data-i18n="admin.storeText">Genshin runs as administrator, so Windows hides your key presses from Catlas while you play. The Microsoft Store version starts without it. Close Catlas, type Catlas in the Start menu, right-click it and pick Run as administrator. Do that each time you play. Every hotkey also has a button in this window.</p></details>
     <details class="not-store" id="faqKeys"><summary data-i18n="faq.keys.q">The hotkeys don't work in the game</summary><p data-i18n="faq.keys.a">Genshin runs as administrator, and Windows hides key presses there from normal apps. Say Yes when Windows asks as Catlas starts. Every hotkey also has a button in the app.</p></details>
     <details><summary data-i18n="faq.devices.q">Does it work on a phone, PlayStation or Xbox?</summary><p data-i18n="faq.devices.a">Catlas follows the game on a Windows PC. Your phone can show the map next to it: Settings, then Phone as second screen. An Android app is being tested. There's none for iPhone, PlayStation or Xbox.</p></details>
     <details><summary data-i18n="faq.missing.q">A chest or a new region is missing</summary><p data-i18n="faq.missing.a">Press Update map under Settings, Help and safety. The pins come from HoYoLAB, so new ones show once HoYoLAB has them. Also check that no filter hides it.</p></details>
@@ -1127,6 +1132,7 @@
         <div class="field key"><span id="tk-undo" data-i18n="key.undo">Undo</span><button id="tkb-undo" data-hotkey="undo" aria-labelledby="tk-undo tkb-undo"></button></div>
         <p class="hint" id="tourAdmin"></p>
       </div>
+      <div class="try" data-try="phone" hidden><button class="ghost tall" id="tourPhone" data-i18n="tour.phone.go">Show the QR code</button></div>
       <button class="ghost tall" id="tourRestart" style="margin-top:12px" data-i18n="admin.restart" hidden>Restart as administrator</button>
     </div>
     <footer>
@@ -1263,25 +1269,32 @@
 <div class="setup about" id="phone" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
     <header>
-      <h2 id="phoneTitle" data-i18n="phone.title">Your phone as the second screen</h2>
+      <h2 id="phoneTitle" data-i18n="phone.title">Your phone and this PC</h2>
       <button class="icon-btn" id="phoneX" aria-label="Close" title="Close (Esc)" data-i18n-aria="about.close" data-i18n-title="setup.closeHint">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div class="body">
-      <p data-i18n="phone.pitch">This map opens in your phone's browser and follows you live. Tap there to claim. Nothing to install, and the game's picture is never sent.</p>
+      <div class="seg" id="phoneWay" role="radiogroup" aria-labelledby="phoneTitle">
+        <label><input type="radio" name="phoneWay" value="pc" checked><span data-i18n="phone.wayPc">I play on this PC</span></label>
+        <label><input type="radio" name="phoneWay" value="phone"><span data-i18n="phone.wayPhone">I play on my phone</span></label>
+      </div>
+      <p class="way-phone"><span data-i18n="play.pitch">Catlas on your phone follows the game, and this PC shows its map. Your phone needs Catlas for Android.</span> <button class="link" data-link="android" data-i18n="play.app">Get it here</button></p>
+      <p class="way-pc" data-i18n="phone.pitch">This map opens in your phone's browser and follows you live. Tap there to claim. Nothing to install, and the game's picture is never sent.</p>
       <div class="phone-pair" id="phonePair">
-        <img id="phoneQr" alt="QR code with the link below" data-i18n-alt="phone.qrAlt">
+        <img class="way-pc" id="phoneQr" alt="QR code with the link below" data-i18n-alt="phone.qrAlt">
+        <img class="way-phone" id="playQr" alt="QR code for the phone you play on" data-i18n-alt="play.qrAlt">
         <ol class="fixes">
           <li><b data-i18n="phone.s1">Same Wi-Fi</b><span data-i18n="phone.s1t">Your phone and this PC on the same home network.</span></li>
           <li><b data-i18n="phone.s2">Windows may ask</b><span data-i18n="phone.s2t">Allow Catlas on private networks.</span></li>
-          <li><b data-i18n="phone.s3">Scan the code</b><span data-i18n="phone.s3t">With the phone's camera, then tap the link.</span></li>
+          <li><b data-i18n="phone.s3">Scan the code</b><span class="way-pc" data-i18n="phone.s3t">With the phone's camera, then tap the link.</span><span class="way-phone" data-i18n="play.s3t">With the phone's camera. Tap the link, then Open Catlas, and say yes there. The map opens in this PC's browser.</span></li>
         </ol>
       </div>
-      <p class="path" id="phoneUrl" dir="ltr"></p>
+      <p class="path way-pc" id="phoneUrl" dir="ltr"></p>
       <p id="phoneState" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><span></span></p>
       <details><summary data-i18n="phone.help">It doesn't open on my phone</summary>
         <ol class="fixes">
+          <li class="way-phone"><b data-i18n="play.f">Without a code</b><span data-i18n="play.ft">In Catlas on the phone press More, then Second phone or PC. Type the address it shows into this PC's browser.</span></li>
           <li><b data-i18n="phone.f1">Windows Firewall is blocking it</b><span data-i18n="phone.f1t">Open "Allow an app through Windows Firewall", find Catlas and tick Private.</span></li>
           <li><b data-i18n="phone.f2">Your Wi-Fi is set to Public</b><span data-i18n="phone.f2t">In Windows Settings, open the network's properties and pick Private.</span></li>
           <li><b data-i18n="phone.f3">A guest network or a VPN</b><span data-i18n="phone.f3t">Guest Wi-Fi keeps devices apart. Use the main network, and turn off the VPN on the phone and the PC.</span></li>
@@ -1387,7 +1400,7 @@
         <label class="check"><input type="checkbox" data-opt="updates"><span data-i18n="update.auto">Check GitHub for a new version when the app starts. It sends nothing about you.</span></label>
         <div class="row"><button class="ghost" id="updCheck" data-i18n="update.check">Check now</button></div>
       </section>
-      <section class="not-store">
+      <section>
         <h3 data-i18n="about.adminTitle">Why administrator?</h3>
         <p data-i18n="about.admin">Only for hotkeys. Genshin runs as administrator, and Windows hides key presses in such a window from normal apps. Reading the game's picture doesn't need it, and every hotkey has a button in the app.</p>
         <p class="not-store" data-i18n="about.adminStart">So the app asks Windows for it each time it starts. Say No, or switch it off in Settings, and everything except hotkeys in the game still works.</p>
@@ -2734,7 +2747,7 @@ $("setupBackup").addEventListener("click", () => bridge.chooseBackup());
 $("runSetup").addEventListener("click", () => bridge.runSetup());
 $("setupName").addEventListener("keydown", e => { if (e.key === "Enter") setupNext(); });
 // ---------- walkthrough: what each part is for, one at a time. [tour.<name>.title and .text, the part, its page if not the map] ----------
-const TOUR = [["start", "#status"], ["near", ".nav[data-go=near]"], ["show", "#cats"], ["auto", ".panel label:has([data-opt=autoCollect])", "track"],
+const TOUR = [["start", "#status"], ["near", ".nav[data-go=near]"], ["phone", "#phoneTop"], ["show", "#cats"], ["auto", ".panel label:has([data-opt=autoCollect])", "track"],
   ["keys", ".panel label:has([data-opt=hotkeys])", "keys"], ["route", "section:has(#guideGo)", "route"], ["more", "section:has(#import)", "progress"]];
 let tourAt = 0, tourFrom = null;
 function startTour() { tourFrom = document.activeElement; $("tour").hidden = false; tourGo(0); $("tourNext").focus(); }
@@ -2742,7 +2755,7 @@ function tourGo(i) {
   const [name, part, tab] = TOUR[tourAt = i], end = i === TOUR.length - 1;
   showPage(tab || "near");
   $("tourStep").textContent = t("setup.step", { i: i + 1, n: TOUR.length });
-  const a = last.about, noKeys = name === "keys" && a.store && !a.admin;  // the game's window hides keys from an app that isn't administrator, and the Store build can't become one
+  const a = last.about, noKeys = name === "keys" && a.store && !a.admin;  // the game's window hides keys from an app that isn't administrator, and the Store build can't make itself one
   $("tourTitle").textContent = t(noKeys ? "admin.storeNotice" : `tour.${name}.title`);
   $("tourText").textContent = t(noKeys ? "admin.storeText" : `tour.${name}.text`);
   for (const el of document.querySelectorAll("[data-try]")) el.hidden = noKeys || el.dataset.try !== name;
@@ -2777,7 +2790,7 @@ const tourWatch = new ResizeObserver(placeTour);  // the window, or something in
 for (const el of [document.body, $("topbar"), $("status"), ...document.querySelector(".panel").children]) tourWatch.observe(el);
 document.addEventListener("keydown", e => {
   if (picking && e.key === "Escape") { endPick(); return; }
-  const dlg = ["dataErr", "news", "tour", "hoyo", "phone", "report", "about", "langPage", "hello", "setup", "cap"].map($).find(d => !d.hidden);
+  const dlg = ["dataErr", "news", "phone", "tour", "hoyo", "report", "about", "langPage", "hello", "setup", "cap"].map($).find(d => !d.hidden);
   if (!dlg) { if (e.key === "Escape") page !== "near" ? goBack() : $("near").hidden || hideNear(); return; }
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ({ dataErr: closeErr, news: closeNews, hoyo: closeHoyo, phone: closePhone, report: closeReport, about: closeAbout, langPage: closeLang, hello: closeHello, setup: closeSetup, tour: closeTour, cap: closeCap })[dlg.id](); return; }
   if (e.key !== "Tab") return;  // keep focus inside the dialog
@@ -2845,17 +2858,21 @@ let phoneFrom = null;
 function setPhone(p) {  // {on, url, qr, connected}
   last.phone = p;
   const state = !p.on ? "phone.open" : p.connected ? "phone.connected" : p.url ? "phone.waiting" : "phone.noNet";
+  const play = $("phone").dataset.way === "phone", wait = play && p.on ? p.plays ? "play.opened" : p.url ? "phone.waiting" : "phone.noNet" : state;  // the line in the dialog: about the code it shows
   $("phoneText").textContent = t(state);
   $("phoneBtn").querySelector(".dot").hidden = !p.on;
   $("phonePair").hidden = $("phoneUrl").hidden = !p.url;
-  if (p.qr) $("phoneQr").src = p.qr; else $("phoneQr").removeAttribute("src");
+  for (const [img, qr] of [["phoneQr", p.qr], ["playQr", p.playQr]]) if (qr) $(img).src = qr; else $(img).removeAttribute("src");
   $("phoneUrl").textContent = p.url;
-  $("phoneState").lastChild.textContent = p.on ? t(state) : "";
-  for (const d of document.querySelectorAll("#phoneBtn .dot, #phoneState .dot")) d.classList.toggle("ok", p.connected);
+  $("phoneState").lastChild.textContent = p.on ? t(wait) : "";
+  $("phoneBtn").querySelector(".dot").classList.toggle("ok", p.connected);
+  $("phoneState").firstChild.classList.toggle("ok", play ? !!p.plays : p.connected);
 }
 function openPhone() { phoneFrom = document.activeElement; $("phone").hidden = false; $("phoneDone").focus(); bridge.setPhone(true); }
 function closePhone() { $("phone").hidden = true; if (phoneFrom && phoneFrom.focus) phoneFrom.focus(); }
-$("phoneBtn").addEventListener("click", openPhone);
+function phonePlays() { setPhone({ ...last.phone, plays: true }); toast(t("play.opened")); }  // a phone with the game on it asked: its map is open in the browser
+for (const id of ["phoneBtn", "phoneTop", "tourPhone"]) $(id).addEventListener("click", openPhone);
+for (const r of document.querySelectorAll("[name=phoneWay]")) r.addEventListener("change", () => { $("phone").dataset.way = r.value; if (last.phone) setPhone(last.phone); });
 $("phoneX").addEventListener("click", closePhone);
 $("phoneDone").addEventListener("click", closePhone);
 $("phone").addEventListener("click", e => { if (e.target === $("phone")) closePhone(); });

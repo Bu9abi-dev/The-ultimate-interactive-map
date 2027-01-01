@@ -11,12 +11,14 @@ Never imported on the PC."""
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import math
 import re
 import sys
 import threading
 import time
+import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,10 +41,11 @@ SITE = "https://appassets.androidplatform.net/fs"  # the WebView's address for a
 # and TrackWorker.follow_layout finds it there within two seconds.
 RECT = (161, 17, 276, 276)
 LATEST = ("setPlayer", "setNearby", "setStatus", "setCapInfo", "setPreview", "setProgress")  # page functions of which only the last call counts
-EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night")  # what the Kotlin side may tell us
+EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night", "pair", "paired")  # what the Kotlin side may tell us
 HOST = None  # the Kotlin object Host; main() sets both
 WINDOW: "Droid | None" = None
 GIVE_UP = 1800  # seconds without a fix after which tracking stops: the capture shows every app, and costs battery
+PC = re.compile(rf"catlas://((\d+(?:\.\d+){{3}}):\d{{1,5}}/{phone.CODE.pattern}/)")  # the link behind a PC's QR code, see phone.play_page
 # The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys)
 PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "recordKey", "setHotkey", "resetHotkeys"}
 # Network interfaces by name. The mobile network's or a VPN's: no second phone is there. The device's own hotspot or tether
@@ -507,6 +510,34 @@ class Droid(MainWindow):
             super().switch_map(map_id, resume_title)
         finally:
             self.keep = False
+
+    # ---------- the map on a PC: its QR code opened us (phone.play_page) ----------
+    def on_pair(self, link: str):
+        """Any web page can have such a link: so only an address on a home network counts, and the person is asked."""
+        pc = PC.fullmatch(link)
+        try:
+            home = pc and ipaddress.ip_address(pc[2])
+        except ValueError:
+            home = None
+        if home and home.is_private and not home.is_loopback:
+            self.pc = f"http://{pc[1]}play"
+            self.host.ask("paired", tr("android.pair.ask").replace("{ip}", pc[2]), tr("android.pair.yes"), tr("update.cancel"))
+
+    def on_paired(self):
+        for k, v in (("twoScreens", "false"), ("popout", "false"), ("mode", "safe")):  # as setup's "second phone or computer" does
+            self.set_option(k, v)
+        self.set_phone(True)
+        mine = json.dumps([self.phone.server.server_port, self.phone.code]).encode()
+
+        def tell():
+            try:
+                urllib.request.build_opener(urllib.request.ProxyHandler({})).open(self.pc, mine, timeout=6).close()
+                said = "android.pair.done"
+            except OSError as e:
+                log.warning("the PC doesn't answer: %s", e)
+                said = "android.pair.failed"
+            PySide6.post(lambda: self.js("toast", msg(said)))
+        threading.Thread(target=tell, daemon=True).start()
 
     def on_badge(self, action: str, marker_id: str):
         if marker_id not in [m["id"] for m in self.closest]:

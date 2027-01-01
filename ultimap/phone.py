@@ -2,10 +2,14 @@
 
 The phone opens the app's own page (web/index.html). There, web/phone.js stands in for the Qt bridge: what the
 app calls on its page arrives as server-sent events, and what the page calls on the app comes back as POSTs.
-Everything lives under /<code>/, so without the code in the QR code every address is a 404."""
+Everything lives under /<code>/, so without the code in the QR code every address is a 404.
+
+The other way round, for a game on the phone: the PC's QR code leads to /<code>/play. That page opens Catlas for Android,
+which shows its map in the same way and POSTs the port and code of it here (droid.py), and the PC opens that map."""
 from __future__ import annotations
 
 import hmac
+import html
 import json
 import queue
 import re
@@ -15,6 +19,7 @@ import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 from PySide6.QtCore import QObject, QUrl, Signal
 from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
@@ -34,11 +39,13 @@ STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFlo
 EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteDoor", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
 PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
-           "importFailed", "showHello", "showNews", "showSetup", "startTour", "toastOld")
+           "importFailed", "phonePlays", "showHello", "showNews", "showSetup", "startTour", "toastOld")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
          "setOption": (str, str), "setCharacter": (str,), "farmItem": (int, str), "forgetFarmed": (int,), "skipStop": (), "startGuide": (str,),
          "clearRoute": (), "findMe": (), "relocate": (float, float)}
+ANDROID = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map/releases/tag/catlas-android-beta"  # where the phone app is
+CODE = re.compile(f"[{CODE_CHARS}]{{10}}")
 MARKER_CALLS = ("toggleClaim", "claim", "setSkipped", "pointInfo")  # their first argument must be a pin on this map
 OPTIONS = ("chests", "oculi", "puzzles", "other", "hideClaimed", "allFloors", "rarity", "diff", "items")
 FILE = re.compile(r"(?:[a-z0-9_-][a-z0-9_.-]*/)*[a-z0-9_-][a-z0-9_.-]*\.(?:js|css|mp4|png|jpe?g|webp)", re.I)  # no "..", no drive letters
@@ -52,6 +59,12 @@ def valid_call(name: str, args) -> bool:
     types = CALLS.get(name)
     return (types is not None and isinstance(args, list) and len(args) == len(types)
             and all(isinstance(a, (int, float) if t is float else t) for a, t in zip(args, types)))
+
+
+def valid_map(args) -> bool:
+    """[port, code] of the map on a phone that asks the PC to open it."""
+    return (isinstance(args, list) and len(args) == 2 and type(args[0]) is int and 0 < args[0] < 65536
+            and isinstance(args[1], str) and CODE.fullmatch(args[1]) is not None)
 
 
 VIRTUAL = re.compile(r"virtual|vmware|vethernet|hyper-v|wsl|vpn|hamachi|zerotier|tailscale|\btap\b|\btun\b", re.I)
@@ -82,6 +95,7 @@ class PhoneServer(QObject):
     joined = Signal(object)  # a phone's event queue, to be passed to join()
     left = Signal(object)
     changed = Signal()  # a phone came or went
+    playing = Signal(str)  # a phone that runs Catlas and the game: the address of its map
 
     def __init__(self, data: Path, code: str, page_i18n):
         """page_i18n: callable giving the strings for a page opened now."""
@@ -203,19 +217,25 @@ class _Handler(SimpleHTTPRequestHandler):
         rest = self.rest()
         if rest == "":
             self.reply(200, page(self.server.owner).encode(), "text/html; charset=utf-8")
+        elif rest == "play":
+            self.reply(200, play_page(self.server.owner, self.headers.get("Host", "")).encode(), "text/html; charset=utf-8")
         elif rest == "events":
             self.events()
         else:
             super().do_GET()
 
     def do_POST(self):
-        name = (self.rest() or "").removeprefix("call/")
+        rest = self.rest() or ""
+        name = rest.removeprefix("call/")
         try:
             size = int(self.headers.get("Content-Length", 0))
             args = json.loads(self.rfile.read(size)) if name and 0 <= size <= 4096 else None
         except ValueError:
             args = None
-        if valid_call(name, args):
+        if rest == "play" and valid_map(args):  # its address is where this came from, so it can't name another one
+            self.server.owner.playing.emit(f"http://{self.client_address[0]}:{args[0]}/{args[1]}/")
+            self.reply(204)
+        elif valid_call(name, args):
             self.server.owner.called.emit(name, args)
             self.reply(204)
         else:
@@ -275,3 +295,24 @@ def page(owner: PhoneServer) -> str:
             .replace("initial-scale=1", "initial-scale=1, viewport-fit=cover", 1)
             .replace("</head>", HEAD + "</head>", 1)
             .replace(QT_SCRIPT, f'<script>window.I18N = {strings};</script>\n<script src="phone.js"></script>', 1))
+
+
+def play_page(owner: PhoneServer, host: str) -> str:
+    """What the phone's camera opens from the PC's second code: one button that starts Catlas there. A camera opens only
+    web links, and a browser starts an app only on a tap. Without the app, the button leads to its download."""
+    i18n = owner.page_i18n()
+    t = lambda key: html.escape(i18n["strings"].get(key) or i18n["en"].get(key) or key)
+    link = f"intent://{host}/{owner.code}/#Intent;scheme=catlas;S.browser_fallback_url={quote(ANDROID, safe='')};end"
+    return f'''<!DOCTYPE html>
+<html lang="{i18n["lang"]}" dir="{"rtl" if i18n["lang"] == "ar" else "ltr"}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catlas</title><link rel="icon" href="img/icon.png">
+<style>
+  body {{ margin: 0; min-height: 100dvh; box-sizing: border-box; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center;
+    font: 17px/1.5 system-ui, sans-serif; color: #161B27; background: #F4F5F8; }}
+  img {{ width: 88px; height: 88px; }} h1 {{ margin: 0; font-size: 24px; line-height: 1.25; }} p {{ margin: 0; max-width: 34ch; color: #4A5163; }}
+  a {{ color: inherit; }} .go {{ box-sizing: border-box; width: min(320px, 100%); padding: 16px; border-radius: 14px; font-weight: 600; text-decoration: none; color: #fff; background: #1F2A44; }}
+  @media (prefers-color-scheme: dark) {{ body {{ color: #F1F3F8; background: #12151D; }} p {{ color: #B4BBCB; }} .go {{ color: #12151D; background: #F1F3F8; }} }}
+</style>
+<img src="img/icon.png" alt=""><h1>{t("play.title")}</h1><p>{t("play.text")}</p>
+<a class="go" href="{html.escape(link)}">{t("play.open")}</a><p><a href="{ANDROID}">{t("play.get")}</a></p>
+'''

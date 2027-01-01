@@ -3,6 +3,7 @@ map, and a host that plays the Kotlin side and a phone's screen. tests/test_droi
 
 Usage: python tests/droid_session.py <empty folder> <full|lite>, with android/app/src/main/python first on PYTHONPATH."""
 import http.client
+import http.server
 import json
 import logging
 import os
@@ -341,7 +342,7 @@ def ask(path, body=None):
 
 # the other phone's browser gets the page in this one's language, and nothing without the link's code
 page = ask(f"/{code}/").read().decode()
-out["phone_page"] = [s in page for s in (f'<base href="/{code}/">', "phone.js", "android.js", "Catlas auf dem anderen Handy")]
+out["phone_page"] = [s in page for s in (f'<base href="/{code}/">', "phone.js", "android.js", "Catlas auf dem Handy mit dem Spiel")]
 out["phone_code"] = [ask(path).status for path in ("/", "/wrong/", f"/{code}x/events")]
 # while you play, this device's own page can't be seen: the other phone is told where you are all the same
 droid.event("shown", '["gone"]')
@@ -367,6 +368,32 @@ droid.call("stop", "[]")
 wait("stop", lambda: not host.screen and not win().worker)
 droid.call("setPhone", "[false]")
 wait("the phone map off", lambda: not host.last("setPhone")[0]["on"])
+
+# a PC's QR code opens the app: it asks, and only about an address on a home network. On yes the map goes on and the PC is told
+for where in ("8.8.8.8:80/abcdefghjk", "127.0.0.1:80/abcdefghjk", "192.168.1.999:80/abcdefghjk", "192.168.1.50:80/../x", "192.168.1.50:47830/abcdefghjk"):
+    droid.event("pair", json.dumps([f"catlas://{where}/"]))
+wait("the question", lambda: [1 for n, _ in host.other if n == "ask"])
+out["pair_ask"] = [[a[0], "192.168.1.50" in a[1]] for n, a in host.other if n == "ask"]
+told = []
+
+
+class Pc(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        told.append([self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))])
+        self.send_response(204)
+        self.end_headers()
+
+
+pc = http.server.HTTPServer(("127.0.0.1", 0), Pc)
+threading.Thread(target=pc.serve_forever, daemon=True).start()
+out["pair_link"] = win().pc
+win().pc = f"http://127.0.0.1:{pc.server_port}/abcdefghjk/play"
+droid.event("paired", "[]")
+wait("the PC", lambda: told and host.last("toast")[0] == {"k": "android.pair.done", "p": {}})
+out["pair_told"] = told == [["/abcdefghjk/play", [win().phone.server.server_port, win().phone.code]]]
+out["pair_set"] = [win().opts["mode"], win().opts["popout"], win().opts["twoScreens"]]
+droid.call("setPhone", "[false]")
+wait("the phone map off again", lambda: not host.last("setPhone")[0]["on"])
 
 # tracking switched off: no start, no index
 droid.call("setOption", '["track", "false"]')
