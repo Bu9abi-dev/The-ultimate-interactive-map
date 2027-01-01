@@ -50,7 +50,7 @@
   "faq.known.a": "No, it only sees your minimap. Under More, My progress you can import what you marked on the HoYoLAB map, or mark whole regions as done. After that, Auto-collect ticks things off as you walk up to them.",
   "msg.pickHere": "Tap where you are on the map",
   "route.picked": "{name} · {n} spots on this map. Tap it again to unselect it.",
-  "err.offline.text": "Check your internet connection and press Try again: the download goes on where it stopped. HoYoLAB may also be down for maintenance. If it keeps failing, your network may be blocking HoYoLAB. Try another one, such as mobile data instead of Wi-Fi.",
+  "err.offline.text": "Check your internet connection and press Try again: the download goes on where it stopped. HoYoLAB may also be down for maintenance. If it keeps failing, your network may be blocking HoYoLAB. Try another one, such as mobile data instead of Wi-Fi. A VPN helps too, and only until the map is downloaded.",
   "hoyo.s1t": "Open the HoYoLAB map and sign in there, if you aren't signed in yet. Then go on to step 2.",
   "hoyo.s2u": "Hold a finger on the text, tap Select all, then Copy.",
   "hoyo.s3t": "Come back here and tap the button. First you see what it found. Nothing changes until you say yes.",

@@ -22,6 +22,7 @@ import ssl
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -66,15 +67,42 @@ def found_points(text: str) -> tuple[list[str], str]:
     return [], "hoyo.useCopy" if "retcode" in text else "hoyo.notList"  # Firefox's Ctrl+A copies only an outline
 
 
+KINDS = json.loads((Path(__file__).resolve().parent / "web" / "kinds.json").read_text(encoding="utf-8"))  # English name of a pin's kind -> label ids
+
+
+def finished_kinds(text: str, markers: list[dict]) -> tuple[list[str], list[str], set[str]] | None:
+    """The marker list of genshin-impact-map.appsample.com, copied as text: each kind with "found / all of them". It doesn't
+    say which ones, so only a finished kind can be taken over. (finished, "begun 3/9", ids of the finished ones' pins on this
+    map), or None when the text isn't that list. A kind with a clearly different number of pins here is another map's."""
+    by = {}
+    for m in markers:
+        by.setdefault(int(m["icon"][6:-4]) if m.get("icon") else 0, []).append(m["id"])
+    done, begun, ids, known = [], [], set(), False
+    for name, got, all_ in re.findall(r"^[ \t]*([^\n/]*[^\W\d][^\n/]*?)\s+(\d+)\s*/\s*(\d+)", text.replace(",", ""), re.M):
+        pins = {i for label in KINDS.get(name.casefold(), ()) for i in by.get(label, ())}
+        if not pins or abs(len(pins) - int(all_)) > max(2, len(pins) // 20):
+            continue
+        known = True
+        if int(got) >= int(all_):
+            done.append(name)
+            ids |= pins
+        elif int(got):
+            begun.append(f"{name} {got}/{all_}")
+    return (done, begun, ids) if known else None
+
+
 def get(url: str) -> bytes | None:
     req = urllib.request.Request(url, headers=HEADERS)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return r.read()
+            data = r.read()
     except urllib.error.HTTPError as e:
-        if e.code in (403, 404):  # tiles outside the land mass don't exist
+        if e.code in (403, 404) and not url.startswith(API):  # tiles outside the land mass don't exist
             return None
         raise
+    if data.lstrip()[:1] == b"<":  # HoYoLAB never sends a web page here: a provider's or a hotel's network answered in its place
+        raise ConnectionError("a web page came back instead of the map: this network blocks or filters HoYoLAB")
+    return data
 
 
 def get_retry(url: str) -> bytes | None:
@@ -103,7 +131,7 @@ def error_kind(e: BaseException) -> str:
     """Why a download failed, for the error screen. "offline": HoYoLAB unreachable or down, try later.
     "disk": couldn't save on this PC. "changed": HoYoLAB's data isn't what this version reads."""
     if isinstance(e, urllib.error.HTTPError):
-        return "offline" if e.code >= 500 or e.code == 429 else "changed"
+        return "offline" if e.code >= 500 or e.code in (403, 429, 451) else "changed"  # 403, 451: refused, as by a network that filters
     if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, ssl.SSLError, http.client.HTTPException)):
         return "offline"
     if isinstance(e, OSError):
@@ -136,11 +164,51 @@ def decode(data: bytes) -> np.ndarray | None:
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
 
+def tile_grid(info: dict) -> list[tuple[int, int]]:
+    x0, y0, w, h = content_box(info)
+    return [(tx, ty) for ty in range(y0 // TILE, (y0 + h - 1) // TILE + 1)
+            for tx in range(x0 // TILE, (x0 + w - 1) // TILE + 1)]
+
+
+GIVE_UP = 48  # tiles in a row that fail, each after get_retry's four tries: three for every thread
+
+
+def fetch_all(todo: list, fetch, progress=lambda done, total: None):
+    """fetch(item) for each. Those that a bad connection cuts off get another turn at the end, as long as some still
+    arrive: a network that drops one in ten must not stop the download halfway."""
+    total, bad, row = len(todo), [], [0]
+
+    def one(item):
+        if row[0] >= GIVE_UP:  # the connection is gone: no use waiting for the rest
+            return item
+        try:
+            fetch(item)
+        except (OSError, http.client.HTTPException) as e:
+            if error_kind(e) != "offline":
+                raise
+            row[0] += 1
+            bad.append(e)
+            return item
+        row[0] = 0
+
+    while todo:
+        left = []
+        with ThreadPoolExecutor(16) as pool:
+            for i, item in enumerate(pool.map(one, todo), 1):
+                if item is not None:
+                    left.append(item)
+                progress(total - len(todo) + i - len(left), total)
+        if row[0] >= GIVE_UP or len(left) == len(todo):
+            raise bad[-1]
+        if left:
+            log.info("%d of %d tiles didn't arrive, trying those again", len(left), total)
+        todo = left
+
+
 def stitch(info: dict, fetch, progress=lambda done, total: None) -> np.ndarray:
     x0, y0, w, h = content_box(info)
     out = np.full((h, w, 3), EMPTY, np.uint8)
-    coords = [(tx, ty) for ty in range(y0 // TILE, (y0 + h - 1) // TILE + 1)
-              for tx in range(x0 // TILE, (x0 + w - 1) // TILE + 1)]
+    coords = tile_grid(info)
     unread = []
 
     def one(c):
@@ -487,15 +555,16 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
     kept = os.path.join(out, f"hd-{info['map_version']}", str(top_zoom(*content_box(info)[2:])))
     os.makedirs(kept, exist_ok=True)
 
+    path = lambda tx, ty: os.path.join(kept, f"{tx}_{ty}.webp")
+    fetch_all(tile_grid(info), lambda t: save_tile(f"{base}/{t[0]}_{t[1]}_N{LEVEL}.webp", path(*t)),
+              lambda i, n: say(f"Downloading map art · tile {i} of {n}", 0.06 + 0.8 * i / n) if i % 20 == 0 or i == n else None)
+
     def tile(tx, ty):
-        path = os.path.join(kept, f"{tx}_{ty}.webp")
-        save_tile(f"{base}/{tx}_{ty}_N{LEVEL}.webp", path)
-        with open(path, "rb") as f:
+        with open(path(tx, ty), "rb") as f:
             return f.read()
 
-    img = stitch(info, tile,
-                 lambda i, n: say(f"Downloading map art · tile {i} of {n}", 0.06 + 0.8 * i / n) if i % 20 == 0 or i == n else None)
     say("Saving map", 0.87)
+    img = stitch(info, tile)
     write_image(os.path.join(out, "map.png"), img)
     cache = os.path.join(out, "map_features.npz")
     if os.path.exists(cache):

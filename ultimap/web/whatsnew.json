@@ -351,6 +351,24 @@
     "ru": ["Отметьте все окулы сразу", "В разделе «Мой прогресс», «Регионы» выберите, что у вас уже есть, например все окулы, один вид сундуков или один вид загадок, и где: регион, страна или вся карта."]
   },
   {
+    "en": ["One file with everything", "Save a copy, under My progress, now keeps every profile, your settings and your hotkeys next to your claimed and skipped pins. Bring it in on another PC or a phone with From a Catlas file. Old files still work."],
+    "ar": ["ملف واحد فيه كل شيء", "صار «احفظ نسخة» ضمن «تقدّمي» يحفظ كل ملفاتك الشخصية وإعداداتك واختصاراتك مع العناصر المُجمَّعة والمتخطّاة. أحضره على جهاز آخر أو هاتف من «من ملف Catlas». الملفات القديمة ما زالت تعمل."],
+    "de": ["Eine Datei mit allem", "„Kopie speichern“ unter „Mein Fortschritt“ sichert jetzt alle Profile, deine Einstellungen und Tasten zusammen mit den abgehakten und übersprungenen Pins. Auf einem anderen PC oder Handy holst du sie mit „Aus einer Catlas-Datei“ herein. Alte Dateien gehen weiterhin."],
+    "ru": ["Один файл со всем", "«Сохранить копию» в разделе «Мой прогресс» теперь сохраняет все профили, ваши настройки и горячие клавиши вместе с отмеченными и пропущенными метками. На другом ПК или телефоне загрузите его через «Из файла Catlas». Старые файлы тоже подходят."]
+  },
+  {
+    "en": ["Coming from the AppSample map?", "Under My progress you can now bring in every kind of pin you finished there, such as all Anemoculi. That map doesn't say which pins you found of a kind you only began, so those stay as they are."],
+    "ar": ["هل تنتقل من خريطة AppSample؟", "يمكنك الآن من «تقدّمي» إحضار كل نوع من العلامات أكملته هناك، مثل كل الـ Anemoculus. لا تذكر تلك الخريطة أيّ العلامات وجدت من نوع لم تكمله، لذلك تبقى تلك كما هي."],
+    "de": ["Du kommst von der AppSample-Karte?", "Unter „Mein Fortschritt“ kannst du jetzt jede Art von Pins übernehmen, die du dort fertig hast, zum Beispiel alle Anemoculi. Bei nur angefangenen Arten sagt die Karte nicht, welche du gefunden hast. Die bleiben, wie sie sind."],
+    "ru": ["Пользовались картой AppSample?", "В разделе «Мой прогресс» теперь можно перенести все виды меток, которые вы там закончили, например все анемокулы. Если вид только начат, та карта не говорит, какие метки вы нашли, поэтому такие виды останутся как есть."]
+  },
+  {
+    "en": ["The map download holds on longer", "A network that drops some connections no longer stops the download halfway: the missing pieces are tried again at the end. If a network blocks HoYoLAB, Catlas says so and what to try."],
+    "ar": ["تنزيل الخريطة صار أصبر", "لم تعد الشبكة التي تقطع بعض الاتصالات توقف التنزيل في منتصفه: تُعاد محاولة الأجزاء الناقصة في النهاية. وإذا كانت الشبكة تحجب HoYoLAB، يخبرك Catlas بذلك وبما يمكنك تجربته."],
+    "de": ["Der Kartendownload hält länger durch", "Ein Netzwerk, das manche Verbindungen abbricht, stoppt den Download nicht mehr auf halbem Weg: Was fehlt, wird am Ende noch einmal versucht. Blockiert ein Netzwerk HoYoLAB, sagt Catlas das und was du versuchen kannst."],
+    "ru": ["Загрузка карты стала надёжнее", "Если сеть обрывает часть соединений, загрузка больше не останавливается на полпути: чего не хватает, приложение пробует скачать ещё раз в конце. Если сеть блокирует HoYoLAB, Catlas скажет об этом и подскажет, что попробовать."]
+  },
+  {
     "en": ["Russian, and German everywhere", "Catlas now speaks Russian too. Pin, region and map names switch with the language you pick, without a new download, and every language has its flag, so yours is easy to find. Change it at the bottom left or in Settings."],
     "ar": ["اللغة الروسية، والألمانية في كل مكان", "أصبح Catlas متاحًا بالروسية أيضًا. ولكل لغة علمها الآن، فتجد لغتك بسهولة. غيّرها من أسفل الشاشة أو من «الإعدادات»."],
     "de": ["Russisch, und überall Deutsch", "Catlas spricht jetzt auch Russisch. Die Namen von Pins, Regionen und Karten wechseln mit der Sprache, ohne neuen Download, und jede Sprache hat ihre Flagge, damit du deine schnell findest. Umstellen kannst du sie unten links oder in den Einstellungen."],

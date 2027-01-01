@@ -65,6 +65,9 @@ def claimable(shown: list[str], near: list[tuple[dict, float]], radius: float,
     return out[::-1] if len(out) == 2 and ids[0] != first and (ids[1] in shown[:1] or ids[0] in shown[1:]) else out
 
 
+LISTS = ("claimed", "skipped", "imported", "undone")  # MarkerDB's sets of pin ids
+
+
 class MarkerDB:
     """markers.json: [{"id": "...", "type": "Common Chest", "x": 123.0, "y": 456.0, "note": "..."}]
     x/y are pixel coords on data/map.png. Claimed ids live in a separate file so
@@ -127,6 +130,26 @@ class MarkerDB:
         self.claimed -= self.imported
         self.save()
         return n
+
+    def lists(self) -> dict[str, list[str]]:
+        """What a Catlas file keeps of a profile."""
+        return {k: sorted(getattr(self, k)) for k in LISTS}
+
+    def merge(self, lists: dict[str, set[str]]) -> dict[str, set[str]]:
+        """Add a saved profile's lists to this one: nothing is ever unclaimed. Returns what was new, for take_out()."""
+        new = {k: lists.get(k, set()) - getattr(self, k) for k in LISTS}
+        new["imported"] &= new["claimed"]  # what you had claimed yourself stays your own
+        self._change({k: getattr(self, k) | new[k] for k in LISTS})
+        return new
+
+    def take_out(self, new: dict[str, set[str]]):
+        self._change({k: getattr(self, k) - new[k] for k in LISTS})
+
+    def _change(self, lists: dict[str, set[str]]):
+        self.__dict__.update(lists)
+        if self.undone or os.path.exists(self._side("undone")):
+            _write(self._side("undone"), sorted(self.undone))
+        self.save()
 
     def left(self, marker: dict) -> bool:
         """Still to get: not claimed, not skipped for now."""
@@ -207,24 +230,35 @@ def _write(path: str, data):
     os.replace(tmp, path)  # atomic: a crash mid-write can't lose progress
 
 
-def write_backup(path: str, db: MarkerDB):
-    """One file with everything "Import Catlas file" brings back."""
-    _write(path, {"claimed": sorted(db.claimed), "skipped": sorted(db.skipped)})
+def write_backup(path: str, db: MarkerDB, **more):
+    """One file with everything "From a Catlas file" brings back. claimed and skipped are the open profile's once more:
+    all that versions up to 0.1.273 read. more: see MainWindow.everything()."""
+    _write(path, {"claimed": sorted(db.claimed), "skipped": sorted(db.skipped), **more})
 
 
-def read_backup(path: str) -> tuple[set[str], set[str]]:
-    """(claimed, skipped) ids of a backup. Files saved up to v0.1.209 and the ones in the backup folder are plain lists,
-    so only the name tells skipped*.json from claims. ValueError: not such a file."""
+def read_backup(path: str) -> dict:
+    """A Catlas file: {claimed, skipped} as sets, and since 0.1.274 also profiles {name: {list: set}}, profile, device and
+    settings. Files saved up to v0.1.209 and the ones in the backup folder are plain lists, so only the name tells
+    skipped*.json from claims. ValueError: not such a file."""
     with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
     if isinstance(data, list):
         data = {"skipped" if os.path.basename(path).lower().startswith("skipped") else "claimed": data}
     if not isinstance(data, dict) or not data.keys() & {"claimed", "skipped"}:
         raise ValueError("not a backup")
-    claimed, skipped = data.get("claimed", []), data.get("skipped", [])
-    if not all(isinstance(ids, list) and all(isinstance(i, str) for i in ids) for ids in (claimed, skipped)):
+    profiles, settings = data.get("profiles", {}), data.get("settings", {})
+    if not isinstance(profiles, dict) or not isinstance(settings, dict) or not all(isinstance(p, dict) for p in profiles.values()):
         raise ValueError("not a backup")
-    return set(claimed), set(skipped)
+    return {"claimed": _pins(data, "claimed"), "skipped": _pins(data, "skipped"), "settings": settings,
+            "device": data.get("device"), "profile": data.get("profile"),
+            "profiles": {n: {k: _pins(p, k) for k in LISTS} for n, p in profiles.items() if n.strip()}}
+
+
+def _pins(data: dict, kind: str) -> set[str]:
+    ids = data.get(kind, [])
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise ValueError("not a backup")
+    return set(ids)
 
 
 class AutoCollect:
