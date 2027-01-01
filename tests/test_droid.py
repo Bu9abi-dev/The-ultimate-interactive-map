@@ -50,7 +50,9 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["one_screen"] is False and out["two_screens"] == [True, False]  # on the other screen nothing needs to float
     assert max(abs(a - b) for a, b in zip(out["layout"], (236, 30, 300, 300))) < 12
     assert out["caught_up"][:3] == [True, False, True] and out["caught_up"][3] == 1
-    assert out["copy"] == {"claimed": ["near"], "skipped": []}
+    main = out["copy"]["profiles"]["Main"]
+    assert out["copy"]["claimed"] == main["claimed"] == ["near"] and out["copy"]["device"] == "phone" and out["copy"]["settings"]["lang"] == "de"
+    assert out["whole"] == [["Main", "Alt"], True, True, "f8"] and out["whole_undone"] == [["Main"], False, ["far"]]
     assert out["diag"] == [["diagnostics.json", "frame.jpg", "minimap.png"], [240, 432] if lite else [360, 648], "Android 14, test phone"]
     assert out["toasts"] == ["msg.backedUp", "msg.diagSaved"] and out["picked_file_gone"]
     assert out["empty_map"] == [False, True]

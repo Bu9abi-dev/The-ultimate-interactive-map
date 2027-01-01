@@ -276,6 +276,17 @@ back.write_text('["far"]')
 droid.event("opened", json.dumps(["claims", [str(back)]]))
 wait("the import", lambda: "far" in win().db.skipped)
 out["picked_file_gone"] = not back.exists()
+# a whole file from a PC: its profile and settings arrive, but not its hotkeys or what it draws over the game
+mode = win().opts["mode"]
+back = home / "cache" / "catlas.json"
+back.write_text(json.dumps({"claimed": [], "skipped": [], "device": "pc", "profile": "Main", "profiles": {"Main": {"claimed": ["far"]}, "Alt": {"skipped": ["near"]}},
+                            "settings": {"mode": "custom", "hideClaimed": "true", "hotkey/claim": "f1", "theme": "dark"}}))
+droid.event("opened", json.dumps(["claims", [str(back)]]))
+wait("the whole file", lambda: "far" in win().db.claimed and win().opts["dark"])
+out["whole"] = [list(win().profiles), win().opts["mode"] == mode, win().opts["hideClaimed"], droid.app.HOTKEYS["claim"]]
+droid.call("undo", "[]")
+wait("its undo", lambda: "far" not in win().db.claimed)
+out["whole_undone"] = [win().profiles, win().opts["hideClaimed"], sorted(win().db.skipped)]
 
 # another app is on the screen: after a minute Catlas looks less often, and after half an hour it stops by itself
 droid.event("shown", '["gone"]')

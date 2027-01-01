@@ -293,6 +293,21 @@
     "de": ["Alle Oculi auf einmal abhaken", "Wähle unter „Mein Fortschritt“, „Regionen“, was du schon hast, etwa alle Oculi, eine Truhenart oder eine Rätselart, und wo: in einer Region, einer Nation oder auf der ganzen Karte."]
   },
   {
+    "en": ["One file with everything", "Save a copy, under My progress, now keeps every profile, your settings and your hotkeys next to your claimed and skipped pins. Bring it in on another PC or a phone with From a Catlas file. Old files still work."],
+    "ar": ["ملف واحد فيه كل شيء", "صار «احفظ نسخة» ضمن «تقدّمي» يحفظ كل ملفاتك الشخصية وإعداداتك واختصاراتك مع العناصر المُجمَّعة والمتخطّاة. أحضره على جهاز آخر أو هاتف من «من ملف Catlas». الملفات القديمة ما زالت تعمل."],
+    "de": ["Eine Datei mit allem", "„Kopie speichern“ unter „Mein Fortschritt“ sichert jetzt alle Profile, deine Einstellungen und Tasten zusammen mit den abgehakten und übersprungenen Pins. Auf einem anderen PC oder Handy holst du sie mit „Aus einer Catlas-Datei“ herein. Alte Dateien gehen weiterhin."]
+  },
+  {
+    "en": ["Coming from the AppSample map?", "Under My progress you can now bring in every kind of pin you finished there, such as all Anemoculi. That map doesn't say which pins you found of a kind you only began, so those stay as they are."],
+    "ar": ["هل تنتقل من خريطة AppSample؟", "يمكنك الآن من «تقدّمي» إحضار كل نوع من العلامات أكملته هناك، مثل كل الـ Anemoculus. لا تذكر تلك الخريطة أيّ العلامات وجدت من نوع لم تكمله، لذلك تبقى تلك كما هي."],
+    "de": ["Du kommst von der AppSample-Karte?", "Unter „Mein Fortschritt“ kannst du jetzt jede Art von Pins übernehmen, die du dort fertig hast, zum Beispiel alle Anemoculi. Bei nur angefangenen Arten sagt die Karte nicht, welche du gefunden hast. Die bleiben, wie sie sind."]
+  },
+  {
+    "en": ["The map download holds on longer", "A network that drops some connections no longer stops the download halfway: the missing pieces are tried again at the end. If a network blocks HoYoLAB, Catlas says so and what to try."],
+    "ar": ["تنزيل الخريطة صار أصبر", "لم تعد الشبكة التي تقطع بعض الاتصالات توقف التنزيل في منتصفه: تُعاد محاولة الأجزاء الناقصة في النهاية. وإذا كانت الشبكة تحجب HoYoLAB، يخبرك Catlas بذلك وبما يمكنك تجربته."],
+    "de": ["Der Kartendownload hält länger durch", "Ein Netzwerk, das manche Verbindungen abbricht, stoppt den Download nicht mehr auf halbem Weg: Was fehlt, wird am Ende noch einmal versucht. Blockiert ein Netzwerk HoYoLAB, sagt Catlas das und was du versuchen kannst."]
+  },
+  {
     "en": ["Map on phone, in both directions", "The new Map on phone button at the side puts this map on your phone with a QR code. Do you play on your phone? Pick that in the same window, and this PC shows the map from Catlas for Android."],
     "ar": ["الخريطة على الهاتف، في الاتجاهين", "يعرض زر «الخريطة على الهاتف» الجديد في الشريط الجانبي هذه الخريطة على هاتفك عبر رمز QR. تلعب على هاتفك؟ اختر ذلك في النافذة نفسها، فيعرض هذا الحاسوب الخريطة من Catlas لنظام Android."],
     "de": ["Karte aufs Handy, in beide Richtungen", "Der neue Knopf „Karte aufs Handy“ am Rand bringt diese Karte per QR-Code auf dein Handy. Du spielst am Handy? Wähle das im selben Fenster, und dieser PC zeigt die Karte von Catlas für Android."]

@@ -38,7 +38,7 @@ STATE = ("init", "setArt", "setIconUrls", "setCharacters", "setMarkers", "setFlo
          "setRoute", "setProgress", "setStatus", "setPlayer", "setNearby", "setLine")
 EVENTS = ("setClaimed", "setSkipped", "setPointInfo", "setRouteNext", "setRouteDoor", "setRouteName", "guideNone", "routeFailed",
           "recenter", "toast", "toastUndo", "setLang")
-PC_ONLY = ("setAbout", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
+PC_ONLY = ("setAbout", "setAps", "setCapInfo", "setHoyo", "setKeys", "setMaps", "setPhone", "setPreview", "setProfiles", "setUpdate", "setWindows",
            "importFailed", "phonePlays", "showHello", "showNews", "showSetup", "startTour", "toastOld")
 # Bridge slots a phone may call, with their argument types. Anything else is refused.
 CALLS = {"toggleClaim": (str,), "claim": (str,), "undo": (), "setSkipped": (str, bool), "unskipAll": (), "pointInfo": (str,),
