@@ -4,7 +4,7 @@ plugins {
     id("com.chaquo.python")
 }
 
-// The build passes -PcatlasVersion=0.1.N, the same number it writes into ultimap/version.py
+// The build passes -PcatlasVersion=0.N, the same number it writes into ultimap/version.py. N alone is the versionCode: it may never go down
 val catlasVersion = (findProperty("catlasVersion") as String?) ?: "0.1.0"
 // Genshin itself needs a 64-bit ARM device. x86_64 is for the emulator the build tests on.
 val abis = ((findProperty("abis") as String?) ?: "arm64-v8a").split(",")
