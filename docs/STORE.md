@@ -7,6 +7,23 @@ The installer on GitHub Releases is a separate matter: [SIGNING.md](SIGNING.md) 
 Every push to `main` builds `UltimateMap-Store.msix` (*Actions* > the run > *Artifacts* > **UltimateMap-Store**, kept 14
 days). It is the same app as the installer. `installer/store/pack.ps1` makes it.
 
+To get it from the beta's code without making a release: point another branch at `beta` and start *Build Windows app* on it
+by hand (*Actions* > *Run workflow*). A branch with any name but `beta` builds Catlas itself: the installer and the zip are
+in the artifact **UltimateMap**, the package in **UltimateMap-Store**.
+
+## Why an MSIX and not an MSI
+
+The Store takes both, but as different kinds of product, and [an MSI or EXE](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msi/app-package-requirements)
+needs what the MSIX doesn't:
+
+- **A paid certificate.** Microsoft signs an MSIX for free. It doesn't sign an MSI: the installer and every program file in
+  it need [a certificate of our own](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options), about
+  150 to 300 dollars a year. Microsoft's cheaper signing service takes individuals from the USA and Canada only.
+- **A new product.** The type is chosen once, so the listing, its link and its reviews would start again, and people who have
+  the Store version now wouldn't be moved over.
+- **Our own updates.** The Store only links to a file we host. Its address needs the version in it, and the file may never
+  change.
+
 ## First time
 
 1. **Account.** Start at <https://storedeveloper.microsoft.com> (only this entrance is free) and choose *Individual*. It
