@@ -387,9 +387,21 @@
     "ru": ["Каждый элемент поверх игры там, где вам удобно", "В настройках, в разделе «Поверх игры», нажмите «Разместить на экране» и перетащите плашку, её фото и плавающую карту туда, где они вам нужны. У каждого оверлея теперь есть переключатель в любом режиме, в том числе у двух, которые показывают путь в игре: линия маршрута и плавающая карта."]
   },
   {
-    "en": ["Russian, and German everywhere", "Catlas now speaks Russian too. Pin, region and map names switch with the language you pick, without a new download, and every language has its flag, so yours is easy to find. Change it at the bottom left or in Settings."],
-    "ar": ["اللغة الروسية، والألمانية في كل مكان", "أصبح Catlas متاحًا بالروسية أيضًا. ولكل لغة علمها الآن، فتجد لغتك بسهولة. غيّرها من أسفل الشاشة أو من «الإعدادات»."],
-    "de": ["Russisch, und überall Deutsch", "Catlas spricht jetzt auch Russisch. Die Namen von Pins, Regionen und Karten wechseln mit der Sprache, ohne neuen Download, und jede Sprache hat ihre Flagge, damit du deine schnell findest. Umstellen kannst du sie unten links oder in den Einstellungen."],
-    "ru": ["Русский язык и полностью немецкий", "Catlas теперь говорит и по-русски. Названия меток, регионов и карт меняются вместе с языком, без новой загрузки, а у каждого языка есть свой флаг, чтобы вы быстро нашли нужный. Сменить язык можно слева внизу или в настройках."]
+    "en": ["Puzzle and chest guides in Arabic", "With Catlas in Arabic, each pin now has its name and text in Arabic too: how to solve the puzzle, where the chest is hidden, what it takes to get there. Names of quests, enemies and places stay as in the game."],
+    "ar": ["شرح الألغاز والصناديق بالعربية", "عندما يكون Catlas بالعربية يصبح اسم كل علامة وشرحها بالعربية أيضًا: كيف تحل اللغز، وأين يختبئ الصندوق، وما الذي تحتاجه للوصول إليه. تبقى أسماء المهام والأعداء والأماكن كما هي في اللعبة."],
+    "de": ["Hinweise zu Rätseln und Truhen auf Arabisch", "Ist Catlas auf Arabisch, sind es jetzt auch die Namen und Texte der Pins: wie das Rätsel geht, wo die Truhe versteckt ist, was du dafür brauchst. Namen von Quests, Gegnern und Orten bleiben wie im Spiel."],
+    "ru": ["Подсказки к загадкам и сундукам на арабском", "Если в Catlas выбран арабский язык, у каждой метки теперь и название, и текст на арабском: как решить загадку, где спрятан сундук и что для этого нужно. Названия заданий, врагов и мест остаются как в игре."]
+  },
+  {
+    "en": ["A half-drawn, flickering window", "With the game running, NVIDIA graphics cards could show Catlas half drawn, with torn squares. Catlas now gives the card a moment to finish. If you still see it, turn on Draw without the graphics card in Settings, under Language and look, and restart Catlas."],
+    "ar": ["نافذة ناقصة الرسم وتومض", "أثناء تشغيل اللعبة كانت بطاقات NVIDIA قد تعرض Catlas ناقص الرسم وبمربعات ممزقة. يمنح Catlas البطاقة الآن لحظة لتكمل الرسم. إذا بقيت المشكلة، فشغّل «العرض دون بطاقة الرسوميات» في «الإعدادات» ضمن «اللغة والمظهر»، ثم أعد تشغيل Catlas."],
+    "de": ["Ein halb gezeichnetes, flackerndes Fenster", "Während das Spiel lief, konnten NVIDIA-Grafikkarten Catlas halb gezeichnet zeigen, mit zerrissenen Vierecken. Catlas lässt der Karte jetzt einen Moment, um fertig zu werden. Siehst du es trotzdem noch, schalte in den Einstellungen unter „Sprache und Aussehen“ „Ohne Grafikkarte zeichnen“ ein und starte Catlas neu."],
+    "ru": ["Наполовину нарисованное мерцающее окно", "При запущенной игре видеокарты NVIDIA могли показывать Catlas нарисованным наполовину, с разорванными квадратами. Теперь Catlas даёт видеокарте немного времени, чтобы закончить. Если вы всё ещё видите это, включите «Рисовать без видеокарты» в настройках, в разделе «Язык и вид», и перезапустите Catlas."]
+  },
+  {
+    "en": ["Russian, and German everywhere", "Catlas now speaks Russian too. The pins are in Russian and German as well: what each one is, and how to get to the chest or solve the puzzle. Names switch with the language you pick, without a new download, and every language has its flag, so yours is easy to find. Change it at the bottom left or in Settings."],
+    "ar": ["اللغة الروسية، والألمانية في كل مكان", "أصبح Catlas متاحًا بالروسية أيضًا، ومعه أسماء العلامات وشرحها بالروسية والألمانية. ولكل لغة علمها الآن، فتجد لغتك بسهولة. غيّرها من أسفل الشاشة أو من «الإعدادات»."],
+    "de": ["Russisch, und überall Deutsch", "Catlas spricht jetzt auch Russisch. Auch die Pins sind auf Russisch und Deutsch: was sie sind und wie du an die Truhe kommst oder das Rätsel löst. Die Namen wechseln mit der Sprache, ohne neuen Download, und jede Sprache hat ihre Flagge, damit du deine schnell findest. Umstellen kannst du sie unten links oder in den Einstellungen."],
+    "ru": ["Русский язык и полностью немецкий", "Catlas теперь говорит и по-русски. Метки тоже на русском и немецком: что это такое, как добраться до сундука или решить загадку. Названия меняются вместе с языком, без новой загрузки, а у каждого языка есть свой флаг, чтобы вы быстро нашли нужный. Сменить язык можно слева внизу или в настройках."]
   }
 ]

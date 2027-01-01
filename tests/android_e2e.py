@@ -151,12 +151,13 @@ MAP = fake_map()
 cv2.imwrite(str(data / "map.png"), MAP)
 tiles.make_tiles(str(data / "map.png"), str(data / "tiles"))
 (data / "markers.json").write_text(json.dumps(
-    [{"id": "near", "type": "Common Chest", "icon": "icons/17.png", "x": 905.0, "y": 705.0}, {"id": "far", "type": "Anemoculus", "x": 2000.0, "y": 1500.0}]))
+    [{"id": "near", "type": "Common Chest", "icon": "icons/17.png", "x": 905.0, "y": 705.0, "floorId": 7, "floorShort": "B2"},  # a floor below: the badge names it
+     {"id": "far", "type": "Anemoculus", "x": 2000.0, "y": 1500.0}]))
 game = work / "files" / "game"
 game.mkdir()
 s = H / 1080
 size, left, top = round(276 * s), round(161 * s), round(17 * s)  # a phone's minimap, see droid.RECT
-for i in range(200):  # east up to the chest, 3 map px a picture, and 80 s beside it, for all that is tried there; then from the start again
+for i in range(300):  # east up to the chest, 3 map px a picture, and 130 s beside it, for all that is tried there; then from the start again
     at = (800 + 3 * min(i, 35), 700)
     mm = fake_minimap(MAP, *at, 182 / 218)
     cv2.fillPoly(mm, [(_ARROW + 109).round().astype(np.int32)], (255, 250, 20), cv2.LINE_AA)
@@ -230,8 +231,59 @@ shell(f"am start -n {GAME}")
 check("the tracker finds you on the captured screen", wait("a fix", fixes, 120), str(ev("JSON.stringify(last.status)")))
 time.sleep(4)
 shot("5-over-the-game")
+pinned = lambda: shell("dumpsys activity activities | grep -i -E 'mode=pinned|pinned.*Rect|mBounds=Rect' | head -8")
+told = lambda: [line[-40:] for line in logcat(r"float \[")[-3:]]  # where the app itself says its floating window is
+
+
+def floating() -> tuple | None:
+    """The floating window's place on the screen, as Android lists it: ours is square and small."""
+    rects = [tuple(map(int, r)) for r in re.findall(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys activity activities | grep -A 14 'mode=pinned'"))]
+    return next((r for r in rects if 0 < r[2] - r[0] < W // 2 and abs((r[2] - r[0]) - (r[3] - r[1])) < 4), None)
+
+
 if not lite:
     check("the floating map follows you", ev("map.hasLayer(player) && follow"), str(ev("JSON.stringify([map.getZoom(), map.getSize()])")))
+    small = floating()
+    check("it starts about as large as the game's minimap, not a third of the screen's height", small and (small[2] - small[0]) / density < 130,
+          f"{small}, {(small[2] - small[0]) / density:.0f} dp of {H / density:.0f}" if small else pinned())
+    say("where the app says it floats:", told())
+    # the floating map dragged onto the game's minimap: the app would read its own map there. It rests and says so on that map.
+    # Done here, before the badge is put anywhere: a drag that starts on the badge moves the badge
+    said = lambda how: adb("logcat", "-d", "-s", "python.stderr:V").count(f"map is {how} the game's minimap")
+
+    def drag(x1, y1, x2, y2, steps=50):
+        """A finger's drag, its moves 12 ms apart, played by monkey. "input swipe" waits until each move is handled. That
+        takes this emulator so long that Android sees a finger at rest when it lifts, and it sends a floating window that
+        is dropped at rest to its right edge, wherever that was."""
+        at = lambda i: f"{x1 + (x2 - x1) * i // steps},{y1 + (y2 - y1) * i // steps}"
+        finger = lambda action, where: f"DispatchPointer(1,1,{action},{where},1,5,0,1,1,0,0)"  # 0 down, 2 move, 1 up
+        moves = [line for i in range(1, steps + 1) for line in ("UserWait(12)", finger(2, at(i)))]
+        script = out / "drag.txt"
+        script.write_text("\n".join(["type= raw events", "count= 1", "speed= 1.0", "start data >>", finger(0, at(0)), *moves, finger(1, at(steps))]) + "\n")
+        adb("push", str(script), "/data/local/tmp/drag.txt")
+        return shell("monkey -f /data/local/tmp/drag.txt 1")
+
+    def on_minimap():
+        """Android lists the floating window there, and a second later still: not on its way back to another edge."""
+        r = floating()
+        time.sleep(1)
+        return r and r == floating() and r[0] < left + size and r[2] > left and r[1] < top + size and r[3] > top
+
+    check("on its way in, still as large as the screen, it is not taken for lying on the minimap", not said("on"), str(told()))
+    if small:
+        played = drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, 150, top + size // 2)  # Android puts it at the left edge from there
+        if not wait("the floating window on the minimap", on_minimap, 10):
+            say("the test could not put the floating window on the minimap: what the app does there is not checked here.", floating(), played[-300:])
+        else:
+            over = wait("the app to see it", lambda: said("on"), 20)
+            check("on the game's minimap the floating map stops tracking and says why", over and ev("document.body.classList.contains('over')"),
+                  f"{floating()} {told()} {ev('JSON.stringify(last.status)')}")
+            shot("5a-map-on-the-minimap")
+            small, before = floating(), fixes()
+            drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, W - 150, H // 2)  # not by the bottom's middle: Android closes it there
+            off = wait("the floating map off the minimap", lambda: said("off"), 20)
+            check("dragged off it, tracking goes on", off and wait("a fix", lambda: fixes() > before, 40) and not ev("document.body.classList.contains('over')"),
+                  f"{floating()} {told()}")
 
 # ---------- Experimental: the chest as a pin on the game's own minimap, which the screen capture reads too ----------
 call("setOption", "mode", "full")
@@ -251,8 +303,26 @@ check("Medium takes it off the minimap", wait("the minimap free", lambda: not dr
 badge = wait("the badge", lambda: logcat("badge at"), 60)
 check("the badge shows over the game", badge and "Catlas badge" in shell("dumpsys window windows"), badge[-1][-30:] if badge else "")
 if badge:
-    x, y = map(int, re.search(r"badge at (\d+),(\d+)", badge[-1]).groups())
+    at = lambda: tuple(map(int, re.search(r"badge at (\d+),(\d+) (\d+)x(\d+)", logcat("badge at")[-1]).groups()))
+    x, y, wide, high = at()
     shot("6-badge")
+    check("Claim and Skip have their room beside the icon, with the floor's name under them", wide > 170 * density, f"{wide / density:.0f} x {high / density:.0f} dp")
+    # a tap on its icon folds it to that icon, and another opens it
+    shell(f"input tap {x + round(30 * density)} {y + round(30 * density)}")
+    folded = wait("the badge folded", lambda: logcat("badge folded: true") and at()[2] < 80 * density, 10)
+    check("a tap on its icon folds the badge to a bubble", folded, str(at()))
+    shot("6b-badge-folded")
+    x, y = at()[:2]
+    shell(f"input tap {x + round(26 * density)} {y + round(26 * density)}")
+    check("and a tap on the bubble opens it", wait("the badge open", lambda: logcat("badge folded: false") and at()[2] > 170 * density, 10), str(at()))
+    # a finger drags it to the right half of the screen: it stays there, and that is the Position setting from then on
+    x, y = at()[:2]
+    shell(f"input swipe {x + round(30 * density)} {y + round(30 * density)} {W * 3 // 4} {H // 3} 1200")  # clear of the floating map, which starts in the bottom corner
+    moved = wait("the badge dropped", lambda: logcat("badge dropped at") and at()[0] > W // 2, 10)
+    saved = lambda: re.search(r'"spot":\s*"(right [^"]*)"', shell(f"run-as {PKG} cat files/catlas/settings-ultimap-ultimap.json"))
+    check("a finger drags the badge to where it stays", moved and wait("its place saved", saved, 10), f"{at()} {logcat('badge dropped')[-1:]}")
+    x, y = at()[:2]
+    shot("6c-badge-moved")
     shell(f"input tap {x + round(100 * density)} {y + round(30 * density)}")  # the Claim button: right of the icon
     claimed = wait("the claim", lambda: "near" in shell(f"run-as {PKG} cat files/catlas/claimed.json"), 20)
     check("a touch on the badge claims the chest", claimed, shell(f"run-as {PKG} ls files/catlas"))
@@ -269,11 +339,9 @@ if not lite:
     time.sleep(3)
     shell(f"am start -n {GAME}")
     time.sleep(3)
-    pinned = lambda: shell("dumpsys activity activities | grep -i -E 'mode=pinned|pinned.*Rect|mBounds=Rect' | head -8")
     say("the floating window, as Android lists it:", pinned())
-    rects = [tuple(map(int, r)) for r in re.findall(r"Rect\((\d+), (\d+) - (\d+), (\d+)\)", shell("dumpsys activity activities | grep -A 14 'mode=pinned'"))]
-    if (small := [r for r in rects if 0 < r[2] - r[0] < W // 2 and abs((r[2] - r[0]) - (r[3] - r[1])) < 4]):  # ours is square
-        x1, y1, x2, y2 = small[0]
+    if (small := floating()):
+        x1, y1, x2, y2 = small
         shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")  # its buttons come up, for a few seconds
         time.sleep(1)
         shell(f"input tap {x2 - round(24 * density)} {y1 + round(24 * density)}")  # the X in its corner

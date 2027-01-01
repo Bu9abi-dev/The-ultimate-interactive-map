@@ -70,6 +70,11 @@ def hints(lang: str) -> dict:
         return {}
 
 
+def name(english: str, lang: str | None = None) -> str:
+    """A kind of pin ("Common Chest") in the UI language, where HoYoLAB only has it in English: from the same file as hint()."""
+    return hints(base(lang or CURRENT)).get(hint_key(english), english)
+
+
 def hint(text: str, lang: str | None = None) -> str:
     """A pin's hint in the UI language, where HoYoLAB only has it in English: web/hints/<lang>.json is {hint_key(English text):
     translation}. By text, not by pin: one that HoYoLAB changes shows in English again, not with a translation that is wrong now."""

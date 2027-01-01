@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QMetaObject, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -657,6 +657,7 @@ class TrackWorker(QThread):
     SAME = 0.5  # mean difference (of 255) below which two minimap crops count as the same picture: you are standing still
     EVERY = 5  # while nothing can change (standing still, a menu, lost for a while) only every fifth frame is matched: 2 a second
     PERIOD = 0.1  # seconds from one frame to the next: 10 a second is plenty for walking speed
+    IDLE = 0.0  # Android: rest at least this many times as long as the frame took, so a slow or hot phone isn't kept busy
 
     def __init__(self, source, tracker: MinimapTracker, others=()):
         super().__init__()
@@ -806,7 +807,11 @@ class TrackWorker(QThread):
                     log.info("tracking: %s", st)
                     logged = now
                 win = {"t": now, "frames": 0, "ms": 0.0, "fix": 0, "global": 0, "inl": 0, "paused": 0, "errors": 0}
-            time.sleep(max(0.0, self.PERIOD - (time.perf_counter() - t0)))
+            took = time.perf_counter() - t0
+            rest = 0.0 if self.guard.pending else min(self.IDLE * took, 5)  # a far-away match gets its second look at once
+            until = t0 + took + max(rest, self.PERIOD - took)
+            while self.running and not self.cmd and (left := until - time.perf_counter()) > 0:  # Stop and Find me don't wait for it
+                time.sleep(min(left, 0.1))
         cv2.setNumThreads(-1)
         if self.running:  # the source ended by itself
             log.warning("capture ended: source closed=%s", self.source.closed)
@@ -1923,8 +1928,41 @@ class HotkeyRelay(QObject):
 
 
 class PageView(QWebEngineView):
+    """Qt puts the page's picture in the window without asking whether the graphics card has finished it. A card that is
+    busy with the game then shows it half drawn, with torn squares, until the page changes again. So the window gives an
+    NVIDIA card a moment, and is drawn again a few times after each picture.
+    shortcut: Qt has no way to ask the card, so the times are a guess. Draw without the graphics card always works."""
+    patience = 0.0  # seconds
+
+    def __init__(self):
+        super().__init__()
+        self.since = None  # when Qt first wanted to show the picture that is waiting
+        self.mine = False  # the next drawing is one of redraw()'s
+        self.again = QTimer(self)
+        self.again.setSingleShot(True)
+        self.again.timeout.connect(self.redraw)
+
     def event(self, e):
         return e.type() == QEvent.ToolTip or super().event(e)  # the page draws its own hint boxes: Qt's blinked at every small move of the pointer
+
+    def eventFilter(self, page, e):
+        """The page's widget draws when its timer fires, which is every 5 ms until it gets through."""
+        if e.type() != QEvent.Timer:
+            return False
+        now = time.monotonic()
+        self.since = self.since or now
+        if now - self.since < self.patience:
+            return True
+        self.since = None
+        if not self.mine:
+            self.again.start(50)
+        self.mine = False
+        return False
+
+    def redraw(self):
+        self.mine = QMetaObject.invokeMethod(self.focusProxy(), "triggerUpdate")
+        if self.again.interval() < 400:
+            self.again.start(self.again.interval() * 2)
 
 
 class MainWindow(QMainWindow):
@@ -2050,6 +2088,7 @@ class MainWindow(QMainWindow):
             self.phone.start()
 
         self.view = PageView()
+        self.nvidia = any("NVIDIA" in card for card in applog.graphics_cards())
         self.view.settings().setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         self.view.page().setBackgroundColor(Qt.black)
         self.bridge = Bridge(self)
@@ -2127,6 +2166,9 @@ class MainWindow(QMainWindow):
         self.badge.forget()  # re-fetch hints in the new language
         self.asked = set()
         self.popout.update()  # its hint
+        if self.db:
+            self.name_pins()
+            self.send_markers()
         self.update_nearby()
 
     # ---------- page setup ----------
@@ -2135,6 +2177,7 @@ class MainWindow(QMainWindow):
         card. What the page is told still arrives, so it is right the moment you're back."""
         if self.isVisible() and not self.isMinimized():  # else Qt has stopped the page itself
             self.view.page().setVisible(not (self.title and covers(self.title, int(self.winId()))))
+        self.view.patience = .02 if self.nvidia and open_game() else 0.0  # see PageView
 
     def check_drawn(self, again=False):
         """On some PCs, most likely ones with two graphics cards, the page runs but never shows: a black window. Blank
@@ -2157,6 +2200,8 @@ class MainWindow(QMainWindow):
         if getattr(sys, "frozen", False) and not self.draw_checked:
             self.draw_checked = True  # once per start
             QTimer.singleShot(5000, self.check_drawn)
+        if (page := self.view.focusProxy()) and not self.opts["software"]:  # Android has no such widget
+            page.installEventFilter(self.view)  # see PageView
         self.cap.pop("shown", None)  # fresh page: send the status again
         self.setup_open = False  # and nothing is open on it
         self.say_hello()
@@ -2338,8 +2383,16 @@ class MainWindow(QMainWindow):
         backup = str(Path(self.backup_dir) / profile_file(self.profile)) if self.backup_dir else None
         self.db = MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
         self.undo_stack.clear()
+        self.kinds = [m["type"] for m in self.db.markers]  # as downloaded
+        self.name_pins()
         if self.db.restored:
             self.js("toast", msg("msg.recovered", n=self.db.restored))
+
+    def name_pins(self):
+        """What each pin is, in a language HoYoLAB lacks. Not saved with the map, so a better translation reaches every map."""
+        names = {kind: i18n.name(kind) for kind in set(self.kinds)}
+        for m, kind in zip(self.db.markers, self.kinds):
+            m["type"] = names[kind]
 
     def send_markers(self):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
@@ -2937,6 +2990,7 @@ class MainWindow(QMainWindow):
     def on_route_items(self, map_id, items):
         if map_id != MAP_ID:
             return
+        items = [i | {"name": i18n.name(i["name"])} for i in items]
         self.route_items = {i["id"]: i for i in items}
         self.js("setRouteItems", items, self.route_item)
         if self.route and self.route["id"] in self.route_items:  # language changed: rename the current route
