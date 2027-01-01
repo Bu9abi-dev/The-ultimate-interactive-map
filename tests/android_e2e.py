@@ -278,9 +278,9 @@ if badge:
     check("and a tap on the bubble opens it", wait("the badge open", lambda: logcat("badge folded: false") and at()[2] > 170 * density, 10), str(at()))
     # a finger drags it to the right half of the screen: it stays there, and that is the Position setting from then on
     x, y = at()[:2]
-    shell(f"input swipe {x + round(30 * density)} {y + round(30 * density)} {W * 3 // 4} {H * 2 // 3} 1200")
+    shell(f"input swipe {x + round(30 * density)} {y + round(30 * density)} {W * 3 // 4} {H // 3} 1200")  # clear of the floating map, which starts in the bottom corner
     moved = wait("the badge dropped", lambda: logcat("badge dropped at") and at()[0] > W // 2, 10)
-    saved = lambda: re.search(r'"spot": "(right [^"]*)"', shell(f"run-as {PKG} cat files/catlas/settings-ultimap-ultimap.json"))
+    saved = lambda: re.search(r'"spot":\s*"(right [^"]*)"', shell(f"run-as {PKG} cat files/catlas/settings-ultimap-ultimap.json"))
     check("a finger drags the badge to where it stays", moved and wait("its place saved", saved, 10), f"{at()} {logcat('badge dropped')[-1:]}")
     x, y = at()[:2]
     shot("6c-badge-moved")
