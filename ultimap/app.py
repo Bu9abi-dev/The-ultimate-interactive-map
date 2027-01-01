@@ -874,8 +874,8 @@ class Bridge(QObject):
     @Slot()
     def hoyolabState(self): self.w.send_hoyolab()
 
-    @Slot(str, bool)
-    def markRegion(self, key, explored): self.w.mark_region(key, explored)
+    @Slot(str, bool, str)
+    def markRegion(self, key, explored, kind): self.w.mark_regions([key], explored, kind)
 
     @Slot(str)
     def startGuide(self, spec): self.w.start_guide(json.loads(spec))
@@ -999,8 +999,8 @@ class BadgeSlot(QWidget):
     SIZE = 64
     PHOTO = (240, 135)
     BOX = "background: rgba(15,15,35,200); color: #E2E8F0; border-radius: 6px;"
-    BLINK = ((0, 1), (0.15, 0.2), (0.3, 1), (0.45, 0.2), (0.6, 1), (1, 0))  # time, opacity: two blinks, then fade out
-    BLINK_MS = 1800  # the page's --blink is the same
+    BLINK = tuple((i / 9, v) for i, v in enumerate((1, 0.15, 1, 0.15, 1, 0.15, 1, 0.15, 1, 0)))  # time, opacity: four blinks, then fade out
+    BLINK_MS = 3200  # the page's --blink and Badge.kt's BLINK_MS are the same
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -1058,8 +1058,8 @@ class BadgeSlot(QWidget):
         return new
 
     def leave(self):
-        """Claimed: green tick, blink, fade out."""
-        self._style("#22C55E")
+        """Claimed: all green with a tick, blink, fade out."""
+        self._style("#22C55E", "rgba(34,197,94,150)")
         self.key.setText("✓")
         self.key.show()
         self.fade.setEnabled(True)
@@ -1098,8 +1098,8 @@ class BadgeSlot(QWidget):
         self.hint.setFixedSize(w, self.hint.heightForWidth(w))
         self.hint.setVisible(bool(info.get("content")))
 
-    def _style(self, border: str):
-        self.icon.setStyleSheet(f"background: rgba(15,15,35,190); border: 3px solid {border};"
+    def _style(self, border: str, fill: str = "rgba(15,15,35,190)"):
+        self.icon.setStyleSheet(f"background: {fill}; border: 3px solid {border};"
                                 f"border-radius: {self.side // 2}px;")
 
 
@@ -1684,6 +1684,7 @@ class MainWindow(QMainWindow):
                      "gamePhoto": flag("gamePhoto"),  # photo under the in-game badge too (off: in the app only)
                      "allFloors": flag("allFloors", "false"),  # every underground map in view, zoomed in; was "floors", renamed so it starts off again for everyone
                      "autoCollect": flag("autoCollect"),  # claim what you walk up to (Undo toast)
+                     "hold": flag("hold", "false"),  # a guided route stays on its stop until you claim or skip it, see holding
                      "popout": flag("popout", "false"),  # small always-on-top map window
                      "autoStart": flag("autoStart"),  # start tracking when the game is open
                      "asAdmin": flag("asAdmin"),  # see start_as_admin
@@ -1716,6 +1717,7 @@ class MainWindow(QMainWindow):
         self.closest: list[dict] = []  # the one or two of them a key claims, in key order
         self.stale = False  # paused, or lost for a while: you may be elsewhere by now, so nothing is "right here"
         self.auto = AutoCollect()
+        self.just: list[dict] = []  # what auto-collect claimed with this fix
         self.setup_open = False  # first page, setup or walkthrough showing: no hotkeys, no tracking by itself
         self.profiles: list[str] = list(self.settings.value("profiles", ["Main"], type=list)) or ["Main"]
         self.profile: str = self.settings.value("profile", "Main")
@@ -2385,7 +2387,7 @@ class MainWindow(QMainWindow):
     def on_paused(self):
         if self.cap["state"] != "paused":
             log.info("paused: minimap hidden (menu or map open)")
-        self.auto.reset()  # don't count the menu time as walking away from a chest
+        self.auto.pause()
         self.badge.hide()
         self.overlay.hide()
         self.set_state("paused", msg("status.menuOpen"))
@@ -2485,27 +2487,25 @@ class MainWindow(QMainWindow):
         self.pos, self.scale, self.heading, self.stale = (x, y), scale, hd, False
         if floor != self.floor:
             self.floor = floor
-            self.auto.reset()  # leaving the level isn't walking away from a chest
+            self.auto.pause()  # leaving the level isn't walking away from a chest, and time on another one isn't time at it
             log.info("floor: %s", self.floors.get(floor, {}).get("name", floor) if floor else "surface")
         self.cap["fixAt"] = time.monotonic()
         if is_global:
             log.info("global fix at %.0f, %.0f (%d inliers, scale %.2f)", x, y, inliers, scale)
         self.js("setPlayer", x, y, hd, floor)
         self.set_state("tracking", msg("status.matchesRelocated" if is_global else "status.matches", n=inliers))
-        if self.opts["autoCollect"] and self.db and not self.setup_open:
-            r = max(10, self.opts["radius"] / 2)  # closer than the badge: you're standing on it
-            offer = self.offered()
-            near = [n for n in self.db.nearby_unclaimed(x, y, self.opts["radius"], n=8, **({} if "ids" in offer else offer))
-                    if (n[0].get("floorId") or 0) == floor]  # not the chest on the hill above your cave
-            mine = [n for n in near if wanted(n[0], **offer)]  # on a route: only its stops...
-            near = mine if mine[:1] == near[:1] else []  # ...and not while you stand at something else
-            got = [m for m in self.auto.update(near, r, time.monotonic(), (x, y)) if self.db.left(m) and m["id"] not in self.db.undone]
+        if self.opts["autoCollect"] and self.db and not self.setup_open and not self.holding():
+            offer = self.offered()  # on a route: only its stops
+            mine = lambda m: self.db.left(m) and m["id"] not in self.db.undone and wanted(m, **offer)
+            near = [n for n in self.db.nearby_unclaimed(x, y, self.auto.away, n=8, **offer)
+                    if (n[0].get("floorId") or 0) == floor and mine(n[0])]  # not the chest on the hill above your cave
+            got = [m for m in self.auto.update(near, time.monotonic(), (x, y)) if mine(m)]
             if got:  # one save, one undo step, one toast, however many were picked up together
                 self.db.claimed |= {m["id"] for m in got}
                 self.db.save()
                 step = got[0]["id"] if len(got) == 1 else [m["id"] for m in got]
                 self.undo_stack = (self.undo_stack + [step])[-50:]
-                self.badge.claimed({m["id"] for m in got})
+                self.just = got
                 for m in got:
                     self.js("setClaimed", m["id"], True)
                 self.js("toastUndo", msg("msg.claimedMore", type=got[0]["type"], n=len(got) - 1) if len(got) > 1
@@ -2515,6 +2515,11 @@ class MainWindow(QMainWindow):
     def only(self) -> dict:
         """The panel's filters, as markers.wanted() takes them."""
         return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
+
+    def holding(self) -> bool:
+        """On a guided route that stays on a stop until you claim or skip it yourself (opts["hold"])."""
+        r = self.route
+        return bool(self.opts["hold"] and r and not r["farm"] and r["next"] < len(r["stops"]))
 
     def offered(self) -> dict:
         """What you can claim around you, as markers.wanted() takes it: while a route runs only its own stops (a farming
@@ -2556,11 +2561,15 @@ class MainWindow(QMainWindow):
         flash = self.flash.isActive() and not self.closest  # a sample badge is up
         if self.shows("explore") and in_game and not flash:
             self.badge.minimap = self.worker.source.rect if self.worker else MINIMAP_RECT_1080P
+            if self.just:  # auto-collect claimed it as you walked on: back on the badge to blink, if something else has taken its place
+                self.badge.show_markers(self.just[:2], self.opts["spot"], rect)
+                self.badge.claimed({m["id"] for m in self.just})
             new = self.badge.show_markers(self.closest, self.opts["spot"], rect)
             for mid in new if self.shows("gamePhoto") else ():
                 self.info.want(mid)
         elif not flash:
             self.badge.hide()
+        self.just = []
         near_id = ids[0] if ids else None
         on_minimap = self.worker and in_game and not self.stale
         icons, line = on_minimap and self.shows("overlay"), on_minimap and self.shows("path")
@@ -2772,7 +2781,7 @@ class MainWindow(QMainWindow):
             for k, s in enumerate(stops):
                 if s.get("waypoint") or s.get("done"):
                     continue
-                if s.get("floor", 0) == self.floor and math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # as close as auto-collect wants
+                if s.get("floor", 0) == self.floor and math.dist((s["x"], s["y"]), self.pos) <= max(10, self.opts["radius"] / 2):  # half the badge's radius: you're at it
                     if not s.get("been"):
                         farmed[farm_key(MAP_ID, r["id"], s)] = back_at(self.route_items[r["id"]], time.time())
                     s["been"] = True
@@ -2785,7 +2794,7 @@ class MainWindow(QMainWindow):
             self.send_farmed()
         far = self.routes.far(MAP_ID)
         i, hop = next_stop(stops, self.to_get, self.here(), r["next"], doors, far)
-        if self.pos and math.dist(self.pos, r.get("looked", (-99, -99))) > 10:  # not with every fix: a route can have 10,000 stops
+        if self.pos and not self.holding() and math.dist(self.pos, r.get("looked", (-99, -99))) > 10:  # not with every fix: a route can have 10,000 stops
             r["looked"] = self.pos
             if new := detour(stops, i, self.to_get, self.here(), doors, far):  # you're next to something that comes much later: get it now
                 r["stops"] = new
@@ -2852,7 +2861,7 @@ class MainWindow(QMainWindow):
         if key == "theme":
             self.apply_theme()
         self.js("setOpts", self.opts)
-        if key == "autoCollect":
+        if key in ("autoCollect", "hold"):
             self.auto.reset()
         if key == "autoStart":
             self.auto_ok = True
@@ -2971,29 +2980,31 @@ class MainWindow(QMainWindow):
             self.js("toast", msg("msg.undone"))
             self.update_nearby()
 
-    def mark_region(self, key, explored):
-        self.mark_regions([key], explored)
-
-    def mark_regions(self, keys, explored):
-        """keys: ["area|region", ...], "area|*" for a whole nation. Explored claims everything there, otherwise
-        unclaims it. One save, one undo step, and undo puts back exactly what was claimed before."""
+    def mark_regions(self, keys, explored, kind=""):
+        """keys: ["area|region", ...], "area|*" for a whole nation, "*|*" for the map. kind: only one category ("oculi") or
+        one sort of marker, by its icon; "" = everything. Explored claims it, otherwise unclaims it. One save, one undo
+        step, and undo puts back exactly what was claimed before."""
         want = {tuple(k.partition("|")[::2]) for k in keys}
         if not want or not self.db:
             return
-        ids = {m["id"] for m in self.db.markers if {(m.get("area"), m.get("region", "")), (m.get("area"), "*")} & want}
+        picked = [m for m in self.db.markers if {(m.get("area"), m.get("region", "")), (m.get("area"), "*"), ("*", "*")} & want
+                  and kind in ("", category(m), m.get("icon"))]
+        ids = {m["id"] for m in picked}
         area, region = next(iter(want))
         one = len(want) == 1
-        name = {"name": area if region in ("", "*") else region} if one else {"count": len(want)}
+        name = {"name": tr("guide.wholeMap") if area == "*" else area if region in ("", "*") else region} if one else {"count": len(want)}
+        if kind and picked:
+            name["what"] = tr("cat." + kind) if kind in CATS else picked[0]["type"]
         if explored:
             new = ids - self.db.claimed
             step = sorted(new)
             self.db.claimed |= new
-            note = msg("msg.regionExplored" if one else "msg.regionsExplored", n=len(new), **name)
+            note = msg("msg.kindClaimed" if "what" in name else "msg.regionExplored" if one else "msg.regionsExplored", n=len(new), **name)
         else:
             new = ids & self.db.claimed
             step = ("reset", sorted(new), new & self.db.imported)
             self.db.claimed -= new
-            note = msg("msg.regionReset" if one else "msg.regionsReset", **name)
+            note = msg("msg.kindReset" if "what" in name else "msg.regionReset" if one else "msg.regionsReset", n=len(new), **name)
         if new:
             self.undo_stack = (self.undo_stack + [step])[-50:]
         self.db.save()
