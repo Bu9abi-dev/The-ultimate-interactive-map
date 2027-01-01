@@ -7,6 +7,7 @@ def test_valid_and_label():
     for combo in ("", "f25", "f0", "ctrl", "shift+ctrl+k", "escape", "win+k", "ctrl+", "k+ctrl"):
         assert not hk.valid(combo), combo
     assert [hk.label(c) for c in ("f8", "ctrl+shift+k", "num1", "page_up")] == ["F8", "Ctrl+Shift+K", "Num 1", "PgUp"]
+    assert [hk.label(c, "de") for c in ("f8", "ctrl+shift+k", "page_up")] == ["F8", "Strg+Umschalt+K", "Bild↑"]
     assert all(hk.valid(c) and not hk.game_key(c) for c in hk.DEFAULTS.values())
     assert hk.game_key("e") and hk.game_key("f1") and not hk.game_key("ctrl+e")
 

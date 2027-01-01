@@ -68,7 +68,7 @@ def test_android_has_its_own_words_in_every_language():
     """web/i18n-android/<lang>.json: Android's text in place of the PC's (no Windows, no hotkeys), plus its own."""
     base = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in I18N.glob("*.json")}
     mine = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (I18N.parent / "i18n-android").glob("*.json")}
-    assert set(mine) == set(base) >= {"en", "ar", "de"}
+    assert set(mine) == set(base) >= {"en", "ar", "de", "ru"}
     ph = re.compile(r"\{(\w+)\}")
     for lang, words in mine.items():
         assert set(words) == set(mine["en"]), (lang, set(words) ^ set(mine["en"]))

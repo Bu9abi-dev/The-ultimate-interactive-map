@@ -9,6 +9,7 @@ import re
 DEFAULTS = {"claim": "f8", "claim2": "f9", "undo": "grave", "skip": "f11", "explore": "f7", "follow": "f6", "overlay": "f10"}
 MODS = ("ctrl", "alt", "shift")
 NAMED = {"insert": "Ins", "delete": "Del", "home": "Home", "end": "End", "page_up": "PgUp", "page_down": "PgDn", "grave": "~"}
+GERMAN = {"Ctrl": "Strg", "Shift": "Umschalt", "Ins": "Einfg", "Del": "Entf", "Home": "Pos1", "End": "Ende", "PgUp": "Bild↑", "PgDn": "Bild↓"}  # as printed on a German keyboard
 _KEY = re.compile(r"f([1-9]|1\d|2[0-4])|[a-z0-9]|num\d|" + "|".join(NAMED))
 
 
@@ -17,11 +18,11 @@ def valid(combo: str) -> bool:
     return bool(_KEY.fullmatch(key)) and mods == [m for m in MODS if m in mods]
 
 
-def label(combo: str) -> str:
-    """How the key looks on screen: "Ctrl+Shift+K", "F8", "Num 1"."""
+def label(combo: str, lang: str = "en") -> str:
+    """How the key looks on screen: "Ctrl+Shift+K" ("Strg+Umschalt+K" in German), "F8", "Num 1"."""
     *mods, key = combo.split("+")
     key = NAMED.get(key) or (f"Num {key[3:]}" if key.startswith("num") else key.upper())
-    return "+".join([m.capitalize() for m in mods] + [key])
+    return "+".join(GERMAN.get(k, k) if lang == "de" else k for k in [*(m.capitalize() for m in mods), key])
 
 
 def game_key(combo: str) -> bool:

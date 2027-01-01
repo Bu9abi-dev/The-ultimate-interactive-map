@@ -251,6 +251,29 @@ def test_regions_get_their_patch_order(monkeypatch, tmp_path):
     assert [(m["area"], m["region"]) for m in ms] == [("Mondstadt", "Dragonspine"), ("Fontaine", "Court"), ("Fontaine", "")]
 
 
+def test_another_language_renames_the_map_without_downloading_it_again(monkeypatch, tmp_path):
+    import json
+    from ultimap import importer
+    data = {"/v2/map/label/tree": {"tree": [{"id": 13, "name": "Сокровища", "children": [{"id": 17, "name": "Обычный сундук"}, {"id": 9, "name": ""}]}]},
+            "/v3/map/info": {"info": {"detail_v2": {}}},
+            "/v2/map/point_group": {"list": [{"floors": [{"id": 5, "floor_name": "Пещера_B1", "point_ids": [1]}]}]},
+            "/v1/map/get_area_pageLabel": {"list": [{"id": 1, "name": "Мондштадт"}]},
+            "/v1/map/map_anchor/list": {"list": [{"id": "70", "name": "Долина\xa0Звездопадов"}]}}
+    monkeypatch.setattr(importer, "api", lambda path, **q: q["lang"] == "ru-ru" and data[path])
+    pin = {"id": "hoyolab-1", "type": "Common Chest", "icon": "icons/17.png", "x": 1, "y": 2, "cat": "chests"}
+    where = {"area": "Mondstadt", "region": "Starfell Valley", "ord": 100070, "diff": 1}
+    (tmp_path / "markers.json").write_text(json.dumps([{**pin, **where, "floor": "Cave · B1", "floorId": 5, "floorShort": "B1"},
+                                                       {**pin, **where, "icon": "icons/9.png", "ord": 199999, "region": ""},
+                                                       {k: v for k, v in pin.items() if k != "cat"}]))
+    (tmp_path / "floors.json").write_text("[]")
+    importer.rename(str(tmp_path), "ru-ru")
+    a, b, c = json.loads((tmp_path / "markers.json").read_text(encoding="utf-8"))
+    assert a == {**pin, **where, "type": "Обычный сундук", "area": "Мондштадт", "region": "Долина Звездопадов", "floor": "Пещера · B1", "floorId": 5, "floorShort": "B1"}
+    assert (b["type"], b["area"], b["region"]) == ("Common Chest", "Мондштадт", "")  # a kind HoYoLAB left without a name keeps the old one
+    assert c == {**pin, "type": "Обычный сундук"}  # from an old version: still a chest, and ensure_regions adds its region
+    assert json.loads((tmp_path / "floors.json").read_text(encoding="utf-8"))[0]["name"] == "Пещера · B1"
+
+
 def test_waypoints_are_what_you_can_teleport_to(monkeypatch, tmp_path):
     from ultimap import importer
     pts = [{"label_id": lid, "x_pos": 0, "y_pos": 0} for lid in (2, 3, 154, 99)]

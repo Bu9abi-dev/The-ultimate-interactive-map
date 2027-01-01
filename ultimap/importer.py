@@ -28,6 +28,7 @@ import cv2
 import numpy as np
 
 from .log import get as _logger
+from .markers import category
 from .tiles import make_tiles, read_image, top_zoom, write_image
 
 log = _logger("importer")
@@ -585,6 +586,30 @@ def run_import(out: str, labels: str = "13,4,186", lang: str = "en-us", map_id: 
         log.warning("regions skipped: %s", e)
     say(f"Map ready: {len(markers):,} markers", 1.0)
     return len(markers)
+
+
+def rename(out: str, lang: str, map_id: int = 2):
+    """Puts the names in a downloaded map (kinds of pins, nations, regions, floors) into another of HoYoLAB's languages,
+    so you don't have to download the whole map again after you pick one."""
+    q = dict(map_id=map_id, app_sn="ys_obc", lang=lang)
+    names, _ = label_tree(q)
+    floors, _ = floor_index(q, api("/v3/map/info", **q)["info"]["detail_v2"])
+    areas = {a["id"]: a["name"] for a in api("/v1/map/get_area_pageLabel", **q)["list"]}
+    regions = {int(a["id"]): a["name"].replace("\xa0", " ") for a in api("/v1/map/map_anchor/list", **q)["list"]}
+    by_id, path = {f["id"]: f for f in floors}, os.path.join(out, "markers.json")
+    with open(path, encoding="utf-8") as f:
+        markers = json.load(f)
+    for m in markers:
+        m["cat"] = category(m)  # older maps have no group for chests: it was in the English name
+        m["type"] = names.get(int(m["icon"][6:-4])) or m["type"]
+        if m.get("floorId") in by_id:
+            m.update(floor=by_id[m["floorId"]]["name"], floorShort=by_id[m["floorId"]]["short"])
+        if "ord" in m:  # holds their ids, see ensure_regions
+            area, region = divmod(m["ord"], 100_000)
+            m["area"], m["region"] = areas.get(area) or m["area"], regions.get(region, m["region"])
+    _write_json(path, markers)
+    if os.path.exists(os.path.join(out, "floors.json")):  # else ensure_floors writes it
+        _write_json(os.path.join(out, "floors.json"), floors)
 
 
 # Everything that isn't a chest, oculus or puzzle: shown on the map only if you ask, farmed on routes, never in markers.json / claims.

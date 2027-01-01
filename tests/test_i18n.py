@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from ultimap import i18n
+from ultimap.importer import MAPS
 
 ROOT = Path(__file__).resolve().parents[1] / "ultimap"
 LANGS = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "web" / "i18n").glob("*.json")}
@@ -10,7 +11,9 @@ PH = re.compile(r"\{(\w+)\}")
 
 
 def test_languages_have_the_same_keys_and_placeholders():
-    assert {"en", "ar", "de"} <= set(LANGS)
+    assert {"en", "ar", "de", "ru"} <= set(LANGS)
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert all(f'<symbol id="f-{c}"' in html for c in LANGS)  # its flag
     en = LANGS["en"]
     for code, d in LANGS.items():
         assert set(d) == set(en), (code, set(en) ^ set(d))
@@ -37,7 +40,7 @@ def test_every_key_the_code_uses_exists():
     used |= {f"dir.{d}" for d in re.search(r"DIRS = \[([^\]]+)\]", html).group(1).replace('"', "").split(", ")}
     used |= {f"tour.{s}.{k}" for s in re.findall(r'\["(\w+)"', re.search(r"const TOUR = (.+?);", html, re.S).group(1)) for k in ("title", "text")}
     used |= {f"guide.{s}" for s in re.findall(r"\.gps\[data-s=(\w+)\]", html)}
-    used |= {f"datalang.{c}" for c in set(i18n.HOYOLAB.values())}
+    used |= {f"map.{i}" for i in MAPS}
     used = {k for k in used if not k.endswith(".")}  # t("status." + state): covered above
     assert not used - set(en), sorted(used - set(en))
 
@@ -62,7 +65,7 @@ def test_language_pick_and_lookup():
     assert i18n.pick("ar-ltr") == "ar-ltr" and i18n.pick("xx-ltr", "fr_FR") == "en"
     assert i18n.strings("ar-ltr") == LANGS["ar"] and i18n.base("ar-ltr") == "ar"  # Arabic text, English layout
     assert [i18n.layout(c) for c in ("en", "ar", "ar-ltr")] == ["ltr", "rtl", "ltr"]
-    assert i18n.hoyolab_lang("de") == "de-de" and i18n.hoyolab_lang("ar") == "en-us"
+    assert i18n.hoyolab_lang("de") == "de-de" and i18n.hoyolab_lang("ru") == "ru-ru" and i18n.hoyolab_lang("ar") == "en-us"
     assert i18n.tr("msg.restored", "de", n=3, s=2, m=1) == "3 abgehakte und 2 übersprungene Pins hinzugefügt (1 auf dieser Karte)"
     assert i18n.tr("no.such.key", "ar") == "no.such.key"
     assert [c for c, _ in i18n.languages()][0] == "en"

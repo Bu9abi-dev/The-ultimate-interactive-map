@@ -17,7 +17,7 @@ sys.path.insert(0, ROOT)
 from ultimap.importer import ROUTE_GROUPS, UNNAMED, api  # noqa: E402
 
 OUT = os.path.join(ROOT, "ultimap", "web", "characters.json")
-LANGS = {"en": "English", "de": "German"}
+LANGS = {"en": "English", "de": "German", "ru": "Russian"}
 GEMS_AND_BOOKS = range(104000, 105000)  # element gems (every boss drops them) and talent books
 ALIASES = {"fungi": "fungu", "fatui oprichniki": "fatui oprichnik", "fatui mirror maiden": "mirror maiden"}  # norm(HoYoLAB) -> norm(game)
 

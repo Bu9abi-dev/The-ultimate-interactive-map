@@ -42,7 +42,7 @@ needs what the MSIX doesn't:
 5. **Submission.** Upload the package. Price: free. Category: *Utilities & tools*. Website:
    `https://github.com/Bu9abi-dev/The-ultimate-interactive-map`. Support contact: the same address with `/issues` at the
    end, not your own email address, because customers see it. Answer the age rating questions as asked. Add a Store
-   listing for English, Arabic and German with the texts below: the app is in all three, and policy 10.7 wants a
+   listing for English, Arabic, German and Russian with the texts below: the app is in all four, and policy 10.7 wants a
    description in each. *App tile icon*, 300 x 300: `installer/store/listing-logo.png`. Screenshots: at least one PNG of
    the app's own window in each listing, 1366 x 768 or larger (Microsoft suggests four); no photos with a player's UID
    or the game's logo in them. Where it asks about purchases, say the app uses a secure third-party purchase API: that's
@@ -84,7 +84,7 @@ A map that follows you while you explore. Catlas Interactive Map looks at the mi
 - Draws nothing over the game unless you switch that on
 - Brings in what you already marked as found on the HoYoLAB map
 - Your progress stays on your PC, with an optional backup folder
-- English, Arabic and German, light and dark
+- English, Arabic, German and Russian, light and dark
 
 Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
 
@@ -111,7 +111,7 @@ This is an unofficial fan-made tool. It is not made, endorsed or supported by Ho
 - لا يرسم شيئًا فوق اللعبة إلا إذا شغّلت ذلك بنفسك
 - ينقل ما علّمته كمُكتشَف على خريطة HoYoLAB
 - يبقى تقدّمك على حاسوبك، مع مجلد نسخ احتياطي اختياري
-- بالعربية والإنجليزية والألمانية، وبمظهر فاتح أو داكن
+- بالعربية والإنجليزية والألمانية والروسية، وبمظهر فاتح أو داكن
 
 واجهة التطبيق بالعربية، أما أسماء العلامات وتلميحاتها فبالإنجليزية لأن خريطة HoYoLAB لا تتوفر بالعربية.
 
@@ -140,7 +140,7 @@ Eine Karte, die dir beim Erkunden folgt. Catlas Interactive Map schaut auf die M
 - Zeichnet nichts über das Spiel, solange du es nicht einschaltest
 - Übernimmt, was du auf der HoYoLAB-Karte schon als gefunden markiert hast
 - Dein Fortschritt bleibt auf deinem PC, auf Wunsch mit Sicherungsordner
-- Deutsch, Englisch und Arabisch, hell und dunkel
+- Deutsch, Englisch, Arabisch und Russisch, hell und dunkel
 
 Für jede Aktion gibt es eine Schaltfläche in der App. Tastenkürzel erreichen sie nicht, solange das Spiel im Vordergrund ist.
 
@@ -150,6 +150,33 @@ Dies ist ein inoffizielles Fan-Tool. Es ist nicht von HoYoverse erstellt, unters
 ```
 
 **German: search terms:** interaktive Karte, Minikarte, Erkundung, Sammelobjekte, Routenplaner, Kartenbegleiter, zweiter Bildschirm
+
+**Russian: description**
+
+```text
+Нужна игра Genshin Impact для Windows, она не входит в комплект.
+
+Карта, которая следует за вами, пока вы исследуете мир. Catlas Interactive Map смотрит на мини-карту на вашем экране, понимает, где вы, и показывает сундуки, окулы и загадки вокруг. Отмечайте найденное по пути и смотрите, что осталось в каждом регионе.
+
+- Следует за вами на поверхности и под землёй, на втором экране или рядом с игрой
+- Показывает, что рядом с вами, с фото и подсказкой
+- Маршруты с подсказками: куда телепортироваться, а потом куда идти, пока регион не закончен
+- Маршруты для фарма материалов, руды, цветов и врагов
+- Фильтр по персонажу: видно только то, что ему нужно
+- Нет второго экрана? Откройте карту на телефоне через домашний Wi-Fi
+- Ничего не рисует поверх игры, пока вы сами это не включите
+- Переносит то, что вы уже отметили найденным на карте HoYoLAB
+- Ваш прогресс остаётся на вашем ПК, по желанию с папкой для резервной копии
+- Русский, английский, немецкий и арабский, светлое и тёмное оформление
+
+Для каждого действия в приложении есть кнопка. Горячие клавиши до него не доходят, пока окно игры активно.
+
+Приложение смотрит на экран и не трогает игру: оно никогда не читает и не меняет её память и не отправляет ей нажатия клавиш и щелчки.
+
+Это неофициальная программа, сделанная фанатом. HoYoverse её не создавала, не одобряла и не поддерживает. Изображения карты, метки, подсказки и фото принадлежат HoYoverse и загружаются с открытой карты HoYoLAB. Сторонними программами вы пользуетесь на свой риск и по условиям игры.
+```
+
+**Russian: search terms:** интерактивная карта, мини-карта, исследование, сундуки, маршруты, карта-компаньон, второй экран
 
 The next two are for Microsoft only, in English.
 
