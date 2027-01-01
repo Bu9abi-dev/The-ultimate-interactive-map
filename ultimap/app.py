@@ -28,7 +28,7 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QLocale, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineScript, QWebEngineSettings
@@ -67,6 +67,8 @@ MODES = {"safe": (), "nearby": ("explore",), "full": ("explore", "gamePhoto", "o
          "custom": ("explore", "gamePhoto", "overlay", "path", "popout")}
 THEMES = ("system", "light", "dark")  # Settings > Appearance; system: the same as Windows
 SIZES = {"panelW": 380, "cardW": 400, "badgeSize": 100, "photoSize": 100, "iconSize": 100}  # the page and the photo card in px, the rest in % of the original
+# settings that a Catlas file brings back only to the same kind of device, a PC or a phone; so do its hotkeys
+PER_DEVICE = {"mode", *MODES["custom"], "spot", "photoSpot", *SIZES, "track", "twoScreens", "popoutZoom", "popoutGeometry"}
 CLAIM_KEYS = ("claim", "claim2")  # hotkey for the first and the second thing next to you
 KEY = {n: hotkeys.label(k) for n, k in HOTKEYS.items()}  # as shown on screen
 log = applog.get("app")
@@ -75,8 +77,8 @@ REPO = "https://github.com/Bu9abi-dev/The-ultimate-interactive-map"
 NAME = "Catlas Beta" if BETA else "Catlas"
 FOLDER = "CatlasBeta" if BETA else "UltimateMap"  # in AppData: claims and log, and the map
 SETTINGS = ("ultimap", "beta" if BETA else "ultimap")  # QSettings
-LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/",
-         "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
+LINKS = {"repo": REPO, "releases": REPO + ("/releases/tag/catlas-beta" if BETA else "/releases"), "hoyolab": "https://act.hoyolab.com/ys/app/interactive-map/", "appsample": "https://genshin-impact-map.appsample.com/",
+         "android": phone.ANDROID, "tip": "https://ko-fi.com/bu9abidev", "report": REPO + "/issues/new",
          "feedback": "https://docs.google.com/forms/d/e/1FAIpQLSfV1tBf-uGQ7eTzvzh8I-YIdXBeynb10k56GwN7F0LMvjBQYQ/viewform"}
 # "latest" is never a pre-release, which the beta is: one release that every beta build replaces
 LATEST = REPO.replace("https://github.com/", "https://api.github.com/repos/") + ("/releases/tags/catlas-beta" if BETA else "/releases/latest")
@@ -152,7 +154,7 @@ def is_admin() -> bool:
 
 def from_store() -> bool:
     """True in the Microsoft Store build: Windows gives a packaged (MSIX) app an identity, any other exe has none.
-    The Store updates that build and signs it, and a packaged app may not restart itself as administrator."""
+    The Store updates that build and signs it, and a packaged app may not restart itself as administrator (its player can start it that way, from the Start menu)."""
     if sys.platform != "win32":
         return False
     try:
@@ -872,6 +874,12 @@ class Bridge(QObject):
     def dropHoyolab(self): self.w.drop_hoyolab()
 
     @Slot()
+    def readAppsample(self): self.w.read_appsample()
+
+    @Slot()
+    def addAppsample(self): self.w.add_appsample()
+
+    @Slot()
     def hoyolabState(self): self.w.send_hoyolab()
 
     @Slot(str, bool, str)
@@ -1510,6 +1518,18 @@ class PopoutMap(QWidget):
         self.show()
         self.update()
 
+    def saved(self) -> dict:
+        """Its place and zoom for a Catlas file."""
+        return {"popoutZoom": str(self.scale), "popoutGeometry": bytes(self.saveGeometry().toBase64()).decode()}
+
+    def restore(self, new: dict):
+        if "popoutZoom" in new and (zoom := next((z for z in self.ZOOMS if str(z) == new["popoutZoom"]), None)):
+            self.scale = zoom
+            self.settings.setValue("popoutZoom", zoom)
+        if "popoutGeometry" in new and self.restoreGeometry(QByteArray.fromBase64(new["popoutGeometry"].encode())):
+            self.settings.setValue("popoutGeometry", self.saveGeometry())
+        self.update()
+
     def show_hint(self, key):
         self.at, self.hint = None, key
         self.show()
@@ -1898,6 +1918,8 @@ class PageView(QWebEngineView):
 
 
 class MainWindow(QMainWindow):
+    DEVICE = "pc"  # in a Catlas file, see use_settings
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle(NAME)
@@ -1945,7 +1967,10 @@ class MainWindow(QMainWindow):
         self.apply_theme()
         self.scale = 0.83
         self.hoyo_new: set[str] = set()  # read from HoYoLAB's list, waiting for a yes
-        self.undo_stack: list = []  # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids) or ("import", [claimed], [skipped])
+        # claimed id, [ids claimed together], ("skip", [ids]) ("reset", [ids], imported ids), ("import", [claimed], [skipped]) or
+        # ("everything", ...), see bring_back
+        self.undo_stack: list = []
+        self.aps_new: set[str] = set()  # read from AppSample's list, waiting for a yes
         self.worker: TrackWorker | None = None
         self.tracker: MinimapTracker | None = None
         self.pending_source = None
@@ -2010,6 +2035,7 @@ class MainWindow(QMainWindow):
         self.phone.called.connect(self.on_phone_call)
         self.phone.joined.connect(self.on_phone_joined)
         self.phone.changed.connect(self.send_phone)
+        self.phone.playing.connect(self.on_phone_plays)
         if flag("phone", "false"):
             self.phone.start()
 
@@ -2377,6 +2403,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("backupDir", path)
         self.open_db()  # merges anything already in that folder
         self.db.save()  # and writes this profile's claims there now
+        self.keep_copy()
         self.send_markers()
         self.send_profiles()
         self.js("toast", msg("msg.backupOn"))
@@ -3222,8 +3249,13 @@ class MainWindow(QMainWindow):
 
     def send_phone(self):
         url = self.phone.url()
-        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones),
-                             "qr": segno.make(url, error="m").svg_data_uri(border=2) if url and segno else ""})
+        qr = lambda link: segno.make(link, error="m").svg_data_uri(border=2) if url and segno else ""
+        self.js("setPhone", {"on": bool(self.phone.server), "url": url, "connected": bool(self.phone.phones), "qr": qr(url), "playQr": qr(url + "play")})
+
+    def on_phone_plays(self, url):
+        """The game runs on a phone, with Catlas for Android: its map opens in this PC's browser."""
+        QDesktopServices.openUrl(QUrl(url))
+        self.js("phonePlays")
 
     def on_phone_joined(self, events):
         if self.db and "setMarkers" in self.phone.state:  # with what was claimed or skipped since it was sent
@@ -3281,6 +3313,8 @@ class MainWindow(QMainWindow):
                 self.db.skipped -= set(mid[2])
                 self.db.save()
                 self.send_markers()
+            elif mid[0] == "everything":
+                self.forget_everything(*mid[1:])
             elif isinstance(mid, (list, tuple)):  # a whole region or nation, marked explored or reset
                 if isinstance(mid, tuple):
                     self.db.claimed |= set(mid[1])
@@ -3330,10 +3364,91 @@ class MainWindow(QMainWindow):
     def export_claims(self):
         if not self.db:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("row.save"), f"catlas-{time.strftime('%Y%m%d')}.json", "JSON (*.json)")
         if path:
-            write_backup(path, self.db)
-            self.js("toast", msg("msg.backedUp", n=len(self.db.claimed)))
+            write_backup(path, self.db, **self.everything())
+            self.js("toast", msg("msg.backedUp", p=len(self.profiles)))
+
+    # ---------- a Catlas file: every profile and the settings (markers.write_backup) ----------
+    def profile_db(self, name) -> MarkerDB:
+        if name == self.profile:
+            return self.db
+        return MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(name)),
+                        str(Path(self.backup_dir) / profile_file(name)) if self.backup_dir else None)
+
+    def everything(self) -> dict:
+        return {"device": self.DEVICE, "profile": self.profile, "profiles": {n: self.profile_db(n).lists() for n in self.profiles},
+                "settings": self.saved_settings()}
+
+    def saved_settings(self) -> dict:
+        """What you chose, as text. Not what belongs to this copy of the app: folders, the window's place, the phone's code."""
+        text = lambda v: ("false", "true")[v] if isinstance(v, bool) else str(v)
+        return {**{k: text(v) for k, v in self.opts.items() if k not in ("dark", "software")}, "lang": i18n.CURRENT, "character": self.character,
+                **{f"hotkey/{n}": k for n, k in HOTKEYS.items()}, **self.popout.saved()}
+
+    def use_settings(self, new: dict, device: str) -> dict:
+        """Put saved settings in place. What can't be read is left as it is, and so is what depends on the screen or the
+        keyboard when they come from the other kind of device. Returns what was there before, for undo."""
+        was = self.saved_settings()
+        new = {k: v for k, v in new.items() if k in was and isinstance(v, str) and v != was[k]
+               and (device == self.DEVICE or k not in PER_DEVICE and not k.startswith("hotkey/"))
+               and (not isinstance(self.opts.get(k), int) or isinstance(self.opts[k], bool) or v.isdecimal() and 0 < int(v) <= 2000)}
+        if "lang" in new:
+            self.set_lang(new["lang"])
+        if "character" in new:
+            self.set_character(new["character"])
+            self.js("setCharacters", self.characters, self.character)
+        if any(k.startswith("hotkey/") for k in new):
+            self.use_hotkeys(hotkeys.load({n: new.get(f"hotkey/{n}", HOTKEYS[n]) for n in HOTKEYS}))
+        self.popout.restore(new)
+        for k in sorted(new.keys() & self.opts.keys(), key=lambda k: k == "mode"):  # mode last: a switch of what shows over the game makes it Custom
+            self.set_option(k, new[k])
+        return {k: was[k] for k in new}
+
+    def bring_back(self, data: dict):
+        """A whole Catlas file. Profiles come back under their own names, added to the ones that are here."""
+        profiles, profile = {n.strip()[:40]: p for n, p in data["profiles"].items()}, self.profile
+        made = [n for n in profiles if n not in self.profiles]
+        added = {n: self.profile_db(n).merge(p) for n, p in profiles.items()}
+        self.profiles += made
+        self.settings.setValue("profiles", self.profiles)
+        for n in profiles:
+            self.settings.setValue(self.setup_key(n), "true")
+        was = self.use_settings(data["settings"], data["device"])
+        if profile not in profiles and data["profile"] in profiles:  # a new PC only has "Main", which nobody has used yet
+            self.switch_profile(data["profile"])
+        else:
+            self.send_markers()
+            self.send_profiles()
+            self.update_nearby()
+        self.undo_stack = (self.undo_stack + [("everything", added, made, profile, was)])[-50:]
+        count = lambda kind: sum(len(a[kind]) for a in added.values())
+        self.js("toastUndo", msg("msg.broughtBack", p=len(profiles), n=count("claimed"), s=count("skipped")))
+
+    def forget_everything(self, added, made, profile, was):
+        """Undo of bring_back."""
+        for n, new in added.items():
+            self.profile_db(n).take_out(new)
+            self.auto.spared |= new["claimed"]
+        stack, self.undo_stack = self.undo_stack, []
+        self.switch_profile(profile)
+        self.undo_stack = stack
+        for n in made:
+            if n != self.profile and not any(self.profile_db(n).lists().values()):  # claimed something in it since: it stays
+                self.profiles.remove(n)
+                self.settings.remove(self.setup_key(n))
+        self.settings.setValue("profiles", self.profiles)
+        self.use_settings(was, self.DEVICE)
+        self.send_markers()
+        self.send_profiles()
+
+    def keep_copy(self):
+        """The same file in the backup folder, where the claims are already kept as you go."""
+        if self.backup_dir and self.db:
+            try:
+                write_backup(str(Path(self.backup_dir) / "catlas-backup.json"), self.db, **self.everything())
+            except OSError as e:  # OneDrive or the drive is away
+                log.warning("no copy in the backup folder: %s", e)
 
     def send_hoyolab(self, note=None, add=False):
         """The import dialog's bottom part. note: what to say, add: ask whether to add what was read."""
@@ -3384,6 +3499,33 @@ class MainWindow(QMainWindow):
             self.update_nearby()
             self.send_hoyolab(msg("hoyo.takenOut", n=n))
 
+    def read_appsample(self):
+        """Look at the copied marker list of the AppSample map. Nothing changes before add_appsample()."""
+        if not self.db:
+            return
+        self.aps_new = set()
+        got = importer.finished_kinds(QGuiApplication.clipboard().text(), self.db.markers)
+        if not got:
+            return self.js("setAps", {"note": [msg("aps.notList")], "add": False})
+        done, begun, ids = got
+        self.aps_new = ids - self.db.claimed
+        mark = "\u200f" if tr("_dir") == "rtl" else ""  # read the list right to left
+        note = [msg("aps.found", n=len(self.aps_new), kinds=mark + ", ".join(done)) if self.aps_new else msg("aps.nothingNew" if done else "aps.none")]
+        if begun:
+            note.append(msg("aps.begun", kinds=mark + ", ".join(begun)))
+        self.js("setAps", {"note": note, "add": bool(self.aps_new)})
+
+    def add_appsample(self):
+        new = self.aps_new - self.db.claimed if self.db else set()
+        self.aps_new = set()
+        if new:
+            self.db.claimed |= new
+            self.db.save()
+            self.undo_stack = (self.undo_stack + [sorted(new)])[-50:]
+            self.send_markers()
+            self.update_nearby()
+        self.js("setAps", {"note": [msg("hoyo.added", n=len(new))], "add": False})
+
     def import_claims(self, start=""):
         if not self.db:
             return
@@ -3395,8 +3537,12 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError):
             self.js("toast", msg("msg.badBackup"))
             return
-        new = set().union(*(c for c, _ in files)) - self.db.claimed  # merge: restoring never unclaims anything
-        skip = set().union(*(s for _, s in files)) - self.db.skipped
+        if whole := [f for f in files if f["profiles"]]:
+            for f in whole:
+                self.bring_back(f)
+            return
+        new = set().union(*(f["claimed"] for f in files)) - self.db.claimed  # merge: restoring never unclaims anything
+        skip = set().union(*(f["skipped"] for f in files)) - self.db.skipped
         if new or skip:
             self.undo_stack = (self.undo_stack + [("import", sorted(new), sorted(skip))])[-50:]
         self.db.claimed |= new
@@ -3465,6 +3611,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self.settings.setValue("geometry", self.saveGeometry())
+        self.keep_copy()
         self.stop()
         self.phone.stop()
         if self.placer:

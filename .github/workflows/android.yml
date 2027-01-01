@@ -56,7 +56,7 @@ jobs:
     permissions:
       contents: write  # the release, in the last step
     env:
-      VERSION: 0.1.${{ github.run_number }}
+      VERSION: 0.${{ github.run_number }}  # 0.N while the Android app is in beta, 1.N when the owner takes it out
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

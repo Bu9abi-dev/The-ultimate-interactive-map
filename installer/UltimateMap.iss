@@ -1,4 +1,4 @@
-; Inno Setup script. CI passes /DAppVersion=x.y.z, and /DBeta for Catlas Beta: an app of its own next to Catlas.
+; Inno Setup script. CI passes /DAppVersion=x.y, and /DBeta for Catlas Beta: an app of its own next to Catlas.
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif

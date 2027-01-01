@@ -351,3 +351,43 @@ def test_a_refusal_is_not_tried_again(monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         importer.get_retry("u")
     assert len(seen) == 1
+
+
+def test_a_network_that_drops_some_tiles_still_gets_the_map(monkeypatch):
+    import pytest
+    from ultimap import importer
+    left = {n: n % 7 for n in range(200)}  # how often each fails first
+
+    def fetch(n):
+        if left[n]:
+            left[n] -= 1
+            raise ConnectionResetError(10054, "cut")
+    importer.fetch_all(list(range(200)), fetch)
+    assert not any(left.values())
+
+    asked = []
+    with pytest.raises(ConnectionResetError):  # nothing gets through any more: it says so soon
+        importer.fetch_all(list(range(2000)), lambda n: asked.append(n) or (_ for _ in ()).throw(ConnectionResetError()))
+    assert len(asked) < 100
+
+
+def test_a_page_in_place_of_the_map_means_the_network_is_in_the_way(monkeypatch):
+    import io
+    import urllib.error
+    import pytest
+    from ultimap import importer
+    monkeypatch.setattr(importer.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"\n<html>This site is blocked</html>"))
+    with pytest.raises(ConnectionError) as e:
+        importer.get("https://x/1.webp")
+    assert importer.error_kind(e.value) == "offline"  # not "HoYoLAB changed its map data"
+    assert importer.error_kind(urllib.error.HTTPError("u", 403, "Forbidden", {}, None)) == "offline"
+
+
+def test_finished_kinds_of_the_appsample_map():
+    from ultimap.importer import finished_kinds
+    pins = [{"id": f"{label}-{i}", "icon": f"icons/{label}.png"} for label, n in ((5, 66), (6, 131), (17, 40), (8, 10), (9, 10)) for i in range(n)]
+    page = "Hide Found Markers\nFEATURED\n\nAnemoculus\n65\n/\n65\n\nGeoculus\n120\n/\n131\n\nDomain\n76\nCHEST\n\nCommon Chest\n1,485\n/\n1,485\n\nShrine of Depths\n20\n/\n20\n"
+    done, begun, ids = finished_kinds(page, pins)
+    assert done == ["Anemoculus", "Shrine of Depths"] and begun == ["Geoculus 120/131"]
+    assert len(ids) == 86 and not any(i.startswith("17-") for i in ids)  # 1,485 chests: another map's list
+    assert finished_kinds("Anemoculus is 65 / 65 percent", pins) is None and finished_kinds("", pins) is None
