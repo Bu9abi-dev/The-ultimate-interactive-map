@@ -278,6 +278,21 @@
     "de": ["Catlas für Android (Beta)", "Catlas gibt es jetzt auch als Android-App, wenn du Genshin auf demselben Gerät spielst. Die Karte schwebt über dem Spiel, liegt auf einem zweiten Bildschirm oder öffnet sich auf einem zweiten Handy. Sie ist neu und wurde auf sehr wenigen Geräten ausprobiert. Du bekommst sie auf der Releases-Seite bei GitHub."]
   },
   {
+    "en": ["Auto-collect claims what you take", "It used to skip most things, because something else was close by. Now it claims the chest, oculus or puzzle closest to you once you've stood at it for 6 seconds, or stopped at it and walked on. And it blinks longer, so you notice."],
+    "ar": ["الجمع التلقائي يحدّد ما تجمعه", "كان يترك معظم الأشياء لأن شيئًا آخر كان قريبًا منها. الآن يحدّد أقرب صندوق أو Oculus أو لغز إليك كمُجمَّع بعد وقوفك عنده 6 ثوانٍ، أو توقّفك عنده ثم متابعة طريقك. ويومض مدة أطول لتلاحظه."],
+    "de": ["Automatisches Abhaken hakt ab, was du holst", "Bisher ließ es das meiste aus, weil etwas anderes in der Nähe lag. Jetzt hakt es die Truhe, das Oculus oder das Rätsel ab, das dir am nächsten ist, sobald du 6 Sekunden davor gestanden hast oder dort stehen geblieben und weitergegangen bist. Und es blinkt länger, damit du es merkst."]
+  },
+  {
+    "en": ["Routes can wait for you", "Turn on “Stay on a stop until I claim or skip it” under Follow a route, and a puzzle that sends you around no longer makes the route jump to the next stop."],
+    "ar": ["يمكن للمسار أن ينتظرك", "فعّل «البقاء عند المحطة حتى أحدّدها أو أتخطّاها» في «اتبع مسارًا»، فلا يقفز المسار إلى المحطة التالية بسبب لغز يجعلك تتنقّل حوله."],
+    "de": ["Routen können auf dich warten", "Schalte unter „Route folgen“ „Bei einem Stopp bleiben, bis ich ihn abhake oder überspringe“ ein. Dann springt die Route nicht mehr weiter, wenn ein Rätsel dich herumschickt."]
+  },
+  {
+    "en": ["Mark every oculus at once", "Under My progress, Regions, pick what you already have, such as all oculi, one kind of chest or one kind of puzzle, and where: a region, a nation or the whole map."],
+    "ar": ["حدّد كل Oculus دفعة واحدة", "في «تقدّمي» ثم «المناطق»، اختر ما جمعته من قبل، مثل كل Oculi أو نوع واحد من الصناديق أو الألغاز، واختر المكان: منطقة أو أمة أو الخريطة كاملة."],
+    "de": ["Alle Oculi auf einmal abhaken", "Wähle unter „Mein Fortschritt“, „Regionen“, was du schon hast, etwa alle Oculi, eine Truhenart oder eine Rätselart, und wo: in einer Region, einer Nation oder auf der ganzen Karte."]
+  },
+  {
     "en": ["Put each overlay where you want it", "In Settings, under Over the game, press Place them on the screen and drag the badge, its photo and the pop-out map to where you want them. Each overlay now has its switch in every mode, also the two that show you the way in the game: the route path and the pop-out map."],
     "ar": ["ضع كل عنصر فوق اللعبة حيث تريد", "في «الإعدادات»، ضمن «فوق اللعبة»، اضغط «حدّد أماكنها على الشاشة» واسحب الشارة وصورتها والخريطة المنبثقة إلى حيث تريد. ولكل عنصر الآن مفتاح تشغيل في كل وضع، ومنها ما يريك الطريق داخل اللعبة: مسار الطريق والخريطة المنبثقة."],
     "de": ["Alles über dem Spiel dort, wo du es willst", "Klick in den Einstellungen unter „Über dem Spiel“ auf „Auf dem Bildschirm platzieren“ und zieh die Anzeige, ihr Foto und die schwebende Karte dorthin, wo du sie haben willst. Jedes Overlay hat jetzt in jedem Modus seinen Schalter, auch die beiden, die dir im Spiel den Weg zeigen: Routenlinie und schwebende Karte."]

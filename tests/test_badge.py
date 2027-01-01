@@ -118,7 +118,7 @@ def test_a_photo_with_its_own_place_comes_and_goes_with_the_badge(badge):
     badge.claimed({"a"})
     show(badge)
     slot = badge.slots[0]
-    slot.anim.setCurrentTime(270)  # 0.15 of the way: the first blink
+    slot.anim.setCurrentTime(round(slot.BLINK[1][0] * slot.BLINK_MS))  # the first blink
     assert slot.card_fade.isEnabled() and slot.card_fade.opacity() < .3
     show(badge, A)  # undone
     assert not slot.card_fade.isEnabled() and badge.apart.isVisible()
