@@ -166,6 +166,8 @@ Click **Test with a screenshot or recording** under *Settings*, *Tracking* and p
 
 **The window stays black?** The app notices this and restarts itself without the graphics card, about 10 seconds after it opened. If it doesn't, open *Catlas (black window fix)* from the Start menu (or `UltimateMap.exe --software`). *Draw without the graphics card* in *Settings* turns it off again.
 
+**The window flickers or shows torn squares?** Turn on *Draw without the graphics card* under *Settings*, *Language and look*, and restart the app. NVIDIA cards did this while they were busy with the game.
+
 Capture uses Windows Graphics Capture, so it keeps working when the game is behind YouTube or a browser. It stops while the game is minimised. Windows 10 draws a yellow frame around the game meanwhile; only Windows 11 lets an app leave it out.
 
 ### Hotkeys
