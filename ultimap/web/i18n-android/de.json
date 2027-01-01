@@ -50,7 +50,7 @@
   "faq.known.a": "Nein, es sieht nur deine Minikarte. Unter „Mehr“, „Mein Fortschritt“ kannst du importieren, was du auf der HoYoLAB-Karte markiert hast, oder ganze Regionen als erledigt markieren. Danach hakt das automatische Abhaken ab, wo du hingehst.",
   "msg.pickHere": "Tippe auf der Karte, wo du bist",
   "route.picked": "{name} · {n} Fundorte auf dieser Karte. Tippe noch einmal darauf, um es abzuwählen.",
-  "err.offline.text": "Prüfe deine Internetverbindung und drück auf „Erneut versuchen“: Der Download macht dort weiter, wo er stehen blieb. Vielleicht wird HoYoLAB auch gerade gewartet. Klappt es weiterhin nicht, blockiert dein Netzwerk vielleicht HoYoLAB. Versuch es mit einem anderen, zum Beispiel mobilen Daten statt WLAN.",
+  "err.offline.text": "Prüfe deine Internetverbindung und drück auf „Erneut versuchen“: Der Download macht dort weiter, wo er stehen blieb. Vielleicht wird HoYoLAB auch gerade gewartet. Klappt es weiterhin nicht, blockiert dein Netzwerk vielleicht HoYoLAB. Versuch es mit einem anderen, zum Beispiel mobilen Daten statt WLAN. Auch ein VPN hilft, und nur, bis die Karte heruntergeladen ist.",
   "hoyo.s1t": "Öffne die HoYoLAB-Karte und melde dich dort an, falls du es noch nicht bist. Dann weiter mit Schritt 2.",
   "hoyo.s2u": "Halte einen Finger auf den Text, tippe auf „Alles auswählen“ und dann auf „Kopieren“.",
   "hoyo.s3t": "Komm hierher zurück und tippe auf den Knopf. Du siehst zuerst, was gefunden wurde. Nichts ändert sich, bevor du Ja sagst.",

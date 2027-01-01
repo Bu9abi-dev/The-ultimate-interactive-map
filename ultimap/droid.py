@@ -295,10 +295,13 @@ class Nothing(QObject):
         super().__init__()
         self._icons = {}
 
-    hide = close = clear = resize = update = update_view = show_hint = lambda self, *args, **kwargs: None
+    saved = lambda self: {}
+    hide = close = clear = resize = update = update_view = show_hint = restore = lambda self, *args, **kwargs: None
 
 
 class Droid(MainWindow):
+    DEVICE = "phone"
+
     def __init__(self, host, lite: bool):
         self.host, self.lite = host, lite
         self.shown = True  # our page can be seen. Else what it is told waits, so a page nobody sees costs the game nothing
@@ -519,7 +522,7 @@ class Droid(MainWindow):
     # ---------- files: Android's pickers answer later, so each of these comes in two halves ----------
     def export_claims(self):
         if self.db:
-            self.host.saveAs("claims", f"ultimap-claims-{time.strftime('%Y%m%d')}.json", "application/json")
+            self.host.saveAs("claims", f"catlas-{time.strftime('%Y%m%d')}.json", "application/json")
 
     def save_diagnostics(self, with_frame=False, path=None):
         self.with_frame = with_frame
@@ -531,8 +534,8 @@ class Droid(MainWindow):
         self.mute = True  # the PC's toast names a path on the PC
         try:
             if what == "claims":
-                write_backup(str(tmp), self.db)
-                ok, said = True, msg("msg.backedUp", n=len(self.db.claimed))
+                write_backup(str(tmp), self.db, **self.everything())
+                ok, said = True, msg("msg.backedUp", p=len(self.profiles))
             else:
                 ok, said = bool(super().save_diagnostics(self.with_frame, str(tmp))), msg("msg.diagSaved", path=name)
         finally:

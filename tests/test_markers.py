@@ -276,3 +276,80 @@ def test_backup_file_brings_back_claimed_and_skipped(tmp_path, monkeypatch):
     assert restore(one) == restore(claimed, skipped) == ({"a", "c"}, {"b"})
     assert restore(skipped) == ({"c"}, {"b"})  # skipped pins never turn into claims
     assert restore(claimed, bad) == ({"c"}, set())  # one bad file: nothing changes
+
+
+def test_one_file_brings_back_everything(tmp_path, monkeypatch):
+    """Every profile, the settings and the hotkeys, onto a new PC and onto a phone; and one undo takes it all out again."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from ultimap import app, hotkeys
+    mk = tmp_path / "markers.json"
+    mk.write_text(json.dumps([{"id": i, "type": "Common Chest", "x": 1, "y": 1} for i in "abcd"]))
+    monkeypatch.setattr(app, "map_dir", lambda *a: tmp_path)
+    monkeypatch.setattr(app, "HOTKEYS", dict(hotkeys.DEFAULTS))
+
+    class Window(app.MainWindow):
+        def __init__(self, folder, device="pc", **opts):
+            self.__dict__.update(DEVICE=device, folder=tmp_path / folder, profiles=["Main"], profile="Main", backup_dir="", undo_stack=[], character="",
+                                 settings=MagicMock(), auto=SimpleNamespace(spared=set()), said=[], route=None, badge=MagicMock(),
+                                 popout=SimpleNamespace(saved=lambda: {"popoutZoom": "1.0"}, restore=lambda new: None),
+                                 opts={"mode": "safe", "radius": 40, "dark": False, "spot": "Top centre", "hideClaimed": False, "explore": True, **opts})
+            self.folder.mkdir()
+            here[0] = self.folder
+            self.open_db()
+
+        js = lambda self, *a: self.said.append(a)
+        send_markers = send_profiles = update_nearby = maybe_setup = lambda self: None
+
+        def set_option(self, k, v):
+            self.opts[k] = int(v) if k == "radius" else v == "true" if isinstance(self.opts[k], bool) else v
+
+        def use_hotkeys(self, keys):
+            app.HOTKEYS.update(keys)
+
+        def state(self):
+            return {n: {k: v for k, v in self.profile_db(n).lists().items() if v} for n in self.profiles}, dict(self.opts), dict(app.HOTKEYS)
+
+        def load(self, path):
+            monkeypatch.setattr(app.QFileDialog, "getOpenFileNames", lambda *a: ([str(path)], ""))
+            self.import_claims()
+
+    monkeypatch.setattr(app, "claims_dir", lambda: here[0])
+    here = [None]  # the folder of the PC or phone in use
+    old = Window("old", mode="full", radius=60, hideClaimed=True)
+    old.db.claimed = {"a"}
+    old.db.save()
+    old.profiles.append("Alt")
+    old.switch_profile("Alt")
+    old.db.set_skipped(["b"])
+    old.db.set_claimed("c")
+    old.db.set_claimed("c", False)  # undone by hand: stays yours to claim
+    old.use_hotkeys({"claim": "f12"})
+    want = old.state()
+    file = tmp_path / "catlas.json"
+    app.write_backup(str(file), old.db, **old.everything())
+    assert json.loads(file.read_text())["skipped"] == ["b"]  # where versions up to 0.1.273 look
+
+    app.HOTKEYS.update(hotkeys.DEFAULTS)
+    new = Window("new")
+    new.db.set_claimed("d")
+    before = new.state()
+    new.load(file)
+    assert new.state() == ({**want[0], "Main": {"claimed": ["a", "d"]}}, want[1], want[2])
+    assert new.said[-1][0] == "toastUndo" and new.said[-1][1]["p"]["n"] == 1
+    new.undo_claim()
+    assert new.state() == before
+
+    data = json.loads(file.read_text())  # from a PC to a phone: no keys, and what shows over the game stays the phone's own
+    data["settings"] |= {"radius": "9999999", "nonsense": "1", "spot": 5}
+    data["profile"], data["profiles"] = "Alt", {"Alt": data["profiles"]["Alt"]}
+    file.write_text(json.dumps(data))
+    phone = Window("phone", device="phone")
+    phone.load(file)
+    assert (phone.profile, phone.profiles, phone.opts["mode"], phone.opts["radius"], phone.opts["hideClaimed"]) == ("Alt", ["Main", "Alt"], "safe", 40, True)
+    assert app.HOTKEYS == hotkeys.DEFAULTS
+    for bad in ({"claimed": [], "profiles": []}, {"claimed": [], "profiles": {"x": {"claimed": [1]}}}, {"claimed": "a"}):
+        file.write_text(json.dumps(bad))
+        was = phone.state()
+        phone.load(file)
+        assert phone.state() == was and phone.said[-1][1]["k"] == "msg.badBackup"
