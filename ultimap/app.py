@@ -2114,6 +2114,9 @@ class MainWindow(QMainWindow):
         self.badge.forget()  # re-fetch hints in the new language
         self.asked = set()
         self.popout.update()  # its hint
+        if self.db:
+            self.name_pins()
+            self.send_markers()
         self.update_nearby()
 
     # ---------- page setup ----------
@@ -2325,8 +2328,16 @@ class MainWindow(QMainWindow):
         backup = str(Path(self.backup_dir) / profile_file(self.profile)) if self.backup_dir else None
         self.db = MarkerDB(str(map_dir() / "markers.json"), str(claims_dir() / profile_file(self.profile)), backup)
         self.undo_stack.clear()
+        self.kinds = [m["type"] for m in self.db.markers]  # as downloaded
+        self.name_pins()
         if self.db.restored:
             self.js("toast", msg("msg.recovered", n=self.db.restored))
+
+    def name_pins(self):
+        """What each pin is, in a language HoYoLAB lacks. Not saved with the map, so a better translation reaches every map."""
+        names = {kind: i18n.name(kind) for kind in set(self.kinds)}
+        for m, kind in zip(self.db.markers, self.kinds):
+            m["type"] = names[kind]
 
     def send_markers(self):
         self.js("setMarkers", self.db.markers, sorted(self.db.claimed), sorted(self.db.skipped))
@@ -2917,6 +2928,7 @@ class MainWindow(QMainWindow):
     def on_route_items(self, map_id, items):
         if map_id != MAP_ID:
             return
+        items = [i | {"name": i18n.name(i["name"])} for i in items]
         self.route_items = {i["id"]: i for i in items}
         self.js("setRouteItems", items, self.route_item)
         if self.route and self.route["id"] in self.route_items:  # language changed: rename the current route

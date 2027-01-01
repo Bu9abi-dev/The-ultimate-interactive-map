@@ -82,6 +82,7 @@ class MarkerDB:
         for m in self.markers:
             if m.get("cat") == "puzzles" and m.get("icon") not in PUZZLES:  # here, not in the importer: maps downloaded earlier have them as puzzles
                 m["cat"] = "other"
+            m.setdefault("cat", category(m))  # from the English name, while it has one: see name_pins
         self._xy = np.array([(m["x"], m["y"]) for m in self.markers], np.float32).reshape(-1, 2)
         self.claimed, self.restored = self._load(claimed_path, backup_path)  # restored: claims that only the backup had
         self.skipped = self._load(*self._skips())[0]  # "skip for now": not a target. Claiming one wins, and undoing that brings the skip back

@@ -265,6 +265,23 @@ def test_only_main_puzzles_count_as_puzzles(tmp_path):
     assert [category(m) for m in db.markers] == ["other", "puzzles", "other"]
 
 
+def test_pin_names_follow_the_language_and_keep_their_group(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from ultimap import i18n
+    from ultimap.app import MainWindow
+    mk = tmp_path / "markers.json"
+    mk.write_text(json.dumps([{"id": str(i), "type": t, "x": i, "y": 0} for i, t in enumerate(["Common Chest", "Anemoculus", "Common Chest"])]))
+    db = MarkerDB(str(mk), str(tmp_path / "claimed.json"))
+    w = SimpleNamespace(db=db, kinds=[m["type"] for m in db.markers])
+    monkeypatch.setattr(i18n, "CURRENT", "ar")
+    MainWindow.name_pins(w)
+    assert [m["type"] for m in db.markers] == ["صندوق عادي", "Anemoculus", "صندوق عادي"]
+    assert [category(m) for m in db.markers] == ["chests", "oculi", "chests"]
+    monkeypatch.setattr(i18n, "CURRENT", "en")
+    MainWindow.name_pins(w)
+    assert [m["type"] for m in db.markers] == w.kinds
+
+
 def test_farmed_spots_are_kept_until_they_are_back(tmp_path):
     (tmp_path / "m.json").write_text("[]")
     load = lambda: MarkerDB(str(tmp_path / "m.json"), str(tmp_path / "claimed-alt.json"))
