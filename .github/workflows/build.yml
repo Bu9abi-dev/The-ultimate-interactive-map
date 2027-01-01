@@ -132,8 +132,9 @@ jobs:
         with:
           name: UltimateMap
           path: out\*
+      # Also when a branch is built by hand: that is how the Store gets files from the beta's code before a main release.
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && env.BETA == '')
         with:
           name: UltimateMap-Store
           path: dist\UltimateMap-Store.msix
