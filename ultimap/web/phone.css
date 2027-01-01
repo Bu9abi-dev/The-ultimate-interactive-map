@@ -69,6 +69,7 @@ body:not(.android) .way, .gps .way { display: none; }  /* only the app itself dr
 .ghost, .ghost.tall, .panel .primary { min-height: 48px; font-size: 15px; }
 .panel section > .row { margin-top: 8px; }
 .chips { gap: 8px; } .chip { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 15px; }
+.seg label { min-height: 44px; }
 .switch, summary { min-height: 48px; } summary { font-size: 15px; }
 select, .search, .setup .txt { height: 48px; font-size: 16px; }  /* below 16px iPhones zoom in on it */
 

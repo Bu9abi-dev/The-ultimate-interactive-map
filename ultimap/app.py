@@ -49,7 +49,7 @@ except ImportError:  # running from source without the new requirement: the phon
 from .capture import (GAME_TITLES, FileSource, ScreenSource, WindowSource, covers, find_window, is_foreground, list_windows,
                       open_game, window_dpi, window_rect)
 from .gate import DRAWN_N, MinimapGate, TeleportGuard, n_signature, similarity
-from .markers import AutoCollect, MarkerDB, category, claimable, read_backup, skip_file, wanted, write_backup
+from .markers import LEVELS, AutoCollect, MarkerDB, category, claimable, on_level, read_backup, skip_file, wanted, write_backup
 from .respawn import back_at
 from .routes import _d, detour, door, located, next_stop, region_route, teleport_to
 from .terrain import Terrain, ahead, curve
@@ -585,17 +585,17 @@ class RouteData(QObject):
     def plan_guide(self, map_id, name, left, start):
         threading.Thread(target=self._guide, args=(map_id, name, left, start, i18n.hoyolab_lang()), daemon=True).start()
 
-    def plan_farm(self, map_id, item, area, pins, start, farmed=()):
+    def plan_farm(self, map_id, item, area, pins, start, farmed=(), level="all"):
         """A route through every spot of an item, in one nation or ("") on the whole map. pins: the map's, they know the nations.
-        farmed: keys (see farm_key) of the spots to leave out, because they're still growing back."""
-        threading.Thread(target=self._farm, args=(map_id, item, area, pins, start, i18n.hoyolab_lang(), farmed), daemon=True).start()
+        farmed: keys (see farm_key) of the spots to leave out, because they're still growing back. level: see markers.LEVELS."""
+        threading.Thread(target=self._farm, args=(map_id, item, area, pins, start, i18n.hoyolab_lang(), farmed, level), daemon=True).start()
 
-    def _farm(self, map_id, item, area, pins, start, lang, farmed=()):
+    def _farm(self, map_id, item, area, pins, start, lang, farmed=(), level="all"):
         spots = self._run(None, map_id, importer.route_points, (item["id"],), lang)
         if spots is not None:
             spots = [{**s, "id": f"stop-{k}"} for k, s in enumerate(located(spots, pins))]
             spots = [s for s in spots if area in ("", s["area"])] or spots  # it doesn't grow there: go where it does
-            spots = [s for s in spots if farm_key(map_id, item["id"], s) not in farmed]
+            spots = [s for s in spots if on_level(level, s["ug"]) and farm_key(map_id, item["id"], s) not in farmed]
             self._guide(map_id, item["name"], spots, start, lang, item["id"])
 
     def _guide(self, map_id, name, left, start, lang, item=0):
@@ -2006,6 +2006,7 @@ class MainWindow(QMainWindow):
                      # narrow the pins down: chest kinds and difficulty ratings, space-separated (see markers.wanted); "" = all
                      "rarity": self.settings.value("rarity", "17 44 45 46"),  # all but Remarkable Chests
                      "diff": self.settings.value("diff", ""),
+                     "level": self.settings.value("level", "all"),  # one of markers.LEVELS, see level()
                      "items": self.settings.value("items", ""),  # enemies, flowers, ores... switched on in the panel: label ids, space-separated
                      "radius": int(self.settings.value("radius", 40)),
                      "spot": self.settings.value("spot", next(iter(BADGE_SPOTS))),  # where the badge is, see spot_at
@@ -2860,9 +2861,13 @@ class MainWindow(QMainWindow):
                         else msg("msg.claimed", type=got[0]["type"]))
         self.update_nearby()
 
+    def level(self) -> str:
+        """Surface pins, underground ones or all. A map without floors (Enkanomiya, the Chasm's mines) is one level: always all."""
+        return self.opts["level"] if self.floors else "all"
+
     def only(self) -> dict:
         """The panel's filters, as markers.wanted() takes them."""
-        return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split()}
+        return {"cats": {c for c in CATS if self.opts[c]}, "rarity": self.opts["rarity"].split(), "diff": self.opts["diff"].split(), "level": self.level()}
 
     def holding(self) -> bool:
         """On a guided route that stays on a stop until you claim or skip it yourself (opts["hold"])."""
@@ -3032,7 +3037,8 @@ class MainWindow(QMainWindow):
 
     def spots_around(self) -> list[dict]:
         """The 60 closest of the spots on the map within 700 map px, nearest first (like nearby_unclaimed)."""
-        near = [(d, s) for s in self.spots if (d := (s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) <= 700 ** 2]
+        level = self.level()
+        near = [(d, s) for s in self.spots if on_level(level, s["floorId"]) and (d := (s["x"] - self.pos[0]) ** 2 + (s["y"] - self.pos[1]) ** 2) <= 700 ** 2]
         return [s for _, s in sorted(near, key=lambda n: n[0])[:60]]
 
     def on_route_icons(self, map_id):
@@ -3059,7 +3065,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("routeItem", label_id)
         self.settings.setValue("farmArea", area)
         self.routes.plan_farm(MAP_ID, self.route_items[label_id], area, self.db.markers, self.here(),
-                              {k for k, t in self.db.farmed.items() if t > time.time()})
+                              {k for k, t in self.db.farmed.items() if t > time.time()}, self.level())
 
     def forget_farmed(self, label_id):
         """Put the item's farmed spots back on its next route, for when you only passed by."""
@@ -3079,7 +3085,7 @@ class MainWindow(QMainWindow):
 
     def start_guide(self, spec):
         """Guided route through what's left on this map. spec, as the panel sends it: {"area": nation or "" for the whole
-        map, "region": one of its regions or "*" for all, "cats": what to include}. Rarity and difficulty filters count too."""
+        map, "region": one of its regions or "*" for all, "cats": what to include}. The other filters count too, see only()."""
         area, region, cats = str(spec["area"]), str(spec["region"]), [c for c in CATS if c in spec["cats"]]  # may come from a phone
         self.settings.setValue("guide", json.dumps({"area": area, "region": region, "cats": cats}))
         only = self.only() | {"cats": set(cats)}
@@ -3096,7 +3102,7 @@ class MainWindow(QMainWindow):
         if map_id != MAP_ID:
             return
         if not stops:
-            self.js("guideNone", bool(item))
+            self.js("guideNone", bool(item) and self.level() == "all")  # else it may be the filter, not that all are farmed
             return
         self.route = {"id": item or "guide", "name": name, "icon": self.route_items.get(item, {}).get("icon"), "stops": stops, "next": 0,
                       "farm": bool(item)}
@@ -3200,7 +3206,8 @@ class MainWindow(QMainWindow):
             self.js("setOpts", self.opts)
 
     def set_option(self, key, value):
-        if key == "mode" and value not in MODES or key == "theme" and value not in THEMES or key == "dark":  # dark is worked out, never set
+        if (key == "mode" and value not in MODES or key == "theme" and value not in THEMES or key == "level" and value not in LEVELS
+                or key == "dark"):  # dark is worked out, never set
             return
         if self.opts["mode"] != "custom" and (key in MODES["custom"] or (key, value) == ("mode", "custom") and not self.settings.contains("explore")):
             # a hotkey, or Custom for the first time: your own choice starts from what is drawn now
@@ -3209,7 +3216,7 @@ class MainWindow(QMainWindow):
             for k, on in was.items():
                 self.settings.setValue(k, "true" if on else "false")
             self.settings.setValue("mode", "custom")
-        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "photoSpot", "rarity", "diff", "items") else value == "true"
+        self.opts[key] = int(value) if key == "radius" or key in SIZES else value if key in ("mode", "theme", "spot", "photoSpot", "rarity", "diff", "items", "level") else value == "true"
         self.settings.setValue(key, value)
         if key == "theme":
             self.apply_theme()

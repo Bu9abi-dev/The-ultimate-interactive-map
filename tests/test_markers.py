@@ -1,6 +1,7 @@
 import json
+from types import SimpleNamespace
 
-from ultimap.markers import MarkerDB, category, claimable, wanted
+from ultimap.markers import LEVELS, MarkerDB, category, claimable, wanted
 
 
 def test_nearest_unclaimed_and_persistence(tmp_path):
@@ -203,6 +204,21 @@ def test_filters():
     assert [wanted(m, rarity=["46"]) for m in (rich, plain, oculus)] == [True, False, True]  # rarity is about chests only
     assert [wanted(m, diff=["0", "1"]) for m in (rich, plain, oculus)] == [False, True, True]
     assert not wanted(rich, cats={"oculi"}, rarity=["46"])
+    cave = {**plain, "id": "c", "floorId": 7}
+    assert [[wanted(m, level=v) for m in (rich, cave)] for v in LEVELS] == [[True, True], [True, False], [False, True]]
+    assert wanted(cave, ids={"c"}, level="surface")  # a running route keeps its stops
+
+
+def test_a_map_without_floors_shows_its_pins_whatever_the_level():
+    from ultimap.app import CATS, MainWindow
+
+    win = SimpleNamespace(opts={**dict.fromkeys(CATS, True), "rarity": "", "diff": "", "level": "under"}, floors={}, pos=(0, 0),
+                          spots=[{"x": 1, "y": 0, "floorId": 0}, {"x": 2, "y": 0, "floorId": -1}])
+    win.level = lambda: MainWindow.level(win)
+    chest = {"id": "a", "type": "Common Chest", "icon": "icons/17.png"}
+    assert wanted(chest, **MainWindow.only(win)) and len(MainWindow.spots_around(win)) == 2  # all of Enkanomiya is one level
+    win.floors = {7: {}}
+    assert not wanted(chest, **MainWindow.only(win)) and [s["x"] for s in MainWindow.spots_around(win)] == [2]
 
 
 def test_a_whole_nation_at_once_and_undo_puts_back_what_was_there(tmp_path):

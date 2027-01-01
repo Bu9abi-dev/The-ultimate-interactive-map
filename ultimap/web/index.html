@@ -243,7 +243,7 @@
   .loader [hidden] { display: none; }
 
   /* map bits */
-  .fabs { position: absolute; z-index: 1000; right: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+  .fabs { position: absolute; z-index: 1000; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
   [dir=rtl] .fabs { right: auto; left: 16px; }
   .fab { height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer; justify-content: center;
     display: flex; align-items: center; gap: 8px; font-weight: 600; background: var(--surface);
@@ -821,6 +821,15 @@
       <button class="chip" data-cat="other" style="--c:#A78BFA"><i></i><span data-i18n="cat.other">Other</span></button>
     </div>
     <p class="hint" data-i18n="show.hint">Other: puzzles and devices only one region has, one-time enemies and special items. Remarkable Chests are under “Rarity and difficulty”.</p>
+    <div id="levelBox" hidden>
+      <p class="label" id="levelLabel" data-i18n="level.label">Surface or underground</p>
+      <div class="seg" role="radiogroup" aria-labelledby="levelLabel" aria-describedby="levelHint">
+        <label><input type="radio" name="level" value="all"><span data-i18n="level.all">All pins</span></label>
+        <label><input type="radio" name="level" value="surface"><span data-i18n="level.surface">Surface</span></label>
+        <label><input type="radio" name="level" value="under"><span data-i18n="underground">Underground</span></label>
+      </div>
+      <p class="hint" id="levelHint" data-i18n="level.hint">Underground pins have a ▼. Your choice also counts for what's next to you, auto-collect and new routes.</p>
+    </div>
     <details id="itemsBox">
       <summary><span data-i18n="items.title">Enemies, flowers and more</span> <b id="itemsOn"></b></summary>
       <input type="search" class="search" id="itemSearch" placeholder="Search: Cecilia, Slime…" aria-label="Search enemies, flowers and more" data-i18n-ph="items.search" data-i18n-aria="items.searchAria" autocomplete="off" spellcheck="false">
@@ -1136,6 +1145,9 @@
 </div>
 
 <div class="fabs">
+  <button class="fab" id="levelOff" title="Show all pins" data-i18n-title="level.off" hidden>
+    <span id="levelOffText"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
   <button class="fab" id="charOff" hidden>
     <span id="charOffText"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
@@ -1505,7 +1517,8 @@ const catOf = m => m.cat || (/chest/i.test(m.type) ? "chests" : /culus/i.test(m.
 const COLORS = { chests: "#F2C46D", oculi: "#4FD1C5", puzzles: "#F472B6", other: "#A78BFA", farm: "#A3E635", foe: "#F87171" };
 const CAT = m => COLORS[catOf(m)], CATS = ["chests", "oculi", "puzzles", "other"];
 const picked = k => (cfg.opts[k] || "").split(" ").filter(Boolean);  // rarity or difficulty chips, or items, that are on
-const shown = m => m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id)) && narrow(m);
+const level = () => floors.size ? cfg.opts.level : "all";  // same rule as MainWindow.level: a map without floors has only one
+const shown = m => (level() === "all" || !!m.floorId === (level() === "under")) && (m.item || cfg.opts[catOf(m)] && !(cfg.opts.hideClaimed && claimed.has(m.id)) && narrow(m));
 let rarities = [], diffs = [];
 const narrow = m => (!rarities.length || catOf(m) !== "chests" || rarities.includes((m.icon || "").slice(6, -4)))  // same rule as markers.wanted
   && (!diffs.length || diffs.includes(String(m.diff || 0)));
@@ -1870,6 +1883,13 @@ function setFloors(list) {
   floors = new Map(list.map(f => [f.id, f]));
   for (const g of floorLayers.values()) map.removeLayer(g);
   floorLayers.clear(); drawFloors();
+  if (cfg && cfg.opts) { showLevel(); if (pins) pins.redraw(); }
+}
+function showLevel() {
+  const l = level(), under = l === "under";
+  $("levelBox").hidden = !floors.size; $("levelOff").hidden = l === "all";
+  $("levelOffText").textContent = t(under ? "level.onlyUnder" : "level.onlySurface");
+  for (const el of document.getElementsByName("level")) el.checked = el.value === l;
 }
 function floorLayer(f) {
   const b = L.latLngBounds(ll(f.x0, f.y0), ll(f.x1, f.y1));
@@ -2600,7 +2620,7 @@ function setWindows(titles, pick) {
   s.value = pick || keep || titles[0] || "";
 }
 function setOpts(o) {
-  const refilter = cfg.opts && markers.length && [...CATS, "hideClaimed", "rarity", "diff"].some(k => cfg.opts[k] !== o[k]);
+  const refilter = cfg.opts && markers.length && [...CATS, "hideClaimed", "rarity", "diff", "level"].some(k => cfg.opts[k] !== o[k]);
   const refloor = cfg.opts && cfg.opts.allFloors !== o.allFloors;
   cfg.opts = o; $("radius").value = o.radius;
   $("radiusVal").textContent = t("unit.px", { n: o.radius }); showSpot(o.spot);
@@ -2617,6 +2637,7 @@ function setOpts(o) {
   for (const el of document.querySelectorAll("[data-modes]")) el.hidden = !el.dataset.modes.split(" ").includes(o.mode);
   for (const el of document.querySelectorAll("[data-cat]")) el.setAttribute("aria-pressed", o[el.dataset.cat]);
   rarities = picked("rarity"); diffs = picked("diff");
+  showLevel();
   markGrid($("items"), itemOn); $("itemsOff").hidden = !picked("items").length; $("itemsOn").textContent = picked("items").length ? fmt(picked("items").length) : "";
   showExtra();
   const on = [];
@@ -3033,7 +3054,8 @@ for (const el of document.querySelectorAll("[data-opt]"))
   el.addEventListener("change", () => bridge.setOption(el.dataset.opt, String(el.checked)));
 for (const el of document.querySelectorAll("[data-mode]"))
   el.addEventListener("change", () => bridge.setOption("mode", el.value));
-for (const el of document.getElementsByName("theme")) el.addEventListener("change", () => bridge.setOption("theme", el.value));
+for (const k of ["theme", "level"]) for (const el of document.getElementsByName(k)) el.addEventListener("change", () => bridge.setOption(k, el.value));
+$("levelOff").addEventListener("click", () => bridge.setOption("level", "all"));
 for (const el of document.querySelectorAll("[data-cat]"))
   el.addEventListener("click", () => bridge.setOption(el.dataset.cat, String(el.getAttribute("aria-pressed") !== "true")));
 for (const el of document.querySelectorAll("[data-v]"))
