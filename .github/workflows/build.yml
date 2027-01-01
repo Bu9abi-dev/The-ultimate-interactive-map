@@ -24,8 +24,16 @@ jobs:
     runs-on: windows-latest
     env:
       BETA: ${{ (github.base_ref || github.ref_name) == 'beta' && 'True' || '' }}
+      # The version is MAJOR.<builds since START>. For a major update, only when the owner says it is one: MAJOR + 1, and
+      # START = the newest run number of this workflow, so that it begins at 3.1. Don't rename this file: that resets the
+      # run number. Releases before 2.1 were called 0.1.<run number>.
+      MAJOR: 2
+      START: 301
     steps:
       - uses: actions/checkout@v4
+      - name: Version number
+        shell: bash
+        run: echo "VERSION=$MAJOR.$((GITHUB_RUN_NUMBER - START))" | tee -a "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -36,8 +44,8 @@ jobs:
       - name: Stamp version
         shell: pwsh
         run: |
-          Set-Content ultimap\version.py 'VERSION = "0.1.${{ github.run_number }}"', "BETA = $([bool]$env:BETA)"
-          (Get-Content installer\version_info.txt -Raw).Replace("'0.1.0'", "'0.1.${{ github.run_number }}'").Replace('(0, 1, 0, 0)', '(0, 1, ${{ github.run_number }}, 0)') | Set-Content installer\version_info.txt
+          Set-Content ultimap\version.py 'VERSION = "${{ env.VERSION }}"', "BETA = $([bool]$env:BETA)"
+          (Get-Content installer\version_info.txt -Raw).Replace("'0.1.0'", "'${{ env.VERSION }}'").Replace('(0, 1, 0, 0)', "($($env:VERSION.Replace('.', ', ')), 0, 0)") | Set-Content installer\version_info.txt
           if ($env:BETA) {
             (Get-Content installer\version_info.txt -Raw).Replace("'Catlas'", "'Catlas Beta'") | Set-Content installer\version_info.txt
             Copy-Item installer\beta.ico ultimap\web\icon.ico
@@ -48,11 +56,11 @@ jobs:
       - name: Build exe
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --windowed --name UltimateMap --contents-directory "catlas-0.1.${{ github.run_number }}" --icon "ultimap\web\icon.ico" --version-file installer\version_info.txt --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
+          pyinstaller --noconfirm --windowed --name UltimateMap --contents-directory "catlas-${{ env.VERSION }}" --icon "ultimap\web\icon.ico" --version-file installer\version_info.txt --add-data "ultimap\web;ultimap\web" --collect-all windows_capture run.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $v = (Get-Item dist\UltimateMap\UltimateMap.exe).VersionInfo
           "$($v.ProductName) $($v.ProductVersion), $($v.CompanyName)"
-          if ($v.ProductVersion -ne '0.1.${{ github.run_number }}') { throw "wrong version in the exe" }
+          if ($v.ProductVersion -ne '${{ env.VERSION }}') { throw "wrong version in the exe" }
       # A third of what PyInstaller packs is never loaded. Starting the trimmed app proves nothing it needs went with it.
       - name: Trim and start the packed app
         shell: pwsh
@@ -76,12 +84,12 @@ jobs:
       - name: Store package
         if: env.BETA == ''
         shell: pwsh
-        run: installer\store\pack.ps1 -Version 1.0.${{ github.run_number }}.0
+        run: installer\store\pack.ps1 -Version ${{ env.VERSION }}.0.0
       - name: Installer
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          $defines = @("/DAppVersion=0.1.${{ github.run_number }}")
+          $defines = @("/DAppVersion=${{ env.VERSION }}")
           if ($env:BETA) { $defines += "/DBeta" }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" @defines installer\UltimateMap.iss
       - name: Checksums
@@ -142,16 +150,16 @@ jobs:
       # Running an old build again must not make it the latest release again.
       - name: Is this the newest version?
         id: newest
-        if: github.ref == 'refs/heads/main'
+        if: env.BETA == ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/${{ github.repository }}/releases/latest --jq '"latest=\((.tag_name | split(".") | last | tonumber) <= ${{ github.run_number }})"' >> $env:GITHUB_OUTPUT
+        run: gh api repos/${{ github.repository }}/releases/latest --jq '"latest=\([.tag_name, "v${{ env.VERSION }}" | ltrimstr("v") | split(".") | map(tonumber)] | .[0] <= .[1])"' | Tee-Object -Append $env:GITHUB_OUTPUT
       - name: Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: Catlas 0.1.${{ github.run_number }}
+          tag_name: v${{ env.VERSION }}
+          name: Catlas ${{ env.VERSION }}
           make_latest: ${{ steps.newest.outputs.latest }}
           body_path: notes/body.md
           files: out/*
@@ -163,4 +171,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view catlas-beta > /dev/null 2>&1; then gh release delete catlas-beta --cleanup-tag --yes; fi
-          gh release create catlas-beta out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Catlas Beta 0.1.$GITHUB_RUN_NUMBER" --notes-file notes/body.md
+          gh release create catlas-beta out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Catlas Beta $VERSION" --notes-file notes/body.md
