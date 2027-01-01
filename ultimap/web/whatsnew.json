@@ -403,5 +403,11 @@
     "ar": ["اللغة الروسية، والألمانية في كل مكان", "أصبح Catlas متاحًا بالروسية أيضًا، ومعه أسماء العلامات وشرحها بالروسية والألمانية. ولكل لغة علمها الآن، فتجد لغتك بسهولة. غيّرها من أسفل الشاشة أو من «الإعدادات»."],
     "de": ["Russisch, und überall Deutsch", "Catlas spricht jetzt auch Russisch. Auch die Pins sind auf Russisch und Deutsch: was sie sind und wie du an die Truhe kommst oder das Rätsel löst. Die Namen wechseln mit der Sprache, ohne neuen Download, und jede Sprache hat ihre Flagge, damit du deine schnell findest. Umstellen kannst du sie unten links oder in den Einstellungen."],
     "ru": ["Русский язык и полностью немецкий", "Catlas теперь говорит и по-русски. Метки тоже на русском и немецком: что это такое, как добраться до сундука или решить загадку. Названия меняются вместе с языком, без новой загрузки, а у каждого языка есть свой флаг, чтобы вы быстро нашли нужный. Сменить язык можно слева внизу или в настройках."]
+  },
+  {
+    "en": ["Surface or underground pins only", "Under Filters you can now show only the pins on the surface, only the ones underground, or all of them. What's next to you, auto-collect and new routes follow your choice, and a button on the map switches back to all pins."],
+    "ar": ["علامات السطح فقط أو ما تحت الأرض فقط", "من «التصفية» يمكنك الآن إظهار علامات السطح فقط، أو علامات ما تحت الأرض فقط، أو كل العلامات. يتبع اختيارَك ما هو بجانبك والجمعُ التلقائي والمساراتُ الجديدة، وزرٌّ على الخريطة يعيد إظهار كل العلامات."],
+    "de": ["Nur Oberfläche oder nur unterirdisch", "Unter „Filter“ kannst du jetzt nur die Pins an der Oberfläche zeigen, nur die unterirdischen oder alle. Was neben dir ist, das automatische Abhaken und neue Routen richten sich danach, und ein Knopf auf der Karte zeigt wieder alle Pins."],
+    "ru": ["Только поверхность или только под землёй", "В фильтрах теперь можно показать только метки на поверхности, только подземные или все сразу. Выбор действует и на то, что рядом с вами, на автоотметку и на новые маршруты, а кнопка на карте снова показывает все метки."]
   }
 ]

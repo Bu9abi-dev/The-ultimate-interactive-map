@@ -34,12 +34,22 @@ def category(marker: dict) -> str:
     return "chests" if "chest" in t else "oculi" if "culus" in t else "other"
 
 
-def wanted(marker: dict, cats=None, rarity=(), diff=(), ids=None) -> bool:
+LEVELS = ("all", "surface", "under")  # which pins the map shows: every one, those on the surface, those underground
+
+
+def on_level(level: str, deep) -> bool:
+    """Is a pin on this one of LEVELS? deep: it's on an underground / other floor."""
+    return level == "all" or bool(deep) == (level == "under")
+
+
+def wanted(marker: dict, cats=None, rarity=(), diff=(), ids=None, level="all") -> bool:
     """Do the panel's filters show this marker? cats: allowed categories. rarity: chest kinds (icon ids, the same in
     every language) and diff: difficulty ratings ("1" to "3", "0" = not rated) to narrow it to; empty = no limit.
-    ids: exactly these markers, whatever the filters say (a route's stops)."""
+    level: see LEVELS. ids: exactly these markers, whatever the filters say (a route's stops)."""
     if ids is not None:
         return marker["id"] in ids
+    if not on_level(level, marker.get("floorId")):
+        return False
     cat = category(marker)
     if cats is not None and cat not in cats:
         return False
