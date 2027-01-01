@@ -166,7 +166,7 @@ The next two are for Microsoft only, in English.
 > installed you can still open the map, search and filter, tick pins off and plan routes. Position tracking needs Genshin
 > Impact running in a window or borderless.
 >
-> "Use my phone as the second screen" is off until you turn it on. It then serves the map to devices on the same home
+> "Map on phone" is off until you turn it on. It then serves the map to devices on the same home
 > network that have its private link, on port 47830, so Windows Firewall may ask for permission.
 >
 > "Support" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
@@ -182,9 +182,12 @@ The next two are for Microsoft only, in English.
 - doesn't check GitHub for updates, and hides the *Check for updates* button, that part of *About & safety* and the SmartScreen part;
 - doesn't start as administrator and can't restart as one: that needs the `allowElevation` capability, which Microsoft
   [approves in advance and rarely](https://learn.microsoft.com/windows/apps/package-and-deploy/app-capability-declarations).
-  So its hotkeys don't work while the game has focus (Genshin runs as administrator); the app says so and has a button
-  for each. `RegisterHotKey` is no way around it: tested on Windows Server 2025, a normal app gets neither that nor
-  keyboard hook events while an elevated window has focus. People who want hotkeys in game need the installer version;
+  So, started the normal way, its hotkeys don't work while the game has focus (Genshin runs as administrator).
+  `RegisterHotKey` is no way around it: tested on Windows Server 2025, a normal app gets neither that nor keyboard hook
+  events while an elevated window has focus. The player can start it as administrator, though: right-click Catlas in the
+  Start menu, *Run as administrator*. Tested on 1 January 2027 with 0.1.273 on the same Windows: started normally it got
+  0 of 3 presses of F6 while an elevated window had focus, started as administrator 3 of 3, with the same claims. The app
+  explains the steps, and has a button for each hotkey;
 - keeps its files in a private copy of AppData, which Windows deletes when the app is uninstalled, so a backup folder
   matters more here. After the installer version, it goes on using that version's claims, where they are.
 

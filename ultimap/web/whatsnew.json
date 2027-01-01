@@ -306,5 +306,15 @@
     "en": ["The map download holds on longer", "A network that drops some connections no longer stops the download halfway: the missing pieces are tried again at the end. If a network blocks HoYoLAB, Catlas says so and what to try."],
     "ar": ["تنزيل الخريطة صار أصبر", "لم تعد الشبكة التي تقطع بعض الاتصالات توقف التنزيل في منتصفه: تُعاد محاولة الأجزاء الناقصة في النهاية. وإذا كانت الشبكة تحجب HoYoLAB، يخبرك Catlas بذلك وبما يمكنك تجربته."],
     "de": ["Der Kartendownload hält länger durch", "Ein Netzwerk, das manche Verbindungen abbricht, stoppt den Download nicht mehr auf halbem Weg: Was fehlt, wird am Ende noch einmal versucht. Blockiert ein Netzwerk HoYoLAB, sagt Catlas das und was du versuchen kannst."]
+  },
+  {
+    "en": ["Map on phone, in both directions", "The new Map on phone button at the side puts this map on your phone with a QR code. Do you play on your phone? Pick that in the same window, and this PC shows the map from Catlas for Android."],
+    "ar": ["الخريطة على الهاتف، في الاتجاهين", "يعرض زر «الخريطة على الهاتف» الجديد في الشريط الجانبي هذه الخريطة على هاتفك عبر رمز QR. تلعب على هاتفك؟ اختر ذلك في النافذة نفسها، فيعرض هذا الحاسوب الخريطة من Catlas لنظام Android."],
+    "de": ["Karte aufs Handy, in beide Richtungen", "Der neue Knopf „Karte aufs Handy“ am Rand bringt diese Karte per QR-Code auf dein Handy. Du spielst am Handy? Wähle das im selben Fenster, und dieser PC zeigt die Karte von Catlas für Android."]
+  },
+  {
+    "en": ["Hotkeys in the Microsoft Store version", "That version starts without administrator rights, so its hotkeys don't reach it in the game. Right-click Catlas in the Start menu and pick Run as administrator, and they do."],
+    "ar": ["الاختصارات في نسخة Microsoft Store", "تبدأ تلك النسخة من دون صلاحيات المسؤول، لذا لا تصلها الاختصارات داخل اللعبة. انقر على Catlas في قائمة «ابدأ» بزر الفأرة الأيمن واختر «تشغيل كمسؤول»، فتعمل."],
+    "de": ["Hotkeys in der Version aus dem Microsoft Store", "Diese Version startet ohne Administratorrechte, deshalb kommen Hotkeys im Spiel nicht bei ihr an. Klick Catlas im Startmenü mit der rechten Maustaste an und wähle „Als Administrator ausführen“, dann klappt es."]
   }
 ]

@@ -46,6 +46,8 @@ class MainActivity : Activity() {
     lateinit var web: WebView
     private var started = false
     private var own = false  // we opened another screen ourselves: no reason to float
+    private var ready = false  // the page is up and Python listens
+    private var link: String? = null  // a PC's QR code opened us, and Python doesn't know yet
     private var what = ""  // what the file being picked is for
     private var after: (() -> Unit)? = null  // what goes on once the person is back from Android's settings
     private val roots by lazy { listOf(filesDir, cacheDir).map { it.canonicalPath + File.separator } }
@@ -67,7 +69,19 @@ class MainActivity : Activity() {
         Host.activity = this
         Host.start(this)
         Host.url?.let { web.loadUrl(it) }  // Python is up already: Android made this screen anew
+        if (state == null) pair(intent)
         floats()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pair(intent)
+    }
+
+    /** The QR code of Catlas on a PC asks for this phone's map. Not again when Android brings us back with that same intent. */
+    private fun pair(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) link = intent.dataString ?: link
+        if (ready) link?.let { link = null; Host.event("pair", JSONArray().put(it).toString()) }
     }
 
     override fun onStart() {
@@ -139,6 +153,8 @@ class MainActivity : Activity() {
             Host.call(name, args)
             if (name == "ready") runOnUiThread {
                 shown()  // Python may have come up after this screen did
+                ready = true
+                pair(Intent())
                 if (isInPictureInPictureMode) small(true)  // a page loaded anew doesn't know
             }
         }
@@ -295,6 +311,14 @@ class MainActivity : Activity() {
             .setView(FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(box) })
             .setPositiveButton(android.R.string.ok) { _, _ -> Host.event("text", JSONArray().put(what).put(box.text.toString().trim()).toString()) }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** A question with a yes and a no. Yes is the event, no is nothing. */
+    fun ask(event: String, text: String, yes: String, no: String) {
+        AlertDialog.Builder(this).setMessage(text)
+            .setPositiveButton(yes) { _, _ -> Host.event(event, "[]") }
+            .setNegativeButton(no, null)
             .show()
     }
 
