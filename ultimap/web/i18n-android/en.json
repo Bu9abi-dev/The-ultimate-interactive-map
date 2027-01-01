@@ -21,7 +21,7 @@
   "mode.customHelp": "Only what you switch on below shows over the game.",
   "mode.risk": "The badge and the pins on the minimap are windows of their own on top of the game, like a chat bubble. They don't change the game's files or memory. But the more shows over the game, the higher the chance that it's wrongly flagged as a cheat. The risk is never zero.",
   "opt.popout": "Map floats over the game",
-  "opt.popoutHint": "Leave Catlas while it tracks and it becomes a small window over the game, with the map around you. Drag it where you like, only not onto the game's minimap. Tap it to come back here.",
+  "opt.popoutHint": "Leave Catlas while it tracks and it becomes a small window over the game, with the map around you. Drag it where you like, only not onto the game's minimap: Catlas reads that, and waits while the window covers it. Pinch it with two fingers to resize it (Android 12 or newer). Tap it to come back here.",
   "theme.system": "Same as the device",
   "status.pickWindow": "Press Start, then open Genshin",
   "status.captureEnded": "Capture stopped: Android ended it, or another app took the screen",
@@ -104,5 +104,8 @@
   "android.notSaved": "Couldn't save {name}",
   "android.overlayAsk": "This mode shows things over the game. For that, Android has to allow Catlas to display over other apps. The next page is Android's own: switch Catlas on there, then come back.",
   "android.overlayYes": "Open that page",
-  "android.reading": "Following the game's minimap. Catlas looks only at the top left corner of the screen."
+  "android.reading": "Following the game's minimap. Catlas looks only at the top left corner of the screen.",
+  "android.overMinimap": "Move this map off the game's minimap",
+  "android.badgeHelp": "Or drag the badge itself to where you want it. Tap its round icon to fold it away, and tap again to open it. Long text on it scrolls under your finger.",
+  "android.slow": "Following you is heavy work for this device, so Catlas looks less often. If it gets hot or the game stutters, try Catlas Lite from the same download page."
 }

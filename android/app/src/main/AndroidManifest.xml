@@ -30,6 +30,9 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- How small the window may get. Android also starts the floating map at this size: about the game's own minimap,
+                 where its own choice covered a third of a phone's height. Two fingers make it larger. -->
+            <layout android:minWidth="112dp" android:minHeight="112dp" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
