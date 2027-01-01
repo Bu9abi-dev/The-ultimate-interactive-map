@@ -54,7 +54,8 @@ needs what the MSIX doesn't:
 
 Live since 29 December 2026: <https://apps.microsoft.com/detail/9NC3BT4N55H5>. Main releases don't get there by themselves.
 
-1. Get the package: `UltimateMap-Store.msix` of the newest `main` run. The download link works only when signed in to GitHub.
+1. Get the package: `UltimateMap-Store.msix` of the newest `main` run, or of a build started by hand (above). The download link
+   works only when signed in to GitHub. The Store takes only a higher version than the last one.
 2. In Partner Center, next to *Product release*: *Start update*. The new submission starts as a copy of the last one.
 3. *Packages*: add the new file once, remove the old version, *Save*. The `runFullTrust` warning is normal: the reason under
    *Submission options* is kept.
@@ -86,7 +87,7 @@ A map that follows you while you explore. Catlas Interactive Map looks at the mi
 - Your progress stays on your PC, with an optional backup folder
 - English, Arabic, German and Russian, light and dark
 
-Every action has a button in the app. Keyboard shortcuts don't reach it while the game is the active window.
+Every action has a button in the app. Keyboard shortcuts work during the game only if you start the app as administrator: right-click it in the Start menu.
 
 It looks at the screen and doesn't touch the game: it never reads or changes the game's memory and never sends key presses or clicks to it.
 
@@ -113,9 +114,9 @@ This is an unofficial fan-made tool. It is not made, endorsed or supported by Ho
 - يبقى تقدّمك على حاسوبك، مع مجلد نسخ احتياطي اختياري
 - بالعربية والإنجليزية والألمانية والروسية، وبمظهر فاتح أو داكن
 
-واجهة التطبيق بالعربية، أما أسماء العلامات وتلميحاتها فبالإنجليزية لأن خريطة HoYoLAB لا تتوفر بالعربية.
+التطبيق وشرح العلامات بالعربية، أما أسماء المهام والأعداء والأماكن فتبقى بالإنجليزية كما في اللعبة.
 
-لكل إجراء زر في التطبيق. ولا تصل إليه اختصارات لوحة المفاتيح ما دامت اللعبة في المقدمة.
+لكل إجراء زر في التطبيق. ولا تعمل اختصارات لوحة المفاتيح أثناء اللعب إلا إذا شغّلت التطبيق كمسؤول: انقر عليه في قائمة «ابدأ» بزر الفأرة الأيمن.
 
 ينظر إلى الشاشة ولا يمسّ اللعبة: لا يقرأ ذاكرتها ولا يغيّرها أبدًا، ولا يرسل إليها ضغطات مفاتيح أو نقرات.
 
@@ -142,7 +143,7 @@ Eine Karte, die dir beim Erkunden folgt. Catlas Interactive Map schaut auf die M
 - Dein Fortschritt bleibt auf deinem PC, auf Wunsch mit Sicherungsordner
 - Deutsch, Englisch, Arabisch und Russisch, hell und dunkel
 
-Für jede Aktion gibt es eine Schaltfläche in der App. Tastenkürzel erreichen sie nicht, solange das Spiel im Vordergrund ist.
+Für jede Aktion gibt es eine Schaltfläche in der App. Tastenkürzel funktionieren im Spiel nur, wenn du die App als Administrator startest: Rechtsklick im Startmenü.
 
 Sie schaut auf den Bildschirm und greift nicht ins Spiel ein: Sie liest oder ändert nie den Speicher des Spiels und sendet ihm keine Tastendrücke oder Klicks.
 
@@ -169,7 +170,7 @@ Dies ist ein inoffizielles Fan-Tool. Es ist nicht von HoYoverse erstellt, unters
 - Ваш прогресс остаётся на вашем ПК, по желанию с папкой для резервной копии
 - Русский, английский, немецкий и арабский, светлое и тёмное оформление
 
-Для каждого действия в приложении есть кнопка. Горячие клавиши до него не доходят, пока окно игры активно.
+Для каждого действия в приложении есть кнопка. Горячие клавиши работают во время игры, только если запустить приложение от имени администратора: нажмите на него правой кнопкой мыши в меню «Пуск».
 
 Приложение смотрит на экран и не трогает игру: оно никогда не читает и не меняет её память и не отправляет ей нажатия клавиш и щелчки.
 
@@ -185,7 +186,7 @@ The next two are for Microsoft only, in English.
 > This is a desktop (Win32) app written in Python with Qt, packaged as MSIX. It finds the game's window, reads that
 > window's picture with Windows Graphics Capture, and shows a map in its own window. It needs full trust because it is a
 > desktop app. It listens for its own keyboard shortcuts only while the app or the game is the active window. It
-> installs no driver or service, does not elevate, and does not read or change other processes.
+> installs no driver or service, does not elevate itself, and does not read or change other processes.
 
 **Notes for certification**
 
@@ -194,7 +195,11 @@ The next two are for Microsoft only, in English.
 > Impact running in a window or borderless.
 >
 > "Map on phone" is off until you turn it on. It then serves the map to devices on the same home
-> network that have its private link, on port 47830, so Windows Firewall may ask for permission.
+> network that have its private link, on port 47830, so Windows Firewall may ask for permission. With "I play on my phone"
+> it works the other way round: once the player agrees on the phone, this PC opens the map that Catlas for Android serves there.
+>
+> Started the normal way, the app gets no key presses while the game, which runs as administrator, is the active window.
+> The player can start it as administrator from the Start menu if they want its keyboard shortcuts there.
 >
 > "Support" opens the developer's Ko-fi page in the browser for a voluntary tip. Ko-fi and its payment
 > provider handle the payment. It gives nothing in return: no features, no digital goods.
@@ -218,7 +223,8 @@ The next two are for Microsoft only, in English.
 - keeps its files in a private copy of AppData, which Windows deletes when the app is uninstalled, so a backup folder
   matters more here. After the installer version, it goes on using that version's claims, where they are.
 
-Tested on 23 December 2026 with version 0.1.170, and on 30 December with 0.1.273, new and as an update of 0.1.174, on
+Tested on 23 December 2026 with version 0.1.170, on 30 December with 0.1.273, new and as an update of 0.1.174, and on
+1 January 2027 with 2.44, new and as an update of 0.1.273, on
 GitHub's Windows Server 2025 machine: installs, starts, downloads the map, finds old claims, captures a window without
 the yellow frame, serves the phone map and closes completely. Uninstalling leaves nothing but the installer version's
 claims. Microsoft's Windows App Certification Kit passes every required test, with one warning (no DPI entry in the
