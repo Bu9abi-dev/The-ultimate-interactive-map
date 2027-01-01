@@ -250,18 +250,36 @@ if not lite:
     # the floating map dragged onto the game's minimap: the app would read its own map there. It rests and says so on that map.
     # Done here, before the badge is put anywhere: a drag that starts on the badge moves the badge
     said = lambda how: adb("logcat", "-d", "-s", "python.stderr:V").count(f"map is {how} the game's minimap")
-    # Slowly, and past the screen's middle by a wide margin. Of a quick swipe's moves too few got through on this slow
-    # emulator: Android left the window where the last one was, and from there it sprang back to the edge it came from
-    drag = lambda x1, y1, x2, y2: shell(f"input swipe {x1} {y1} {x2} {y2} 6000")
+
+    def drag(x1, y1, x2, y2, steps=50):
+        """A finger's drag, its moves 12 ms apart, played by monkey. "input swipe" waits until each move is handled. That
+        takes this emulator so long that Android sees a finger at rest when it lifts, and it sends a floating window that
+        is dropped at rest to its right edge, wherever that was."""
+        at = lambda i: f"{x1 + (x2 - x1) * i // steps},{y1 + (y2 - y1) * i // steps}"
+        finger = lambda action, where: f"DispatchPointer(1,1,{action},{where},1,5,0,1,1,0,0)"  # 0 down, 2 move, 1 up
+        moves = [line for i in range(1, steps + 1) for line in ("UserWait(12)", finger(2, at(i)))]
+        script = out / "drag.txt"
+        script.write_text("\n".join(["type= raw events", "count= 1", "speed= 1.0", "start data >>", finger(0, at(0)), *moves, finger(1, at(steps))]) + "\n")
+        adb("push", str(script), "/data/local/tmp/drag.txt")
+        return shell("monkey -f /data/local/tmp/drag.txt 1")
+
+    def on_minimap():
+        """Android lists the floating window there, and a second later still: not on its way back to another edge."""
+        r = floating()
+        time.sleep(1)
+        return r and r == floating() and r[0] < left + size and r[2] > left and r[1] < top + size and r[3] > top
+
     check("on its way in, still as large as the screen, it is not taken for lying on the minimap", not said("on"), str(told()))
     if small:
-        drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, 150, top + size // 2)  # Android puts it at the left edge from there
-        over = wait("the floating map on the minimap", lambda: said("on"), 20)
-        check("on the game's minimap the floating map stops tracking and says why", over and ev("document.body.classList.contains('over')"),
-              f"{floating()} {told()} {ev('JSON.stringify(last.status)')}")
-        shot("5a-map-on-the-minimap")
-        if over and (small := floating()):
-            before = fixes()
+        played = drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, 150, top + size // 2)  # Android puts it at the left edge from there
+        if not wait("the floating window on the minimap", on_minimap, 10):
+            say("the test could not put the floating window on the minimap: what the app does there is not checked here.", floating(), played[-300:])
+        else:
+            over = wait("the app to see it", lambda: said("on"), 20)
+            check("on the game's minimap the floating map stops tracking and says why", over and ev("document.body.classList.contains('over')"),
+                  f"{floating()} {told()} {ev('JSON.stringify(last.status)')}")
+            shot("5a-map-on-the-minimap")
+            small, before = floating(), fixes()
             drag((small[0] + small[2]) // 2, (small[1] + small[3]) // 2, W - 150, H // 2)  # not by the bottom's middle: Android closes it there
             off = wait("the floating map off the minimap", lambda: said("off"), 20)
             check("dragged off it, tracking goes on", off and wait("a fix", lambda: fixes() > before, 40) and not ev("document.body.classList.contains('over')"),
