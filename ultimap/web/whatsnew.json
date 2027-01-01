@@ -323,6 +323,11 @@
     "de": ["Alles über dem Spiel dort, wo du es willst", "Klick in den Einstellungen unter „Über dem Spiel“ auf „Auf dem Bildschirm platzieren“ und zieh die Anzeige, ihr Foto und die schwebende Karte dorthin, wo du sie haben willst. Jedes Overlay hat jetzt in jedem Modus seinen Schalter, auch die beiden, die dir im Spiel den Weg zeigen: Routenlinie und schwebende Karte."]
   },
   {
+    "en": ["Puzzle and chest guides in Arabic", "With Catlas in Arabic, the text on every pin is in Arabic too: how to solve the puzzle, where the chest is hidden, what it takes to get there. Names of quests, enemies and places stay as in the game."],
+    "ar": ["شرح الألغاز والصناديق بالعربية", "عندما يكون Catlas بالعربية يصبح شرح كل علامة بالعربية أيضًا: كيف تحل اللغز، وأين يختبئ الصندوق، وما الذي تحتاجه للوصول إليه. تبقى أسماء المهام والأعداء والأماكن كما هي في اللعبة."],
+    "de": ["Hinweise zu Rätseln und Truhen auf Arabisch", "Ist Catlas auf Arabisch, sind es jetzt auch die Texte an allen Pins: wie das Rätsel geht, wo die Truhe versteckt ist, was du dafür brauchst. Namen von Quests, Gegnern und Orten bleiben wie im Spiel."]
+  },
+  {
     "en": ["A half-drawn, flickering window", "With the game running, NVIDIA graphics cards could show Catlas half drawn, with torn squares. Catlas now gives the card a moment to finish. If you still see it, turn on Draw without the graphics card in Settings, under Language and look, and restart Catlas."],
     "ar": ["نافذة ناقصة الرسم وتومض", "أثناء تشغيل اللعبة كانت بطاقات NVIDIA قد تعرض Catlas ناقص الرسم وبمربعات ممزقة. يمنح Catlas البطاقة الآن لحظة لتكمل الرسم. إذا بقيت المشكلة، فشغّل «العرض دون بطاقة الرسوميات» في «الإعدادات» ضمن «اللغة والمظهر»، ثم أعد تشغيل Catlas."],
     "de": ["Ein halb gezeichnetes, flackerndes Fenster", "Während das Spiel lief, konnten NVIDIA-Grafikkarten Catlas halb gezeichnet zeigen, mit zerrissenen Vierecken. Catlas lässt der Karte jetzt einen Moment, um fertig zu werden. Siehst du es trotzdem noch, schalte in den Einstellungen unter „Sprache und Aussehen“ „Ohne Grafikkarte zeichnen“ ein und starte Catlas neu."]
