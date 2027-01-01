@@ -47,3 +47,8 @@
 /* floating over the game, as Android's picture-in-picture: only the map around you. It can't be touched there */
 .pip :is(.panel, .near, #pin, .fabs, .seen, .asks, .toast, .notices, .loader, .setup, .gps, .leaflet-control-container) { display: none !important; }
 .pip #map { inset: 0 !important; }
+.pip .floor-label { display: none; }  /* a cave's name is wider than the window */
+/* on the game's minimap, where the app looks for you: it would find its own map there. So it says this, and nothing else */
+.over-note { display: none; }
+.pip.over .over-note { position: absolute; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; margin: 0; padding: 8px;
+  border: 2px solid var(--note-line); background: var(--note); color: var(--fg); font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; }

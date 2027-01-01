@@ -41,10 +41,12 @@ SITE = "https://appassets.androidplatform.net/fs"  # the WebView's address for a
 # and TrackWorker.follow_layout finds it there within two seconds.
 RECT = (161, 17, 276, 276)
 LATEST = ("setPlayer", "setNearby", "setStatus", "setCapInfo", "setPreview", "setProgress")  # page functions of which only the last call counts
-EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night", "pair", "paired")  # what the Kotlin side may tell us
+EVENTS = ("shown", "screen", "screen_gone", "created", "opened", "text", "badge", "night", "float", "pair", "paired")  # what the Kotlin side may tell us
 HOST = None  # the Kotlin object Host; main() sets both
 WINDOW: "Droid | None" = None
 GIVE_UP = 1800  # seconds without a fix after which tracking stops: the capture shows every app, and costs battery
+OVER = MODES["full"]  # what shows in windows of its own over the game: Android has to allow those. The floating map is the app itself
+SLOW = 60  # ms a picture: above that, ten seconds in a row, following you is heavy work for this device (a fast phone takes 25)
 PC = re.compile(rf"catlas://((\d+(?:\.\d+){{3}}):\d{{1,5}}/{phone.CODE.pattern}/)")  # the link behind a PC's QR code, see phone.play_page
 # The page's buttons for these are hidden here: they are the PC's (its updater, its hotkeys)
 PC_ONLY = {"startFile", "installUpdate", "cancelUpdate", "restartAsAdmin", "recordKey", "setHotkey", "resetHotkeys"}
@@ -160,7 +162,7 @@ class View(QObject):
 
 class Badge(QObject):
     """app.ClaimBadge for Android: the one or two things next to you, over the game. Here it can be touched, as there
-    are no hotkeys: Claim and Skip are buttons on it."""
+    are no hotkeys: Claim and Skip are buttons on it, and a finger drags it to where it should be (Droid.on_badge)."""
     BLINK_MS = app.BadgeSlot.BLINK_MS
 
     def __init__(self):
@@ -223,8 +225,9 @@ class Badge(QObject):
 
     def push(self):
         said = json.dumps({
-            "slots": self.slots, "spot": app.BADGE_SPOTS.get(self.spot) or app.BADGE_SPOTS["Top centre"], "minimap": self.minimap,
-            "badge": self.sizes[0], "photo": self.sizes[1], "claim": tr("popup.claim"), "skip": tr("setup.skip")}) if self.up and self.slots else "null"
+            "slots": self.slots, "spot": app.spot_at(self.spot), "minimap": self.minimap,
+            "badge": self.sizes[0], "photo": self.sizes[1], "claim": tr("popup.claim"), "skip": tr("setup.skip"),
+            "blink": app.BadgeSlot.BLINK, "blinkMs": self.BLINK_MS}) if self.up and self.slots else "null"
         if said != self.sent:  # every fix comes here: drawn anew, the badge would lose the finger that is on it
             self.sent = said
             HOST.badge(said)
@@ -313,6 +316,9 @@ class Droid(MainWindow):
         self.queue: list[str] = []  # and every other call, in order
         self.mute = self.keep = False  # no toasts for a moment; stop() leaves the screen capture running
         self.seen = 0.0  # when the game was last found on the screen
+        self.over = False  # the floating map lies on the game's minimap: there is nothing to read there but our own map
+        self.later: list[str] = []  # what to say once the person is back in Catlas: over the game nobody reads a toast
+        self.slow = 0  # seconds in a row that following took long
         super().__init__()
         self.title = "Genshin Impact"  # there is always one game to follow, and no window to name
         self.key_timer.stop()  # no keyboard, no window to rest
@@ -341,6 +347,10 @@ class Droid(MainWindow):
             self.seen = time.monotonic()  # the game's screen is free again: time in Catlas isn't time without the game
         if self.covers != covered and self.pos:
             self.update_nearby()  # the badge: over the game, never over our own page
+        if self.covers:
+            for text in self.later:
+                self.js("toast", text)
+            self.later = []
         if self.shown:
             for code in self.queue + list(self.held.values()):
                 self.host.js(code)
@@ -432,7 +442,7 @@ class Droid(MainWindow):
                 self.stop()
                 self.tracker = None
                 app.TRACKERS.clear()  # the memory is what it was switched off for
-        if key in ("mode", *MODES["custom"]) and any(self.shows(k) for k in MODES["custom"]):
+        if key in ("mode", *OVER) and any(self.shows(k) for k in OVER):
             self.host.askOverlay(tr("android.overlayAsk"), tr("android.overlayYes"), tr("update.cancel"))  # only if it isn't allowed yet
         if key == "twoScreens" and self.opts[key] and not self.host.otherScreen():
             super().set_option(key, "false")
@@ -452,7 +462,7 @@ class Droid(MainWindow):
         if self.host.capturing():  # another map of the same game: the capture went on, see switch_map
             return self.on_screen(True)
         self.set_state("searching", msg("android.asking"))
-        self.host.askScreen(any(self.shows(k) for k in MODES["custom"]), tr("android.overlayAsk"), tr("android.overlayYes"),
+        self.host.askScreen(any(self.shows(k) for k in OVER), tr("android.overlayAsk"), tr("android.overlayYes"),
                             tr("update.cancel"), tr("android.reading"), tr("track.halt"))  # the last two: on Android's notification
 
     def on_screen(self, ok: bool):
@@ -461,14 +471,48 @@ class Droid(MainWindow):
             return
         if self.opts["twoScreens"]:
             self.host.otherScreen()  # the game is on the main screen: Android lets an app read only that one
-        self.start(AndroidSource(self.host, lambda: not self.covers))
+        self.start(AndroidSource(self.host, lambda: not self.covers and not self.over))
 
     def on_screen_gone(self):
         """Android ended the capture: stopped from its own notification, or another app took the screen."""
         if self.worker:
             self.worker.source.closed = True  # the worker ends, then on_capture_ended() says so
 
+    def on_float(self, *at):
+        """Where the floating map is: x, y, width, height on the game's screen, then that screen's size, all in px.
+        Nothing: it doesn't float. On the game's minimap it would be read in the minimap's place, and you'd be found
+        wherever our own map looks like the game's. So tracking rests, and the floating map says why."""
+        over = False
+        if at:
+            (x, y, w, h), k = at[:4], 1080 / min(at[4:])  # the minimap's place is in px of a screen 1080 px high
+            mx, my, mw, mh = self.worker.source.rect if self.worker else RECT
+            over = (x - 8) * k < mx + mw and (x + w + 8) * k > mx and (y - 8) * k < my + mh and (y + h + 8) * k > my
+        if over == self.over:
+            return
+        self.over = over
+        log.info("the floating map is %s the game's minimap", "on" if over else "off")
+        self.host.js(f"ANDROID.over({json.dumps(over)})")
+        if not over:
+            self.seen = time.monotonic()  # as in on_shown: time under our own map isn't time without the game
+        elif self.worker:
+            self.badge.hide()
+            self.overlay.hide()
+            self.set_state("paused", msg("android.overMinimap"))
+            self.set_stale()
+
+    def on_stats(self, st):
+        """A weak phone, or a hot one that Android slows down: TrackWorker.IDLE makes it look less often by itself. The
+        full app says once where the lighter one is. (Whole-map searches, which take seconds, come without a fix.)"""
+        super().on_stats(st)
+        self.slow = self.slow + 1 if st["fixes"] and st["ms"] > SLOW else 0
+        if self.slow == 10 and not self.lite:
+            log.info("following is slow here: %s", st)
+            self.later.append(msg("android.slow"))
+            self.slow = -10 ** 9  # once
+
     def on_fix(self, *fix):
+        if self.over:  # it was on its way when the floating map came onto the minimap
+            return
         self.seen = time.monotonic()
         if self.worker:
             self.worker.source.rare = False
@@ -543,6 +587,13 @@ class Droid(MainWindow):
         threading.Thread(target=tell, daemon=True).start()
 
     def on_badge(self, action: str, marker_id: str):
+        if action == "spot":  # a finger dropped the badge there: its place from now on, as the Position setting has it
+            if re.fullmatch(r"(left|center|right) \d{1,5} \d{1,5}", marker_id):
+                self.badge.spot = self.opts["spot"] = marker_id
+                self.settings.setValue("spot", marker_id)
+                self.js("setOpts", self.opts)
+                self.badge.push()
+            return
         if marker_id not in [m["id"] for m in self.closest]:
             return  # the sample, or a badge that has changed under the finger
         if action == "claim":
@@ -641,6 +692,7 @@ def main(host, home: str, cache: str, locale: str, lite: bool):
     app.ClaimBadge, app.MinimapOverlay, app.PopoutMap, app.PageView = Badge, MiniMap, Nothing, View
     # "the game is in front": it is followed and our page isn't over its screen. After Stop, anything may be there
     app.is_foreground = lambda title: bool(WINDOW.worker) and not WINDOW.covers
+    TrackWorker.IDLE = 2.0 if lite else 1.0  # a phone has the game to run as well: at most half of one core, a third in Lite
     if lite:  # lighter: half as many pictures a second, no full-size map art, and the map doesn't float unless you switch it on
         TrackWorker.PERIOD = 0.2
         app.HdArt.load = lambda self, map_id: None

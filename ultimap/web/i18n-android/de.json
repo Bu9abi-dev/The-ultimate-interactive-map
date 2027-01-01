@@ -21,7 +21,7 @@
   "mode.customHelp": "Über dem Spiel erscheint nur, was du unten einschaltest.",
   "mode.risk": "Die Anzeige und die Symbole auf der Minikarte sind eigene Fenster über dem Spiel, wie eine Chat-Blase. Dateien und Speicher des Spiels bleiben unverändert. Aber je mehr über dem Spiel erscheint, desto eher wird es fälschlich als Cheat eingestuft. Das Risiko ist nie null.",
   "opt.popout": "Karte schwebt über dem Spiel",
-  "opt.popoutHint": "Verlässt du Catlas, während es dich verfolgt, wird es zu einem kleinen Fenster über dem Spiel, mit der Karte um dich herum. Zieh es, wohin du willst, nur nicht auf die Minikarte des Spiels. Tippe darauf, um hierher zurückzukommen.",
+  "opt.popoutHint": "Verlässt du Catlas, während es dir folgt, wird es zu einem kleinen Fenster über dem Spiel, mit der Karte um dich herum. Zieh es, wohin du willst, nur nicht auf die Minikarte des Spiels: Catlas liest sie und wartet, solange das Fenster sie verdeckt. Mit zwei Fingern änderst du seine Größe (ab Android 12). Tippe darauf, um hierher zurückzukommen.",
   "theme.system": "Wie das Gerät",
   "status.pickWindow": "Drück Start, dann öffne Genshin",
   "status.captureEnded": "Aufnahme beendet: Android hat sie gestoppt, oder eine andere App hat den Bildschirm übernommen",
@@ -104,5 +104,8 @@
   "android.notSaved": "{name} konnte nicht gespeichert werden",
   "android.overlayAsk": "Dieser Modus zeigt etwas über dem Spiel. Dafür muss Android Catlas erlauben, über anderen Apps eingeblendet zu werden. Die nächste Seite gehört zu Android: Schalte Catlas dort ein und komm dann zurück.",
   "android.overlayYes": "Diese Seite öffnen",
-  "android.reading": "Folgt der Minikarte des Spiels. Catlas sieht sich nur die Ecke oben links auf dem Bildschirm an."
+  "android.reading": "Folgt der Minikarte des Spiels. Catlas sieht sich nur die Ecke oben links auf dem Bildschirm an.",
+  "android.overMinimap": "Zieh diese Karte von der Minikarte des Spiels weg",
+  "android.badgeHelp": "Oder zieh die Plakette selbst dorthin, wo du sie haben willst. Tippe auf ihr rundes Symbol, um sie einzuklappen, und noch einmal, um sie zu öffnen. Langer Text darauf lässt sich mit dem Finger verschieben.",
+  "android.slow": "Dir zu folgen ist für dieses Gerät schwere Arbeit, deshalb schaut Catlas seltener hin. Wird es heiß oder ruckelt das Spiel, probier Catlas Lite von derselben Download-Seite."
 }

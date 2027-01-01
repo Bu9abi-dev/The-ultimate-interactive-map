@@ -10,7 +10,7 @@
   body.classList.add("android");
 
   // ---------- what only a PC has: windows, hotkeys, a backup folder ----------
-  for (const e of [...all(".nav-row[data-go=keys], #runTour, #backup, #apsBtn, #faqKeys, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
+  for (const e of [...all(".nav-row[data-go=keys], #runTour, #backup, #apsBtn, #faqKeys, #faqTorn, [data-i18n='size.popout'], [data-i18n='hoyo.s2v'], #hoyo .guide img, [data-i18n='hoyo.h3'], [data-i18n='hoyo.h3'] + dd"),
     $("phoneWay"), $("win").closest("section"), $("autoStart").closest("label"), $("software").closest("section"),
     ...["panelW", "cardW", "iconSize"].map(id => $(id).closest(".field")), document.querySelector("[data-i18n='about.adminTitle']").closest("section")]) e.classList.add("no-droid");
   const backup = document.querySelector("#setup section[data-title='setup.backup.title']");
@@ -29,6 +29,7 @@
   document.querySelector(".ptabs [data-page=more]").addEventListener("click", () => showPage("settings"));
   for (const b of all(".way")) b.addEventListener("click", () => document.querySelector(".ptabs [data-page=more]").click());  // so is "Over the game"
   document.querySelector(".nav-row[data-go=sizes]").dataset.modes = "nearby full custom";  // only the badge has a size here
+  $("spot").closest(".field").after(make('<p class="hint" data-i18n="android.badgeHelp"></p>'));  // a finger moves and folds it
 
   // ---------- how you see the map while you play, and tracking itself ----------
   const float = $("popout").closest("label"); float.removeAttribute("data-modes");  // no overlay mode here: the page itself floats
@@ -97,9 +98,12 @@
   // Android made the app a small window over the game, or full again. There it's only the map around you, and it can't
   // be touched: far enough out to show more than the game's own minimap does
   let zoomed = null;
+  body.append(make('<p class="over-note" role="status" data-i18n="android.overMinimap"></p>'));
+  app.over = on => body.classList.toggle("over", on);  // it lies on the game's minimap, which the app reads: droid.on_float
   app.pip = on => {
     body.classList.toggle("pip", on);
     if (!map || on === (zoomed !== null)) return;
+    drawFloors();  // there it shows the ground you walk on, see drawFloors
     const zoom = on ? maxZoom - 1 : zoomed;
     zoomed = on ? map.getZoom() : null;
     if (on) setFollow(true);

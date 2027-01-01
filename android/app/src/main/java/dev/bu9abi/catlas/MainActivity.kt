@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.util.Log
 import android.util.Rational
 import android.view.Display
@@ -51,6 +52,9 @@ class MainActivity : Activity() {
     private var what = ""  // what the file being picked is for
     private var after: (() -> Unit)? = null  // what goes on once the person is back from Android's settings
     private val roots by lazy { listOf(filesDir, cacheDir).map { it.canonicalPath + File.separator } }
+    private var floatsAt = "[]"  // where the small window over the game is, as the Python side was last told
+    private var looked = ""  // where it was at the last look
+    private val look = Runnable { floatAt() }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
@@ -104,6 +108,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        web.removeCallbacks(look)
         if (Host.activity === this) Host.activity = null
         web.destroy()
         super.onDestroy()
@@ -124,6 +129,7 @@ class MainActivity : Activity() {
     override fun onPictureInPictureModeChanged(pip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(pip, config)
         small(pip)
+        floatAt()
         if (!pip && !started) Host.floatClosed = SystemClock.elapsedRealtime()  // closed, not opened to full size
         shown()
     }
@@ -137,6 +143,26 @@ class MainActivity : Activity() {
         }
         Log.d(TAG, "shown $how on screen ${screen()}")
         Host.event("shown", "[\"$how\"]")
+    }
+
+    /** Where the small window is on the game's screen: droid.on_float(). Android tells nobody when a finger moves it,
+     *  so it is looked up twice a second while it floats. On the game's minimap it would be read in the minimap's place.
+     *  On its way in the window is still as wide as the screen, minimap and all: that is no place yet, and a place
+     *  counts once two looks agree. */
+    @Suppress("DEPRECATION")
+    private fun floatAt() {
+        web.removeCallbacks(look)
+        val at = IntArray(2).also { web.getLocationOnScreen(it) }
+        val all = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+        val placed = isInPictureInPictureMode && web.width < all.widthPixels
+        val now = if (placed) "[${at[0]},${at[1]},${web.width},${web.height},${all.widthPixels},${all.heightPixels}]" else "[]"
+        if (now != floatsAt && (now == "[]" || now == looked)) {
+            floatsAt = now
+            Log.d(TAG, "float $now")
+            Host.event("float", now)
+        }
+        looked = now
+        if (isInPictureInPictureMode) web.postDelayed(look, 500)
     }
 
     /** The page lays itself out as the small window over the game, or as the whole screen again. */
@@ -256,7 +282,8 @@ class MainActivity : Activity() {
         }
     }
 
-    /** The badge over the game needs the person's yes in Android's settings. Asked once: tracking works without. */
+    /** The badge over the game needs the person's yes in Android's settings. Start asks once: tracking works without.
+     *  Switching a mode on that shows something there asks each time, see Host.askOverlay. */
     fun askOverlay(text: String, yes: String, no: String, then: () -> Unit) {
         if (Settings.canDrawOverlays(this) || Host.overlayAsked) return then()
         Host.overlayAsked = true
