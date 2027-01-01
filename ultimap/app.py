@@ -999,6 +999,12 @@ BADGE_SPOTS = {
 }
 
 
+def spot_at(spot: str) -> tuple[str, int, int]:
+    """One of BADGE_SPOTS by its name, or a place of the player's own, written like them: "left 318 124"."""
+    own = re.fullmatch(r"(left|center|right) (\d{1,5}) (\d{1,5})", spot)
+    return (own[1], int(own[2]), int(own[3])) if own else BADGE_SPOTS.get(spot, next(iter(BADGE_SPOTS.values())))
+
+
 class BadgeSlot(QWidget):
     """One marker on the badge: round icon, the key that claims it, and its photo and hint once fetched."""
     SIZE = 64

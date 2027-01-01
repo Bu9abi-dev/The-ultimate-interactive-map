@@ -485,7 +485,7 @@ class Droid(MainWindow):
             return
         self.over = over
         log.info("the floating map is %s the game's minimap", "on" if over else "off")
-        self.host.js(f"window.ANDROID && ANDROID.over && ANDROID.over({json.dumps(over)})")
+        self.host.js(f"ANDROID.over({json.dumps(over)})")
         if not over:
             self.seen = time.monotonic()  # as in on_shown: time under our own map isn't time without the game
         elif self.worker:
@@ -505,6 +505,8 @@ class Droid(MainWindow):
             self.slow = -10 ** 9  # once
 
     def on_fix(self, *fix):
+        if self.over:  # it was on its way when the floating map came onto the minimap
+            return
         self.seen = time.monotonic()
         if self.worker:
             self.worker.source.rare = False

@@ -206,6 +206,7 @@ out["held"] = sorted(win().held)  # the page isn't on the screen: it is told not
 # the badge over the game, with buttons: walk up to the chest and claim it there
 walk(40, lambda: (host.shown or {}).get("slots"))
 out["badge"] = {k: host.shown[k] for k in ("claim", "skip", "spot")} | {"ids": [s["id"] for s in host.shown["slots"]]}
+out["blink"] = [len(host.shown["blink"]), host.shown["blink"][-1], host.shown["blinkMs"]]  # how a claim blinks there: the PC's own numbers
 for _ in range(6):  # more fixes beside it: the badge is not sent again, or a finger on it would lose its touch
     walk(1, lambda: True)
 out["badge_sent_once"] = all(a != b for a, b in zip(host.badges, host.badges[1:]))
@@ -232,6 +233,11 @@ wait("the claim", lambda: "near" in win().db.claimed)
 out["only_the_shown"] = "far" not in win().db.claimed
 out["badge_done"] = [s["done"] for s in host.shown["slots"]]
 wait("the badge to go", lambda: not host.shown, 5)
+# a finger drags the badge: where it is dropped is its place from then on, as the Position setting. Only a place counts as one
+droid.event("badge", '["spot", "right 1700 400"]')
+droid.event("badge", '["spot", "up 1 2"]')
+wait("the badge's new place", lambda: win().opts["spot"] == "right 1700 400")
+out["moved"] = [win().badge.spot, list(droid.app.spot_at(win().badge.spot))]
 out["modes"] = sorted(droid.MODES["full"])
 
 # another phone: a camera cutout pushes the minimap right, and it is larger
@@ -239,11 +245,18 @@ host.layout = (300, (236, 30))
 walk(60, lambda: found() and abs(win().worker.source.rect[2] - 300) < 12)
 out["layout"] = [round(v) for v in win().worker.source.rect]
 
+# a slow or hot device, ten seconds in a row: said once, and only by the full app, which has a lighter one to offer.
+# Over the game nobody reads that, so it waits until the person is back in Catlas
+for _ in range(30):
+    droid.PySide6.post(lambda: win().on_stats({**win().cap["stats"], "fixes": 5, "ms": 90}))
+wait("the slow pictures to be counted", lambda: win().slow < 0 or lite and win().slow >= 10)
+
 # back in the app: what waited arrives, in order, and tracking rests while our own page covers the screen
 before = len(host.js_calls)
 droid.event("shown", '["full"]')
 wait("the page to catch up", lambda: len(host.js_calls) > before and not win().held)
 late = [f for f, _ in host.js_calls[before:]]
+out["slow"] = [a[0]["k"] for f, a in host.js_calls[before:] if f == "toast" and isinstance(a[0], dict)]
 out["caught_up"] = ["setClaimed" in late, "toastUndo" in late, late.index("setClaimed") < late.index("setPlayer"), late.count("setPlayer")]
 
 # the map over the game: the page itself floats there, small. Full does that unless switched off, Lite only when switched on.
@@ -252,6 +265,19 @@ out["floats"] = [a[0] for n, a in host.other if n == "pip"][-1]
 droid.event("shown", '["beside"]')
 before = len(host.js_calls)
 walk(30, lambda: found() and sum(f == "setPlayer" for f, _ in host.js_calls[before:]) > 3)
+# the floating map dragged onto the game's minimap: nothing is read from under it, tracking rests and the map says why.
+# Dragged off again, it goes on
+(W, H), k = ((1600, 720), 720 / 1080) if lite else ((2400, 1080), 1)
+droid.event("float", json.dumps([round(400 * k), round(250 * k), round(300 * k), round(300 * k), W, H]))  # its corner on the minimap's corner
+wait("tracking to rest", lambda: win().over and win().cap["state"] == "paused")
+out["over"], was = [json.loads(win().cap["shown"][1])["k"], host.last("ANDROID.over")], player()
+host.at = (host.at[0] + 30, host.at[1])
+time.sleep(1.5)
+out["over"].append(player() == was)
+droid.event("float", json.dumps([W - round(320 * k), H - round(320 * k), round(300 * k), round(300 * k), W, H]))
+wait("tracking to go on", lambda: not win().over and found(), 20)
+out["over"].append(host.last("ANDROID.over"))
+droid.event("float", "[]")
 droid.call("setOption", '["popout", "%s"]' % ("true" if lite else "false"))
 floats = lambda: [a[0] for n, a in host.other if n == "pip"][-1]
 wait("the switch", lambda: win().opts["popout"] is lite and floats() is lite)  # the host is told a moment after the option is set

@@ -31,6 +31,11 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["asked_overlay"] is True and "setPlayer" in out["held"]
     assert out["badge"] == {"claim": "Abhaken", "skip": "Überspringen", "spot": ["center", 960, 70], "ids": ["near"]}  # German: the phone's language
     assert out["badge_done"] == [True] and out["modes"] == ["explore", "gamePhoto", "overlay", "path"]
+    assert out["blink"] == [10, [1.0, 0], 3200]  # a claim blinks as on the PC: four times, then it fades
+    assert out["moved"] == ["right 1700 400", ["right", 1700, 400]]  # dragged by a finger: that is its place now
+    # the floating map on the game's minimap: tracking rests instead of reading our own map, says why, and goes on once it is off
+    assert out["over"] == ["android.overMinimap", [True], True, [False]]
+    assert out["slow"] == ([] if lite else ["android.slow"])
     # Experimental: the chest as a pin on the game's minimap, in its place and gold as the one to claim (this map has no icon files);
     # no route, so no line. It left when the tracker missed and came back, or the session would have stopped there
     assert out["minimap"] == [True, True, True, ["#F2C46D", "", False], 1, [], ""]
@@ -51,7 +56,7 @@ def test_a_session_on_a_phone(tmp_path, flavor):
     assert out["diag"] == [["diagnostics.json", "frame.jpg", "minimap.png"], [240, 432] if lite else [360, 648], "Android 14, test phone"]
     assert out["toasts"] == ["msg.backedUp", "msg.diagSaved"] and out["picked_file_gone"]
     assert out["empty_map"] == [False, True]
-    assert out["ended"] == "error" and out["off"] == [False, True, False] and out["settings"] == ["Top", "centre"]
+    assert out["ended"] == "error" and out["off"] == [False, True, False] and out["settings"] == ["1700", "400", "right"]
 
 
 def test_android_has_its_own_words_in_every_language():
